@@ -24,6 +24,7 @@ public class Procedure {
     @Column(name = "procedure_name")
     private String name;
 
+    @Column(columnDefinition = "TEXT")
     private String notes;
     private String vet;
 
