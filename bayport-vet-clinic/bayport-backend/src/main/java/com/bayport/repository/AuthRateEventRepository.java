@@ -16,4 +16,8 @@ public interface AuthRateEventRepository extends JpaRepository<AuthRateEvent, Lo
     @Modifying
     @Query("delete from AuthRateEvent e where e.bucketKey = :key and e.eventEpoch < :cutoff")
     int deleteOlder(@Param("key") String key, @Param("cutoff") long cutoff);
+
+    @Modifying
+    @Query("delete from AuthRateEvent e where e.eventEpoch < :cutoff")
+    int deleteOlderThan(@Param("cutoff") long cutoff);
 }
