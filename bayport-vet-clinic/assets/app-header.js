@@ -198,11 +198,6 @@
       if (typeof window.logout === "function") window.logout();
     });
 
-    const viewQr = menu.querySelector("#bpMenuViewQr");
-    viewQr?.addEventListener("click", () => {
-      closeAllHeaderMenus(root);
-      reenrollAuthenticator();
-    });
   }
 
   function ensureQrLibrary() {
@@ -484,9 +479,6 @@
             </svg>
           </button>
           <div id="bpUserMenuDropdown" class="hidden absolute top-full right-0 mt-2 w-64 rounded-lg bg-white text-gray-900 shadow-lg border border-[#E5E7EB] py-1 z-[200] overflow-hidden">
-            <button type="button" id="bpMenuViewQr" class="w-full text-left px-4 py-3 text-sm font-medium hover:bg-gray-50 text-gray-800">
-              Reset Google Authenticator
-            </button>
             <button type="button" id="bpMenuLogout" class="w-full text-left px-4 py-3 text-sm font-medium hover:bg-red-50 text-red-700">
               Log out
             </button>
@@ -506,7 +498,6 @@
     wireNotifications(root, accentVar);
     wireUserMenu(root);
     wireDocumentClose();
-    maybeShowFirstLoginQr();
     if (typeof window.maybeBayportAutoBackup === "function") {
       window.setTimeout(() => {
         window.maybeBayportAutoBackup().catch(() => {});

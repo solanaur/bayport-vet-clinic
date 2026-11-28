@@ -145,7 +145,6 @@ window.bayportFitPreviewFrame = function bayportFitPreviewFrame(frame) {
       "activity-logs.html": "blue",
       "recycle-bin.html": "blue",
       "backups.html": "blue",
-      "import-data.html": "blue",
       "health.html": "blue",
     };
     const accent = accentMap[file] || "blue";
@@ -332,7 +331,7 @@ window.logout = async function() {
 
 /* ===== Role & Sidebar ===== */
 const CONFIG = {
-  admin:        ["dashboard","pet-records","appointments","consultations","inventory","billing","reports","reminders","activity-logs","recycle-bin","backups","import-data","health","manage-users"],
+  admin:        ["dashboard","pet-records","appointments","consultations","inventory","billing","reports","reminders","activity-logs","recycle-bin","backups","health","manage-users"],
   /** Clinical focus: no billing, inventory, or reports in nav (billing still flows from consultations). */
   vet:          ["dashboard","pet-records","appointments","consultations"],
   // Front Office = reception + pharmacy — no Consultations module (vet/clinical only).
@@ -360,7 +359,6 @@ const LABEL = {
   "activity-logs":"Activity Logs",
   "recycle-bin":"Recycle Bin",
   "backups":"Backups",
-  "import-data":"Import",
   "health":"System Health",
   "inventory":"Inventory",
   "reports":"Reports",
@@ -393,7 +391,6 @@ const SIDEBAR_ICONS = {
   "activity-logs": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
   "recycle-bin": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>`,
   "backups": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 1.1.9 2 2 2h12a2 2 0 002-2V7M4 7l8 5 8-5M4 7h16"/></svg>`,
-  "import-data": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>`,
   "health": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>`,
   help: `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
 };
@@ -413,7 +410,6 @@ const NAV_TOOLTIPS = {
   "activity-logs": "Who changed what",
   "recycle-bin": "Restore deleted records",
   backups: "Save and restore clinic records",
-  "import-data": "Load owners, pets, vaccines, and stock from CSV",
   health: "Database, disk, mail, and backup status"
 };
 
@@ -430,7 +426,7 @@ const SIDEBAR_GROUPS = {
     { label: "Clinic Management", open: true, keys: ["billing", "inventory"] },
     { label: "Administration", open: true, keys: ["manage-users", "reports"] },
     { label: "Records & Audit", open: true, keys: ["activity-logs", "recycle-bin"] },
-    { label: "System Management", open: true, keys: ["backups", "import-data", "health"] }
+    { label: "System Management", open: true, keys: ["backups", "health"] }
   ],
   vet: [
     { label: "Core workflow", open: true, keys: ["dashboard", "pet-records", "appointments", "consultations"] }

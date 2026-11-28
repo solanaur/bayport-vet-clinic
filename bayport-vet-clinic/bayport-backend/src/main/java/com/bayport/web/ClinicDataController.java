@@ -10,12 +10,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -67,29 +64,5 @@ public class ClinicDataController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + kind + ".pdf\"")
                 .body(clinicDataService.exportPdf(kind));
-    }
-
-    @GetMapping(value = "/admin/import/{kind}/template", produces = "text/csv")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<String> template(@PathVariable String kind) {
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + kind + "-template.csv\"")
-                .body(clinicDataService.template(kind));
-    }
-
-    @PostMapping("/admin/import/{kind}")
-    @PreAuthorize("hasRole('ADMIN')")
-    public Map<String, Object> importRows(@PathVariable String kind, @RequestBody ImportRequest request) {
-        boolean commit = request != null && request.commit;
-        Map<String, Object> result = clinicDataService.importRows(kind, request == null ? List.of() : request.rows, commit);
-        if (commit && Boolean.TRUE.equals(result.get("committed"))) {
-            auditLogService.log("IMPORT", "Record", kind, "Imported " + result.get("count") + " rows");
-        }
-        return result;
-    }
-
-    public static class ImportRequest {
-        public boolean commit;
-        public List<Map<String, String>> rows;
     }
 }

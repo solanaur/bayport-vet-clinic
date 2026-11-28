@@ -1,7 +1,6 @@
 package com.bayport.web;
 
 import com.bayport.auth.RecoveryCodeService;
-import com.bayport.auth.TotpEnrollmentService;
 import com.bayport.entity.User;
 import com.bayport.repository.UserRepository;
 import com.bayport.security.PasswordPolicy;
@@ -42,7 +41,6 @@ public class UserAccountController {
     private final UserRepository userRepository;
     private final EmailService emailService;
     private final AuditLogService auditLogService;
-    private final TotpEnrollmentService totpEnrollmentService;
     private final RecoveryCodeService recoveryCodeService;
     private final TemporaryAdminService temporaryAdminService;
 
@@ -52,7 +50,6 @@ public class UserAccountController {
             UserRepository userRepository,
             EmailService emailService,
             AuditLogService auditLogService,
-            TotpEnrollmentService totpEnrollmentService,
             RecoveryCodeService recoveryCodeService,
             TemporaryAdminService temporaryAdminService
     ) {
@@ -61,7 +58,6 @@ public class UserAccountController {
         this.userRepository = userRepository;
         this.emailService = emailService;
         this.auditLogService = auditLogService;
-        this.totpEnrollmentService = totpEnrollmentService;
         this.recoveryCodeService = recoveryCodeService;
         this.temporaryAdminService = temporaryAdminService;
     }
@@ -99,16 +95,28 @@ public class UserAccountController {
             PasswordPolicy.require(user.getPassword());
         }
         User created = bayportService.saveUser(user);
-        temporaryAdminService.retireFactoryAccounts();
+        if ("admin".equals(StaffAccountRules.canonicalRole(created.getRole()))) {
+            temporaryAdminService.retireFactoryAccounts();
+        }
         return created;
     }
 
     @PostMapping("/users/send-otp")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> sendUserCreationOtp(@RequestBody Map<String, String> request) {
-        String email = request.get("email");
-        if (email == null || email.trim().isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
+    public ResponseEntity<Map<String, Object>> sendUserCreationOtp(@RequestBody Map<String, Object> request) {
+        String email = text(request.get("email"));
+        String name = text(request.get("name"));
+        String username = text(request.get("username"));
+        String password = request.get("password") == null ? "" : String.valueOf(request.get("password"));
+        String passwordConfirm = request.get("passwordConfirm") == null ? "" : String.valueOf(request.get("passwordConfirm"));
+        String role = StaffAccountRules.canonicalRole(text(request.get("role")));
+        String phone = digitsOnly(text(request.get("phone")));
+        ResponseEntity<Map<String, Object>> invalid = invalidNewAccount(name, username, email, phone, password, passwordConfirm, role);
+        if (invalid != null) {
+            return invalid;
+        }
+        if (userRepository.findByUsernameIgnoreCase(username).isPresent()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Username already taken"));
         }
         Optional<User> existing = userRepository.findByEmail(email);
         if (existing.isPresent()) {
@@ -146,18 +154,16 @@ public class UserAccountController {
         String name = text(request.get("name"));
         String username = text(request.get("username"));
         String password = request.get("password") == null ? "" : String.valueOf(request.get("password"));
+        String passwordConfirm = request.get("passwordConfirm") == null ? password : String.valueOf(request.get("passwordConfirm"));
         String role = StaffAccountRules.canonicalRole(text(request.get("role")));
+        String phone = digitsOnly(text(request.get("phone")));
 
-        if (email.isBlank() || otp.isBlank() || name.isBlank() || username.isBlank() || role.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "All fields are required"));
+        if (otp.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Enter the 6-digit code from the email"));
         }
-        if (!StaffAccountRules.allowed(role)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Choose Admin, Vet, or Front Office."));
-        }
-        try {
-            PasswordPolicy.require(password);
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        ResponseEntity<Map<String, Object>> invalid = invalidNewAccount(name, username, email, phone, password, passwordConfirm, role);
+        if (invalid != null) {
+            return invalid;
         }
         if (userRepository.findByUsernameIgnoreCase(username).isPresent()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Username already taken"));
@@ -175,29 +181,16 @@ public class UserAccountController {
             newUser.setFullName(name);
             newUser.setUsername(username);
             newUser.setEmail(email);
-            Object phone = request.get("phone");
-            if (phone != null && !String.valueOf(phone).isBlank()) {
-                newUser.setPhone(String.valueOf(phone).trim());
-            }
+            newUser.setPhone(phone);
             newUser.setRole(role);
             newUser.setPassword(password);
             newUser.setActive(true);
-            newUser.setMfaEnabled(true);
+            newUser.setMfaEnabled(false);
             newUser.setTotpPrompted(false);
             newUser.setTotpConfirmed(false);
             newUser.setMustChangePassword(false);
 
             User created = bayportService.saveUser(newUser);
-            try {
-                TotpEnrollmentService.EncryptedEnrollment enrollment = totpEnrollmentService.enroll(created.getUsername());
-                created.setTotpSecret(enrollment.encryptedSecret());
-                created.setMfaEnabled(true);
-                created.setTotpPrompted(false);
-                created.setTotpConfirmed(false);
-                created = userRepository.save(created);
-            } catch (RuntimeException enrollError) {
-                log.warn("Created user {} without a stored authenticator secret", created.getUsername());
-            }
 
             Map<String, Object> body = new HashMap<>();
             body.put("id", created.getId());
@@ -205,16 +198,19 @@ public class UserAccountController {
             body.put("username", created.getUsername());
             body.put("email", created.getEmail());
             body.put("role", created.getRole());
-            body.put("mfaEnabled", true);
-            body.put("mfaType", "TOTP");
-            body.put("totpSetupOnFirstLogin", true);
+            body.put("mfaEnabled", false);
+            body.put("totpSetupOnFirstLogin", false);
             auditLogService.log("USER_CREATED", "User", String.valueOf(created.getId()), "User created", null);
-            java.util.List<String> removed = temporaryAdminService.retireFactoryAccounts();
-            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-            String currentUsername = authentication == null ? "" : authentication.getName();
-            if (StaffAccountRules.endCurrentSession(currentUsername, removed)) {
-                body.put("signOutRequired", true);
-                body.put("message", "The temporary admin login has been removed. Sign in with the administrator account you just created.");
+            // Only a real administrator replaces the temporary admin login.
+            // Creating Vet or Front Office must leave the current session alone.
+            if ("admin".equals(role)) {
+                java.util.List<String> removed = temporaryAdminService.retireFactoryAccounts();
+                Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+                String currentUsername = authentication == null ? "" : authentication.getName();
+                if (StaffAccountRules.endCurrentSession(currentUsername, removed)) {
+                    body.put("signOutRequired", true);
+                    body.put("message", "The temporary admin login has been removed. Sign in with the administrator account you just created.");
+                }
             }
             return ResponseEntity.ok(body);
         } catch (IllegalArgumentException ex) {
@@ -227,6 +223,42 @@ public class UserAccountController {
 
     private static String text(Object value) {
         return value == null ? "" : String.valueOf(value).trim();
+    }
+
+    private static String digitsOnly(String value) {
+        return value == null ? "" : value.replaceAll("\\D", "");
+    }
+
+    /** Rejects an account form before an email code is sent or a user row is saved. */
+    private static ResponseEntity<Map<String, Object>> invalidNewAccount(
+            String name,
+            String username,
+            String email,
+            String phone,
+            String password,
+            String passwordConfirm,
+            String role) {
+        if (name.isBlank() || username.isBlank() || email.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "All fields are required"));
+        }
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Please enter a valid email address"));
+        }
+        if (!phone.matches("\\d{11}")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Mobile number must be 11 digits"));
+        }
+        if (!StaffAccountRules.allowed(role)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Choose Admin, Vet, or Front Office."));
+        }
+        try {
+            PasswordPolicy.require(password);
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
+        if (!password.equals(passwordConfirm)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Passwords do not match."));
+        }
+        return null;
     }
 
     @PutMapping("/users/{id}")
