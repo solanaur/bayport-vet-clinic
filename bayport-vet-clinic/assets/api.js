@@ -2,7 +2,7 @@ window.USE_API = window.USE_API ?? true;
 
 const API_BASE_STORAGE_KEY = "bayport_api_base";
 const LOCAL_API_DEFAULT = "http://localhost:8080/api";
-const PRODUCTION_API_DEFAULT = "https://bayport-api.onrender.com/api";
+const PRODUCTION_API_DEFAULT = "https://bayport-vet-clinic.onrender.com/api";
 const INVALID_API_BASE_PATTERNS = [
   /<[^>]*>/,
   /your-azure-app/i,
@@ -63,7 +63,9 @@ window.isStaticHostedSite = function isStaticHostedSite() {
 };
 
 function readStoredApiBase() {
-  if (window.isStaticHostedSite && window.isStaticHostedSite()) {
+  // Same-origin /api only when the host proxies it (Netlify). Vercel has no /api proxy —
+  // forcing same-origin there makes login hang on "Starting server…" with a 404.
+  if (window.BAYPORT_USE_SAME_ORIGIN_API) {
     const sameOrigin = getSameOriginApiBase();
     if (sameOrigin) {
       try {
@@ -82,6 +84,20 @@ function readStoredApiBase() {
     return "";
   }
   const normalized = window.normalizeApiBase(raw);
+  try {
+    const pageOriginApi = getSameOriginApiBase();
+    if (
+      pageOriginApi
+      && normalized === pageOriginApi
+      && !window.BAYPORT_USE_SAME_ORIGIN_API
+      && window.isStaticHostedSite
+      && window.isStaticHostedSite()
+    ) {
+      localStorage.removeItem(API_BASE_STORAGE_KEY);
+      const deployBase = window.normalizeApiBase((window.BAYPORT_API_BASE || "").trim());
+      return window.isValidApiBase(deployBase) ? deployBase : "";
+    }
+  } catch (_) {}
   if (!(window.BAYPORT_API_BASE || "").trim() && isStaleLocalStaticApi(normalized)) {
     try {
       localStorage.removeItem(API_BASE_STORAGE_KEY);
@@ -158,7 +174,7 @@ window.resolveApiBase = function resolveApiBase() {
   if (localDefault) return localDefault;
 
   if (typeof window !== "undefined") {
-    if (window.isStaticHostedSite && window.isStaticHostedSite()) {
+    if (window.BAYPORT_USE_SAME_ORIGIN_API) {
       const sameOrigin = getSameOriginApiBase();
       if (sameOrigin) return sameOrigin;
     }
@@ -1095,12 +1111,22 @@ window.fileToDataURL = function fileToDataURL(file) {
   function warmBackend() {
     if (!window.isHostedProductionSite || !window.isHostedProductionSite()) return;
     try {
-      const url = window.buildApiUrl("/health");
+      // Netlify only: warm via function. On Vercel call Render /health directly.
+      const healthUrl = window.buildApiUrl("/health");
+      const warmUrl = window.BAYPORT_USE_SAME_ORIGIN_API ? "/.netlify/functions/warm-api" : healthUrl;
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), API_TIMEOUT_CLOUD);
-      fetch(url, { method: "GET", cache: "no-store", signal: ctrl.signal })
+      fetch(warmUrl, { method: "GET", cache: "no-store", signal: ctrl.signal })
         .then((res) => {
-          if (res.ok) window.__bayportBackendReady = true;
+          if (res.ok) {
+            window.__bayportBackendReady = true;
+            return null;
+          }
+          if (warmUrl === healthUrl) return null;
+          return fetch(healthUrl, { method: "GET", cache: "no-store", signal: ctrl.signal });
+        })
+        .then((res) => {
+          if (res && res.ok) window.__bayportBackendReady = true;
         })
         .catch(() => {})
         .finally(() => clearTimeout(t));
