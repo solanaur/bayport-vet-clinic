@@ -1,30 +1,21 @@
 package com.bayport.service;
 
 import com.bayport.entity.InventoryItem;
-import com.bayport.entity.MedicalRecordType;
-import com.bayport.entity.Owner;
-import com.bayport.entity.Pet;
-import com.bayport.entity.PetMedicalRecord;
 import com.bayport.repository.InventoryItemRepository;
 import com.bayport.repository.OwnerRepository;
-import com.bayport.repository.PetMedicalRecordRepository;
 import com.bayport.repository.PetRepository;
 import com.lowagie.text.Document;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -33,26 +24,19 @@ public class ClinicDataService {
     private final OwnerRepository ownerRepository;
     private final PetRepository petRepository;
     private final InventoryItemRepository inventoryItemRepository;
-    private final PetMedicalRecordRepository petMedicalRecordRepository;
     private final BayportService bayportService;
     private final BillingService billingService;
 
     public ClinicDataService(OwnerRepository ownerRepository,
                              PetRepository petRepository,
                              InventoryItemRepository inventoryItemRepository,
-                             PetMedicalRecordRepository petMedicalRecordRepository,
                              BayportService bayportService,
                              BillingService billingService) {
         this.ownerRepository = ownerRepository;
         this.petRepository = petRepository;
         this.inventoryItemRepository = inventoryItemRepository;
-        this.petMedicalRecordRepository = petMedicalRecordRepository;
         this.bayportService = bayportService;
         this.billingService = billingService;
-    }
-
-    public String template(String kind) {
-        return String.join(",", ClinicImportRules.headers(kind)) + "\n";
     }
 
     public String exportCsv(String kind) {
@@ -90,17 +74,6 @@ public class ClinicDataService {
         }
     }
 
-    @Transactional
-    public Map<String, Object> importRows(String kind, List<Map<String, String>> rows, boolean commit) {
-        Set<String> existing = existingKeys(kind);
-        List<Map<String, String>> errors = ClinicImportRules.check(kind, rows == null ? List.of() : rows, existing);
-        if (!errors.isEmpty() || !commit) {
-            return Map.of("ok", errors.isEmpty(), "errors", errors, "committed", false);
-        }
-        saveAll(kind, rows);
-        return Map.of("ok", true, "errors", List.of(), "committed", true, "count", rows.size());
-    }
-
     public Map<String, Object> alerts() {
         List<Map<String, Object>> lowStock = new ArrayList<>();
         List<Map<String, Object>> expiring = new ArrayList<>();
@@ -116,92 +89,9 @@ public class ClinicDataService {
         return Map.of("lowStock", lowStock, "expiring", expiring);
     }
 
-    private void saveAll(String kind, List<Map<String, String>> rows) {
-        switch (ClinicImportRules.normalize(kind)) {
-            case "owners" -> rows.forEach(row -> {
-                Owner owner = new Owner();
-                owner.setFullName(row.get("fullName").trim());
-                owner.setPhone(row.get("phone").trim());
-                owner.setEmail(blankToNull(row.get("email")));
-                owner.setAddress(blankToNull(row.get("address")));
-                ownerRepository.save(owner);
-            });
-            case "pets" -> rows.forEach(row -> {
-                Owner owner = ownerRepository.findByPhone(row.get("ownerPhone").trim()).stream().findFirst()
-                        .orElseThrow(() -> new IllegalArgumentException("No owner with that phone."));
-                Pet pet = new Pet();
-                pet.setName(row.get("name").trim());
-                pet.setSpecies(blankToNull(row.get("species")));
-                pet.setBreed(blankToNull(row.get("breed")));
-                pet.setGender(blankToNull(row.get("gender")));
-                pet.setOwnerId(owner.getId());
-                pet.setOwner(owner.getFullName());
-                pet.setRecordStatus("ACTIVE");
-                petRepository.save(pet);
-            });
-            case "vaccinations" -> rows.forEach(row -> {
-                Pet pet = findPet(row.get("petName"), row.get("ownerPhone"));
-                PetMedicalRecord record = new PetMedicalRecord();
-                record.setPetId(pet.getId());
-                record.setRecordType(MedicalRecordType.VACCINATION);
-                record.setVaccineType(row.get("vaccineType").trim());
-                record.setRecordDate(LocalDate.parse(row.get("recordDate").trim()));
-                if (row.get("nextDueDate") != null && !row.get("nextDueDate").isBlank()) {
-                    record.setNextDueDate(LocalDate.parse(row.get("nextDueDate").trim()));
-                }
-                petMedicalRecordRepository.save(record);
-            });
-            case "inventory" -> rows.forEach(row -> {
-                InventoryItem item = new InventoryItem();
-                item.setName(row.get("name").trim());
-                item.setSku(row.get("sku").trim());
-                item.setQuantity(parseInt(row.get("quantity")));
-                item.setReorderLevel(parseInt(row.get("reorderLevel")));
-                if (row.get("unitPrice") != null && !row.get("unitPrice").isBlank()) {
-                    item.setUnitPrice(new BigDecimal(row.get("unitPrice").trim()));
-                }
-                item.setBatchNo(blankToNull(row.get("batchNo")));
-                if (row.get("expiryDate") != null && !row.get("expiryDate").isBlank()) {
-                    item.setExpiryDate(LocalDate.parse(row.get("expiryDate").trim()));
-                }
-                inventoryItemRepository.save(item);
-            });
-            default -> throw new IllegalArgumentException("Unknown import type.");
-        }
-    }
-
-    private Set<String> existingKeys(String kind) {
-        return switch (ClinicImportRules.normalize(kind)) {
-            case "owners" -> ownerRepository.findAll().stream().map(Owner::getPhone).collect(Collectors.toSet());
-            case "pets" -> petRepository.findAll().stream()
-                    .map(pet -> (pet.getName() == null ? "" : pet.getName().toLowerCase(Locale.ROOT)) + "|" + phoneFor(pet))
-                    .collect(Collectors.toSet());
-            case "inventory" -> inventoryItemRepository.findAll().stream()
-                    .map(item -> item.getSku() == null ? "" : item.getSku().toUpperCase(Locale.ROOT))
-                    .collect(Collectors.toSet());
-            case "vaccinations" -> Set.of();
-            default -> Set.of();
-        };
-    }
-
-    private String phoneFor(Pet pet) {
-        if (pet.getOwnerId() == null) {
-            return "";
-        }
-        return ownerRepository.findById(pet.getOwnerId()).map(Owner::getPhone).orElse("");
-    }
-
-    private Pet findPet(String name, String phone) {
-        return petRepository.findAll().stream()
-                .filter(pet -> pet.getName() != null && pet.getName().equalsIgnoreCase(name.trim()))
-                .filter(pet -> phone.trim().equals(phoneFor(pet)))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Pet was not found for that owner."));
-    }
-
     private List<String> exportHeaders(String kind) {
         return switch (kind == null ? "" : kind.toLowerCase(Locale.ROOT)) {
-            case "owners" -> ClinicImportRules.headers("owners");
+            case "owners" -> List.of("fullName", "phone", "email", "address");
             case "pets" -> List.of("name", "species", "breed", "owner", "recordStatus");
             case "appointments" -> List.of("date", "time", "vet", "owner", "status");
             case "invoices" -> List.of("id", "ownerName", "petName", "amount", "status");
@@ -247,16 +137,5 @@ public class ClinicDataService {
 
     private static String text(String value) {
         return value == null ? "" : value;
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
-
-    private static Integer parseInt(String value) {
-        if (value == null || value.isBlank()) {
-            return 0;
-        }
-        return Integer.valueOf(value.trim());
     }
 }

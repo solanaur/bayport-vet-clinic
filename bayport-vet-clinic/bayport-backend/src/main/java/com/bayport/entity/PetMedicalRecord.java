@@ -26,6 +26,8 @@ public class PetMedicalRecord {
     private LocalDate recordDate;
 
     private String title;
+
+    @Column(columnDefinition = "TEXT")
     private String description;
 
     @Column(name = "source_clinic")
@@ -42,12 +44,13 @@ public class PetMedicalRecord {
     @Column(name = "next_due_date")
     private LocalDate nextDueDate;
 
+    @Column(columnDefinition = "TEXT")
     private String diagnosis;
 
-    @Column(name = "treatment_plan")
+    @Column(name = "treatment_plan", columnDefinition = "TEXT")
     private String treatmentPlan;
 
-    @Column(name = "test_results")
+    @Column(name = "test_results", columnDefinition = "TEXT")
     private String testResults;
 
     private String medications;

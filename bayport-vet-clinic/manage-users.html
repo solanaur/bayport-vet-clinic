@@ -5,7 +5,7 @@
   <title>Manage Users - Bayport</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/bayport-design.css">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261105c">
   <style>
     :root{--soft-teal:#0F5CC0;--bp-primary:#0F5CC0}
     .user-row-menu-btn{
@@ -29,19 +29,7 @@
     .user-actions-menu button:hover{background:#f1f5f9;color:#0f172a}
     .user-actions-menu button.is-danger{color:#b91c1c}
     .user-actions-menu button.is-danger:hover{background:#fef2f2;color:#991b1b}
-    .users-search-wrap{position:relative;display:block;width:100%;max-width:20rem}
-    .users-search-wrap svg{
-      position:absolute;left:0.75rem;top:50%;transform:translateY(-50%);
-      width:1rem;height:1rem;color:#94a3b8;pointer-events:none;
-    }
-    .users-search{
-      display:block;width:100%;box-sizing:border-box;height:42px;
-      padding:0 0.75rem 0 2.35rem;
-      border:1px solid #e2e8f0;border-radius:0.5rem;
-      background:#fff;font-size:0.875rem;color:#0f172a;line-height:1.25;
-    }
-    .users-search::placeholder{color:#98a2b3}
-    .users-search:focus{outline:none;border-color:#93c5fd;box-shadow:0 0 0 3px rgba(15,92,192,0.12)}
+    .users-search-wrap{max-width:20rem}
     .users-table{width:100%;border-collapse:collapse;table-layout:fixed}
     .users-table th,.users-table td{padding:0.75rem 1rem;vertical-align:middle;height:3rem}
     .users-table th{font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:#667085;text-align:left;background:#f3f8ff}
@@ -110,9 +98,9 @@
         <section id="panelUsers">
           <div class="bp-table-panel overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-100">
-              <div class="users-search-wrap">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z"/></svg>
-                <input id="userSearch" class="users-search" type="search" placeholder="Search by name or username" autocomplete="off">
+              <div class="bp-search users-search-wrap">
+                <svg class="bp-search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z"/></svg>
+                <input id="userSearch" class="bp-search-input users-search" type="search" placeholder="Search by name or username" autocomplete="off">
               </div>
               <p id="userResultMeta" class="text-xs text-slate-500"></p>
             </div>
@@ -142,8 +130,8 @@
   <script src="assets/deploy-env.js"></script>
 
   <script src="assets/api.js"></script>
-  <script src="assets/app.js"></script>
-  <script src="assets/app-header.js"></script>
+  <script src="assets/app.js?v=20261105c"></script>
+  <script src="assets/app-header.js?v=20261105c"></script>
   <script>
     guard('manage-users');
     if (typeof initBayportAppHeader === "function") initBayportAppHeader(document.getElementById("bpAppHeader"), { accent: "soft-teal" });
@@ -308,7 +296,6 @@
         menuItem("Edit User", () => editUser(user)),
         menuItem("Change Role", () => editRole(user)),
         menuItem("Reset Password", () => resetPassword(user)),
-        menuItem("Reset MFA", () => resetMfa(user.id)),
         menuItem(active ? "Deactivate Account" : "Activate Account", () => setActive(user, !active), !active ? false : true)
       );
       document.body.appendChild(menu);
@@ -637,28 +624,28 @@
             </label>
             <label class="text-sm text-gray-600 block mb-3">Email Address <span class="text-red-500">*</span>
               <input id="f_email" type="email" class="w-full border border-gray-300 rounded-md p-3 mt-1" placeholder="user@example.com" required>
-              <p class="text-xs text-gray-500 mt-1">A 6-digit code is emailed here to finish creating the account. On their first sign-in they will set up Google Authenticator.</p>
+              <p class="text-xs text-gray-500 mt-1">A 6-digit code is emailed here after every field below is valid.</p>
             </label>
-            <label class="text-sm text-gray-600 block mb-3">Mobile number
-              <input id="f_phone" class="w-full border border-gray-300 rounded-md p-3 mt-1" placeholder="09XXXXXXXXX" inputmode="numeric">
-              <p class="text-xs text-gray-500 mt-1">Optional. Used for SMS verification codes once SMS is configured.</p>
+            <label class="text-sm text-gray-600 block mb-3">Mobile number <span class="text-red-500">*</span>
+              <input id="f_phone" class="w-full border border-gray-300 rounded-md p-3 mt-1" placeholder="09XXXXXXXXX" inputmode="numeric" maxlength="11" required>
+              <p class="text-xs text-gray-500 mt-1">11 digits only.</p>
             </label>
             <label class="text-sm text-gray-600 block mb-3">Password <span class="text-red-500">*</span>
               <input id="f_password" type="password" class="w-full border border-gray-300 rounded-md p-3 mt-1" placeholder="Minimum 10 characters" required>
-              <p class="text-xs text-gray-500 mt-1">They sign in with this username and password. Google Authenticator opens on the first sign-in, then their dashboard.</p>
+              <p class="text-xs text-gray-500 mt-1">At least 10 characters. They sign in with this username and password.</p>
             </label>
             <label class="text-sm text-gray-600 block mb-3">Confirm Password <span class="text-red-500">*</span>
               <input id="f_password_confirm" type="password" class="w-full border border-gray-300 rounded-md p-3 mt-1" placeholder="Re-enter password" required>
             </label>
             <label class="text-sm text-gray-600 block mb-3">Role <span class="text-red-500">*</span>
               <select id="f_role" class="w-full border border-gray-300 rounded-md p-3 mt-1" required>
-                <option value="">-- Select Role --</option>
+                <option value="">Select Role</option>
                 <option value="admin">Admin</option>
                 <option value="vet">Vet</option>
                 <option value="front_office">Front Office (reception + pharmacy)</option>
               </select>
             </label>
-            <p class="text-xs text-gray-500 mb-4">Admin, Vet, and Front Office each open their own screens after they sign in and finish Google Authenticator.</p>
+            <p class="text-xs text-gray-500 mb-4">Admin, Vet, and Front Office each open their own screens after they sign in.</p>
             <div class="mt-5 flex justify-end gap-3">
               <button class="px-4 py-2 border rounded-md" onclick="closeModal()">Cancel</button>
               <button id="sendOtpBtn" class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white" onclick="sendOtpForUser()">Send OTP</button>
@@ -678,20 +665,56 @@
           </div>
           <div id="totpSetupFields" class="hidden">
             <h4 class="text-lg font-semibold mb-2">Account ready</h4>
-            <p id="createdUserNote" class="text-sm text-gray-600 mb-4">They sign in with the username and password you entered. Google Authenticator opens on the first sign-in, then their dashboard.</p>
+            <p id="createdUserNote" class="text-sm text-gray-600 mb-4">They sign in with the username and password you entered.</p>
             <div class="mt-5 flex justify-end">
               <button class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white" onclick="closeModal(); render();">Done</button>
             </div>
           </div>
         </div>
       </div>`;
+      const phoneInput = document.getElementById('f_phone');
+      if (phoneInput) {
+        phoneInput.addEventListener('input', () => {
+          phoneInput.value = phoneInput.value.replace(/\D/g, '').slice(0, 11);
+        });
+      }
     };
     function closeModal(){ modalRoot.innerHTML=''; otpSent = false; userEmail = ''; }
+
+    function newAccountError(){
+      const name = document.getElementById('f_name').value.trim();
+      const username = document.getElementById('f_username').value.trim();
+      const email = document.getElementById('f_email').value.trim();
+      const phone = (document.getElementById('f_phone').value || '').replace(/\D/g, '');
+      const password = document.getElementById('f_password').value;
+      const passwordConfirm = document.getElementById('f_password_confirm').value;
+      const role = document.getElementById('f_role').value;
+      if(!name) return 'Name required';
+      if(!username) return 'Username required';
+      if(!email) return 'Email is required';
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Please enter a valid email address';
+      if(!/^\d{11}$/.test(phone)) return 'Mobile number must be 11 digits';
+      if(!password || password.length < 10) return 'Password must be at least 10 characters';
+      const builtIn = password.trim().toLowerCase();
+      if(builtIn === 'admin123' || builtIn === 'vet123' || builtIn === 'frontdesk123'){
+        return 'Choose a password that is not a built-in clinic default';
+      }
+      if(!passwordConfirm) return 'Please retype the password to confirm';
+      if(password !== passwordConfirm) return 'Passwords do not match. Please re-enter.';
+      if(!role) return 'Role required';
+      return '';
+    }
     
     async function sendOtpForUser(){
+      const problem = newAccountError();
+      if(problem){ alert(problem); return; }
       const email = document.getElementById('f_email').value.trim();
-      if(!email){alert('Email is required');return;}
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('Please enter a valid email address');return;}
+      const name = document.getElementById('f_name').value.trim();
+      const username = document.getElementById('f_username').value.trim();
+      const phone = document.getElementById('f_phone').value.replace(/\D/g, '');
+      const password = document.getElementById('f_password').value;
+      const passwordConfirm = document.getElementById('f_password_confirm').value;
+      const role = document.getElementById('f_role').value;
 
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         alert('No Internet Connection.');
@@ -706,7 +729,7 @@
         const response = await fetch(`${window.API_BASE}/users/send-otp`, {
           method: 'POST',
           headers: authJsonHeaders(),
-          body: JSON.stringify({email})
+          body: JSON.stringify({name, username, email, phone, password, passwordConfirm, role})
         });
         const result = await parseJsonResponse(response);
         if(response.ok && result.emailDelivered !== false){
@@ -744,13 +767,8 @@
       const r=document.getElementById('f_role').value;
       const otp=document.getElementById('f_otp').value.trim();
       
-      if(!name){alert('Name required');return;}
-      if(!username){alert('Username required');return;}
-      if(!email){alert('Email required');return;}
-      if(!password || password.length < 10){alert('Password must be at least 10 characters');return;}
-      if(!passwordConfirm){alert('Please retype the password to confirm');return;}
-      if(password !== passwordConfirm){alert('Passwords do not match. Please re-enter.');return;}
-      if(!r){alert('Role required');return;}
+      const problem = newAccountError();
+      if(problem){ alert(problem); return; }
       if(!otp || otp.length !== 6){alert('Please enter the 6-digit OTP code');return;}
 
       const createBtn = document.getElementById('verifyCreateBtn');
@@ -759,7 +777,7 @@
         const response = await fetch(`${window.API_BASE}/users/verify-otp-create`, {
           method: 'POST',
           headers: authJsonHeaders(),
-          body: JSON.stringify({name, username, email, phone, password, role: r, otp})
+          body: JSON.stringify({name, username, email, phone, password, passwordConfirm, role: r, otp})
         });
         const result = await parseJsonResponse(response);
         if(response.ok){
@@ -771,19 +789,9 @@
             location.href = "login.html";
             return;
           }
-          document.getElementById('otpVerificationFields').classList.add('hidden');
-          if (result.totpSetupOnFirstLogin) {
-            const roleLabel = r === "admin" ? "Admin" : r === "vet" ? "Vet" : "Front Office";
-            const note = document.getElementById('createdUserNote');
-            if (note) {
-              note.textContent = username + " can sign in as " + roleLabel + ". Google Authenticator opens the first time, then their dashboard.";
-            }
-            document.getElementById('totpSetupFields').classList.remove('hidden');
-          } else {
-            alert('User created successfully!');
-            closeModal();
-            render();
-          }
+          alert('User created successfully!');
+          closeModal();
+          render();
         } else {
           alert('Failed to create user: ' + (result.error || 'Unknown error'));
         }

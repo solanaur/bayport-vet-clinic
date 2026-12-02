@@ -145,32 +145,9 @@ public class AuthController {
                 userRepository.save(user);
             }
 
-            if (!user.isTotpConfirmed()) {
-                if (!user.hasTotpSecret()) {
-                    TotpEnrollmentService.EncryptedEnrollment enrollment = totpEnrollmentService.enroll(user.getUsername());
-                    user.setTotpSecret(enrollment.encryptedSecret());
-                    user.setMfaEnabled(true);
-                    user.setTotpConfirmed(false);
-                    user.setTotpLastStep(null);
-                    userRepository.save(user);
-                }
-                auditLogService.log("TOTP_SETUP_REQUIRED", "User", String.valueOf(user.getId()),
-                        "Google Authenticator setup required before a session is issued", httpRequest);
-                Map<String, Object> setup = new HashMap<>();
-                setup.put("status", "MFA_SETUP_REQUIRED");
-                setup.put("mfaSetupToken", jwtService.generateMfaSetupToken(user.getUsername()));
-                setup.put("message", "Set up Google Authenticator, then enter the 6-digit code.");
-                return ResponseEntity.ok(setup);
-            }
-
-            auditLogService.log("OTP_CHALLENGE", "User", String.valueOf(user.getId()),
-                    "Google Authenticator code required", httpRequest);
-            Map<String, Object> challenge = new HashMap<>();
-            challenge.put("status", "MFA_REQUIRED");
-            challenge.put("mfaType", "TOTP");
-            challenge.put("mfaToken", jwtService.generateMfaToken(user.getUsername()));
-            challenge.put("message", "Enter the 6-digit code from Google Authenticator, or a one-time recovery code.");
-            return ResponseEntity.ok(challenge);
+            auditLogService.log("LOGIN_SUCCESS", "User", String.valueOf(user.getId()),
+                    "User logged in successfully", httpRequest);
+            return ResponseEntity.ok(sessionPayload(user));
         } catch (Exception e) {
             loginAttemptService.recordFailure(username, ip);
             auditLogService.log("LOGIN_FAILED", "User", username, "Login failed", httpRequest);

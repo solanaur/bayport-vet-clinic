@@ -19,8 +19,3 @@ npm run desktop
 
 Copy `bayport-vet-clinic/.env.example` for environment names. Real values stay in `data/local.secrets.env`, `data/mail.env`, and `data/sms.env`, which are not committed.
 
-Before a push, from this repository root:
-
-```bash
-powershell -File scripts/pre-push-check.ps1
-```

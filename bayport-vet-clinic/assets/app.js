@@ -145,7 +145,6 @@ window.bayportFitPreviewFrame = function bayportFitPreviewFrame(frame) {
       "activity-logs.html": "blue",
       "recycle-bin.html": "blue",
       "backups.html": "blue",
-      "import-data.html": "blue",
       "health.html": "blue",
     };
     const accent = accentMap[file] || "blue";
@@ -164,13 +163,17 @@ window.bayportFitPreviewFrame = function bayportFitPreviewFrame(frame) {
     const style = document.createElement("style");
     style.id = "bp-sidebar-boot-styles";
     style.textContent = `
-      html.bp-sidebar-collapsed-pending aside:has(#sidebarNav) {
+      html.bp-sidebar-collapsed-pending aside:has(#sidebarNav),
+      html.bp-sidebar-collapsed-pending aside.bp-sidebar {
         width: 0 !important;
         min-width: 0 !important;
-        padding-left: 0 !important;
-        padding-right: 0 !important;
+        max-width: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: 0 !important;
         overflow: hidden !important;
-        border-right-color: transparent !important;
+        opacity: 0;
+        pointer-events: none;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -328,7 +331,7 @@ window.logout = async function() {
 
 /* ===== Role & Sidebar ===== */
 const CONFIG = {
-  admin:        ["dashboard","pet-records","appointments","consultations","inventory","billing","reports","reminders","activity-logs","recycle-bin","backups","import-data","health","manage-users"],
+  admin:        ["dashboard","pet-records","appointments","consultations","inventory","billing","reports","reminders","activity-logs","recycle-bin","backups","health","manage-users"],
   /** Clinical focus: no billing, inventory, or reports in nav (billing still flows from consultations). */
   vet:          ["dashboard","pet-records","appointments","consultations"],
   // Front Office = reception + pharmacy — no Consultations module (vet/clinical only).
@@ -356,7 +359,6 @@ const LABEL = {
   "activity-logs":"Activity Logs",
   "recycle-bin":"Recycle Bin",
   "backups":"Backups",
-  "import-data":"Import",
   "health":"System Health",
   "inventory":"Inventory",
   "reports":"Reports",
@@ -389,7 +391,6 @@ const SIDEBAR_ICONS = {
   "activity-logs": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
   "recycle-bin": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>`,
   "backups": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 1.1.9 2 2 2h12a2 2 0 002-2V7M4 7l8 5 8-5M4 7h16"/></svg>`,
-  "import-data": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>`,
   "health": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>`,
   help: `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
 };
@@ -409,7 +410,6 @@ const NAV_TOOLTIPS = {
   "activity-logs": "Who changed what",
   "recycle-bin": "Restore deleted records",
   backups: "Save and restore clinic records",
-  "import-data": "Load owners, pets, vaccines, and stock from CSV",
   health: "Database, disk, mail, and backup status"
 };
 
@@ -426,7 +426,7 @@ const SIDEBAR_GROUPS = {
     { label: "Clinic Management", open: true, keys: ["billing", "inventory"] },
     { label: "Administration", open: true, keys: ["manage-users", "reports"] },
     { label: "Records & Audit", open: true, keys: ["activity-logs", "recycle-bin"] },
-    { label: "System Management", open: true, keys: ["backups", "import-data", "health"] }
+    { label: "System Management", open: true, keys: ["backups", "health"] }
   ],
   vet: [
     { label: "Core workflow", open: true, keys: ["dashboard", "pet-records", "appointments", "consultations"] }
@@ -782,8 +782,8 @@ window.renderSidebar = function (container, role, activeFile) {
 
     const wrap = document.createElement("div");
     wrap.className = flatSingleGroup
-      ? "sidebar-group flex flex-col gap-0.5 mb-0"
-      : "mt-1 flex flex-col gap-0.5";
+      ? "sidebar-group flex flex-col gap-1 mb-0"
+      : "mt-1 flex flex-col gap-1";
 
     if (flatSingleGroup && String(group.label || "").trim()) {
       const head = document.createElement("p");
@@ -798,9 +798,9 @@ window.renderSidebar = function (container, role, activeFile) {
       const tip = NAV_TOOLTIPS[key];
       if (tip) btn.title = tip;
       btn.className =
-        "w-full text-left px-3 py-2 text-sm rounded-lg text-[#374151] hover:bg-[#EFF6FF] flex items-center gap-2.5";
+        "w-full text-left px-3 py-2 text-sm rounded-lg text-[#374151] hover:bg-[#EFF6FF] flex items-center gap-2.5 overflow-hidden";
       const iconHtml = SIDEBAR_ICONS[key] || "";
-      btn.innerHTML = `${iconHtml}<span class="min-w-0 flex-1">${SIDEBAR_LABEL[key] || LABEL[key]}</span>`;
+      btn.innerHTML = `${iconHtml}<span class="min-w-0 flex-1 truncate">${SIDEBAR_LABEL[key] || LABEL[key]}</span>`;
       btn.onclick = () => {
         const parentDet = btn.closest("details.sidebar-group");
         if (parentDet) parentDet.open = true;
@@ -813,7 +813,7 @@ window.renderSidebar = function (container, role, activeFile) {
       if (`${key}.html` === activeFile) {
         btn.dataset.sidebarActive = "1";
         btn.className =
-          "w-full text-left px-3 py-2 text-sm rounded-lg bg-[var(--bp-primary,#0F5CC0)] text-white font-medium flex items-center gap-2.5";
+          "w-full text-left px-3 py-2 text-sm rounded-lg bg-[var(--bp-primary,#0F5CC0)] text-white font-medium flex items-center gap-2.5 overflow-hidden";
       }
       wrap.appendChild(btn);
     });
@@ -875,24 +875,64 @@ function bayportBackupNote(text) {
   el._hide = setTimeout(() => el.remove(), 7000);
 }
 
-/** Daily backups run on the backend schedule. Client no longer auto-creates or auto-downloads. */
+/**
+ * If the last successful backup is stale, start one in the background for admins.
+ * Shows a short status note while it runs. Safe to call on every page load.
+ */
 window.maybeBayportAutoBackup = async function maybeBayportAutoBackup() {
-  return;
+  try {
+    const role = String(typeof window.getRole === "function" ? window.getRole() : "").toLowerCase();
+    if (role !== "admin") return;
+    if (window.__bayportBackupBusy || window.__bayportAutoBackupTried) return;
+    if (!window.Api || !Api.backups || typeof Api.backups.status !== "function") return;
+
+    window.__bayportAutoBackupTried = true;
+    const status = await Api.backups.status();
+    if (status && status.running) {
+      bayportBackupNote("A backup is already running…");
+      return;
+    }
+    if (status && status.ok) return;
+
+    bayportBackupNote("Starting automatic backup…");
+    const created = await window.bayportCreateBackup();
+    let when = "";
+    try {
+      const latest = await Api.backups.status();
+      when = (latest && (latest.finishedAtDisplay || latest.finishedAt)) || "";
+    } catch (_) {
+      when = (created && created.finishedAt) || "";
+    }
+    bayportBackupNote(
+      when
+        ? "Automatic backup finished · " + when
+        : (created && created.message) || "Automatic backup finished."
+    );
+  } catch (err) {
+    const msg = (err && err.message) || "Automatic backup did not finish.";
+    if (/already running/i.test(msg)) {
+      bayportBackupNote("A backup is already running…");
+      return;
+    }
+    bayportBackupNote(msg);
+  }
 };
 
 /** Create a server-side backup without downloading it. */
 window.bayportCreateBackup = async function bayportCreateBackup() {
   if (window.__bayportBackupBusy) throw new Error("A backup is already running.");
   window.__bayportBackupBusy = true;
+  window.dispatchEvent(new CustomEvent("bayport-backup-started"));
   try {
     const created = await Api.backups.create();
     if (!created || !created.ok || !created.id) {
       throw new Error((created && created.message) || "Backup did not finish.");
     }
-    window.dispatchEvent(new CustomEvent("bayport-backup-ready"));
+    window.dispatchEvent(new CustomEvent("bayport-backup-ready", { detail: created }));
     return created;
   } finally {
     window.__bayportBackupBusy = false;
+    window.dispatchEvent(new CustomEvent("bayport-backup-finished"));
   }
 };
 
@@ -983,15 +1023,6 @@ window.initBayportSidebar = function initBayportSidebar() {
         margin-left: 0 !important;
         margin-right: 0 !important;
       }
-      aside.bp-sidebar.bp-sidebar--collapsed {
-        width: 0 !important;
-        min-width: 0 !important;
-        padding-left: 0 !important;
-        padding-right: 0 !important;
-        border-right-color: transparent !important;
-        overflow: hidden;
-      }
-      aside.bp-sidebar.bp-sidebar--collapsed > * { visibility: hidden; }
       details.sidebar-group:not([open]) > :not(summary) { display: none !important; }
     `;
     document.head.appendChild(style);
@@ -1010,20 +1041,29 @@ window.initBayportSidebar = function initBayportSidebar() {
 
   let showBtn = document.getElementById("bpSidebarShow");
   if (!showBtn) {
+    const header = document.getElementById("bpAppHeader") || document.querySelector("[data-bp-app-header-root]");
     showBtn = document.createElement("button");
     showBtn.type = "button";
     showBtn.id = "bpSidebarShow";
-    showBtn.className =
-      "fixed left-0 top-[4.25rem] z-[85] hidden items-center gap-1.5 pl-2.5 pr-3 py-2 bg-white border border-slate-200 border-l-0 rounded-r-lg shadow-md text-xs font-semibold text-slate-700 hover:bg-slate-50";
-    showBtn.innerHTML = `<svg class="w-4 h-4 text-[var(--soft-teal,#0057b8)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg><span>Show menu</span>`;
-    document.body.appendChild(showBtn);
+    showBtn.className = "bp-header-show-menu";
+    showBtn.setAttribute("aria-label", "Show menu");
+    showBtn.title = "Show menu";
+    showBtn.innerHTML = `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span>`;
+    if (header) {
+      const brand = header.querySelector(".flex.items-center.gap-3.min-w-0.flex-1") || header.firstElementChild;
+      if (brand) brand.insertBefore(showBtn, brand.firstChild);
+      else header.appendChild(showBtn);
+    } else {
+      document.body.appendChild(showBtn);
+    }
   }
 
   function setCollapsed(collapsed, persist) {
     if (persist !== false) localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
     aside.classList.toggle("bp-sidebar--collapsed", collapsed);
-    showBtn.classList.toggle("hidden", !collapsed);
-    showBtn.classList.toggle("flex", collapsed);
+    document.documentElement.classList.toggle("bp-sidebar-collapsed", collapsed);
+    showBtn.classList.toggle("bp-sidebar-show--visible", collapsed);
+    showBtn.hidden = !collapsed;
     hideBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
     showBtn.setAttribute("aria-expanded", collapsed ? "true" : "false");
     document.documentElement.classList.remove("bp-sidebar-collapsed-pending");

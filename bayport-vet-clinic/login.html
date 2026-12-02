@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Sign In - Bayport Veterinary Clinic</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/auth-pages.css">
+  <link rel="stylesheet" href="assets/auth-pages.css?v=20261105a">
 </head>
 <body class="auth-body auth-login-page">
   <div class="auth-login-split">
@@ -91,7 +91,7 @@
         <h3 id="passwordChangeTitle">Choose a new password</h3>
       </div>
       <p id="passwordChangeError" class="auth-error" role="alert"></p>
-      <p class="auth-otp-hint">Built-in passwords are no longer accepted. Use at least 10 characters, then sign in again. Google Authenticator is required after that.</p>
+      <p class="auth-otp-hint">Built-in passwords are no longer accepted. Use at least 10 characters, then sign in again.</p>
       <label class="auth-field-label" for="replaceNewPassword">New password</label>
       <input id="replaceNewPassword" type="password" class="auth-forgot-input" placeholder="Minimum 10 characters" autocomplete="new-password"/>
       <label class="auth-field-label" for="replaceConfirmPassword">Confirm password</label>
@@ -181,7 +181,7 @@
   <script src="assets/deploy-env.js"></script>
   <script>window.USE_API=true;</script>
   <script src="assets/api.js?v=local1"></script>
-  <script src="assets/app.js"></script>
+  <script src="assets/app.js?v=20261105c"></script>
   <script>
     (function loginWarmupBanner() {
       const banner = document.getElementById("warmupBanner");
