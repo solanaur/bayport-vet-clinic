@@ -1185,18 +1185,25 @@ window.fileToDataURL = function fileToDataURL(file) {
 
   window.warmBackend = warmBackend;
 
-  /** Wait for Render cold start (retry /health until up or timeout). */
-  window.ensureBackendReady = async function ensureBackendReady(maxWaitMs = 180000) {
+  /** Wait briefly for API readiness (retry /health). Do not block login for minutes. */
+  window.ensureBackendReady = async function ensureBackendReady(maxWaitMs = 20000) {
     if (!window.isHostedProductionSite || !window.isHostedProductionSite()) return true;
     if (window.__bayportBackendReady) return true;
     const started = Date.now();
+    let lastErr = "";
     while (Date.now() - started < maxWaitMs) {
       try {
-        await ApiHttp("/health", { timeoutMs: 20000 });
+        await ApiHttp("/health", { timeoutMs: 8000 });
         window.__bayportBackendReady = true;
         return true;
-      } catch (_) {
-        await new Promise((r) => setTimeout(r, 3000));
+      } catch (err) {
+        lastErr = (err && err.message) || "";
+        // CORS / blocked origin will never recover by waiting — fail fast.
+        if (/Failed to fetch|CORS|NetworkError|Cannot connect/i.test(lastErr)) {
+          window.__bayportBackendCorsLikely = true;
+          return false;
+        }
+        await new Promise((r) => setTimeout(r, 1500));
       }
     }
     return false;
