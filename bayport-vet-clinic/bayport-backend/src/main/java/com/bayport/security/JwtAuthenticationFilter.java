@@ -2,6 +2,7 @@ package com.bayport.security;
 
 import com.bayport.auth.JwtService;
 import com.bayport.service.AuditLogService;
+import com.bayport.service.UserSessionService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,13 +22,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
     private final AuditLogService auditLogService;
+    private final UserSessionService userSessionService;
 
     public JwtAuthenticationFilter(JwtService jwtService,
                                    CustomUserDetailsService userDetailsService,
-                                   AuditLogService auditLogService) {
+                                   AuditLogService auditLogService,
+                                   UserSessionService userSessionService) {
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
         this.auditLogService = auditLogService;
+        this.userSessionService = userSessionService;
     }
 
     @Override
@@ -100,6 +104,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (!jwtService.isAccessTokenValid(jwt, username, version)) {
                 reject(request, response, username, "Rejected token: not a current access token");
                 return;
+            }
+
+            String sessionKey = jwtService.extractSessionKey(jwt);
+            if (sessionKey != null && !sessionKey.isBlank() && !userSessionService.isActive(sessionKey)) {
+                reject(request, response, username, "Rejected token: session signed out");
+                return;
+            }
+            if (sessionKey != null && !sessionKey.isBlank()) {
+                userSessionService.touch(sessionKey);
             }
 
             UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(

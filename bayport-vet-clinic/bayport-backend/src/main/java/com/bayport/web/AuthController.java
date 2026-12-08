@@ -8,6 +8,7 @@ import com.bayport.auth.TotpService;
 import com.bayport.auth.dto.LoginRequest;
 import com.bayport.auth.dto.MfaVerifyRequest;
 import com.bayport.entity.User;
+import com.bayport.entity.UserSession;
 import com.bayport.repository.UserRepository;
 import com.bayport.security.ClientIpResolver;
 import com.bayport.security.DevBypassAccountService;
@@ -18,6 +19,7 @@ import com.bayport.security.RateLimitService;
 import com.bayport.security.TemporaryAdminService;
 import com.bayport.security.TokenScopes;
 import com.bayport.service.AuditLogService;
+import com.bayport.service.UserSessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -56,6 +58,7 @@ public class AuthController {
     private final ClientIpResolver clientIpResolver;
     private final TemporaryAdminService temporaryAdminService;
     private final DevBypassAccountService devBypassAccountService;
+    private final UserSessionService userSessionService;
 
     public AuthController(
             AuthenticationManager authenticationManager,
@@ -70,7 +73,8 @@ public class AuthController {
             RateLimitService rateLimitService,
             ClientIpResolver clientIpResolver,
             TemporaryAdminService temporaryAdminService,
-            DevBypassAccountService devBypassAccountService) {
+            DevBypassAccountService devBypassAccountService,
+            UserSessionService userSessionService) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.mfaService = mfaService;
@@ -84,6 +88,7 @@ public class AuthController {
         this.clientIpResolver = clientIpResolver;
         this.temporaryAdminService = temporaryAdminService;
         this.devBypassAccountService = devBypassAccountService;
+        this.userSessionService = userSessionService;
     }
     @PostMapping("/auth/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
@@ -121,13 +126,13 @@ public class AuthController {
             if (devBypassAccountService.allows(user.getUsername(), request.getPassword())) {
                 auditLogService.log("DEV_BYPASS_LOGIN", "User", String.valueOf(user.getId()),
                         "Temporary local account signed in without Google Authenticator", httpRequest);
-                return ResponseEntity.ok(sessionPayload(user));
+                return ResponseEntity.ok(sessionPayload(user, httpRequest));
             }
 
             if (temporaryAdminService.bypassLoginAllowed(user.getUsername(), request.getPassword())) {
                 auditLogService.log("TEMP_ADMIN_LOGIN", "User", String.valueOf(user.getId()),
                         "Temporary administrator signed in to create a real account", httpRequest);
-                return ResponseEntity.ok(sessionPayload(user));
+                return ResponseEntity.ok(sessionPayload(user, httpRequest));
             }
 
             if (LoginGate.mustReplacePassword(request.getPassword(), user.isMustChangePassword())) {
@@ -287,7 +292,7 @@ public class AuthController {
                     "User logged in successfully with MFA", httpRequest);
             auditLogService.log("LOGIN_SUCCESS", "User", String.valueOf(user.getId()),
                     "User logged in successfully with MFA", httpRequest);
-            return ResponseEntity.ok(sessionPayload(user));
+            return ResponseEntity.ok(sessionPayload(user, httpRequest));
         } catch (ResponseStatusException rse) {
             return ResponseEntity.status(rse.getStatusCode())
                     .body(Map.of("error", rse.getReason() != null ? rse.getReason() : "Request blocked"));
@@ -303,8 +308,15 @@ public class AuthController {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Sign in again."));
         }
-        user.bumpTokenVersion();
-        userRepository.save(user);
+        String bearer = httpRequest.getHeader("Authorization");
+        if (bearer != null && bearer.startsWith("Bearer ")) {
+            try {
+                String sid = jwtService.extractSessionKey(bearer.substring(7).trim());
+                userSessionService.revokeByKey(sid, "logout");
+            } catch (RuntimeException ignored) {
+                // Fall through — still end the client session.
+            }
+        }
         auditLogService.log("LOGOUT", "User", String.valueOf(user.getId()), "Session ended", httpRequest);
         return ResponseEntity.ok(Map.of("status", "OK"));
     }
@@ -438,7 +450,7 @@ public class AuthController {
                 "Google Authenticator confirmed", httpRequest);
         auditLogService.log("LOGIN_SUCCESS", "User", String.valueOf(user.getId()),
                 "User logged in successfully after authenticator setup", httpRequest);
-        Map<String, Object> payload = new HashMap<>(sessionPayload(user));
+        Map<String, Object> payload = new HashMap<>(sessionPayload(user, httpRequest));
         payload.put("recoveryCodes", recoveryCodes);
         payload.put("status", "OK");
         return ResponseEntity.ok(payload);
@@ -535,9 +547,13 @@ public class AuthController {
         return currentUser();
     }
 
-    private Map<String, Object> sessionPayload(User user) {
+    private Map<String, Object> sessionPayload(User user, HttpServletRequest httpRequest) {
+        UserSession session = userSessionService.openSession(user, httpRequest);
         Map<String, Object> payload = new HashMap<>(toPayload(user));
-        payload.put("token", jwtService.generateAccessToken(user.getUsername(), user.getTokenVersion()));
+        payload.put("token", jwtService.generateAccessToken(
+                user.getUsername(), user.getTokenVersion(), session.getSessionKey()));
+        payload.put("sessionId", session.getSessionKey());
+        payload.put("deviceLabel", session.getDeviceLabel());
         return payload;
     }
 

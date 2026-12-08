@@ -147,6 +147,8 @@ window.bayportFitPreviewFrame = function bayportFitPreviewFrame(frame) {
       "backups.html": "blue",
       "health.html": "blue",
       "sms.html": "blue",
+      "settings.html": "blue",
+      "access-devices.html": "blue",
     };
     const accent = accentMap[file] || "blue";
     const apply = () => document.body?.setAttribute("data-bp-page", accent);
@@ -246,6 +248,9 @@ window.tryLogin = async function(username, password, role, otp) {
     if (payload.token) {
       localStorage.setItem("token", payload.token);
       localStorage.setItem("jwt", payload.token);
+    }
+    if (payload.sessionId) {
+      localStorage.setItem("bayport_session_id", payload.sessionId);
     }
     if (typeof window.trustCurrentDevice === "function" && !window.isDeviceLockEnabled()) {
       window.trustCurrentDevice("Auto-trusted on login");
@@ -372,6 +377,7 @@ window.clearAuthSession = function (options) {
   localStorage.removeItem("userId");
   localStorage.removeItem("token");
   localStorage.removeItem("jwt");
+  localStorage.removeItem("bayport_session_id");
   if (opts.clearRememberedUsername) {
     localStorage.removeItem("bayport_remember_username");
   }
@@ -398,7 +404,7 @@ window.logout = async function() {
 
 /* ===== Role & Sidebar ===== */
 const CONFIG = {
-  admin:        ["dashboard","pet-records","appointments","consultations","inventory","billing","reports","reminders","activity-logs","recycle-bin","backups","health","sms","manage-users"],
+  admin:        ["dashboard","pet-records","appointments","consultations","inventory","billing","reports","reminders","activity-logs","recycle-bin","backups","health","sms","manage-users","settings","access-devices"],
   /** Clinical focus: no billing, inventory, or reports in nav (billing still flows from consultations). */
   vet:          ["dashboard","pet-records","appointments","consultations"],
   // Front Office = reception + pharmacy — no Consultations module (vet/clinical only).
@@ -431,7 +437,9 @@ const LABEL = {
   "inventory":"Inventory",
   "reports":"Reports",
   "reminders":"Reminders",
-  "manage-users":"Users & Roles"
+  "manage-users":"Users & Roles",
+  "settings":"Settings",
+  "access-devices":"Access & Devices"
 };
 
 /** Shorter labels in the sidebar only (less visual noise). */
@@ -480,7 +488,9 @@ const NAV_TOOLTIPS = {
   "recycle-bin": "Restore deleted records",
   backups: "Save and restore clinic records",
   health: "Database, disk, mail, and backup status",
-  sms: "Semaphore balance, recent texts, pause or resume outbound SMS"
+  sms: "Semaphore balance, recent texts, pause or resume outbound SMS",
+  settings: "Users, reports, audit, backups, SMS, and signed-in devices",
+  "access-devices": "See where Bayport is signed in and sign devices out"
 };
 
 /**
@@ -495,9 +505,7 @@ const SIDEBAR_GROUPS = {
     { label: "Overview", open: true, keys: ["dashboard"] },
     { label: "Patient care", open: true, keys: ["pet-records", "reminders"] },
     { label: "Clinic Management", open: true, keys: ["billing", "inventory"] },
-    { label: "Administration", open: true, keys: ["manage-users", "reports"] },
-    { label: "Records & Audit", open: true, keys: ["activity-logs", "recycle-bin"] },
-    { label: "System Management", open: true, keys: ["backups", "health", "sms"] }
+    { label: "Clinic settings", open: true, keys: ["settings"] }
   ],
   vet: [
     { label: "Core workflow", open: true, keys: ["dashboard", "pet-records", "appointments", "consultations"] }
@@ -838,6 +846,20 @@ function normalizeActiveFile(activeFile) {
   const f = String(activeFile || "").toLowerCase();
   if (f === "appointments-calendar.html") return "appointments.html";
   if (f === "reminders-calendar.html") return "reminders.html";
+  // Settings hub children keep Settings highlighted in the sidebar.
+  if ([
+    "settings.html",
+    "manage-users.html",
+    "reports.html",
+    "activity-logs.html",
+    "recycle-bin.html",
+    "backups.html",
+    "health.html",
+    "sms.html",
+    "access-devices.html",
+  ].includes(f)) {
+    return "settings.html";
+  }
   return activeFile;
 }
 
@@ -1295,7 +1317,7 @@ window.renderQuickActions = function (el, role) {
       make("Billing", "billing.html", "cash", { subtitle: "Invoices & checkout" }),
       make("Reports", "reports.html", "chart"),
       make("Inventory", "inventory.html", "cube"),
-      make("Users & roles", "manage-users.html", "users")
+      make("Settings", "settings.html", "users", { subtitle: "Users, devices, backups, SMS" })
     ],
     vet: [
       make("Start consultation", "consultations.html", "clipboard", { primary: true, subtitle: "Step-by-step visit workflow" }),

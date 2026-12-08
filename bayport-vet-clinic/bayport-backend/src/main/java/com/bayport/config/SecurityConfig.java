@@ -2,6 +2,7 @@ package com.bayport.config;
 
 import com.bayport.auth.JwtService;
 import com.bayport.service.AuditLogService;
+import com.bayport.service.UserSessionService;
 import com.bayport.security.CustomUserDetailsService;
 import com.bayport.security.JwtAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,17 +38,20 @@ public class SecurityConfig {
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
     private final AuditLogService auditLogService;
+    private final UserSessionService userSessionService;
     private final String corsOrigins;
 
     public SecurityConfig(CustomUserDetailsService userDetailsService,
                           JwtService jwtService,
                           PasswordEncoder passwordEncoder,
                           AuditLogService auditLogService,
+                          UserSessionService userSessionService,
                           @Value("${spring.web.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,file://}") String corsOrigins) {
         this.userDetailsService = userDetailsService;
         this.jwtService = jwtService;
         this.passwordEncoder = passwordEncoder;
         this.auditLogService = auditLogService;
+        this.userSessionService = userSessionService;
         this.corsOrigins = corsOrigins;
     }
 
@@ -129,7 +133,7 @@ public class SecurityConfig {
 
     @Bean
     public JwtAuthenticationFilter jwtAuthenticationFilter() {
-        return new JwtAuthenticationFilter(jwtService, userDetailsService, auditLogService);
+        return new JwtAuthenticationFilter(jwtService, userDetailsService, auditLogService, userSessionService);
     }
 
     @Bean
@@ -143,7 +147,9 @@ public class SecurityConfig {
                 ? List.of("http://localhost:3000", "http://127.0.0.1:3000", "file://*")
                 : origins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH", "HEAD"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Requested-With"));
+        configuration.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type", "Accept", "X-Requested-With",
+                "X-Bayport-Device-Id", "X-Bayport-Client"));
         configuration.setExposedHeaders(Arrays.asList("Content-Disposition", "Authorization"));
         configuration.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
