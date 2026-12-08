@@ -68,14 +68,18 @@ public class DesktopSchemaPatcher implements ApplicationRunner {
             execQuiet(statement, "ALTER TABLE reminder ADD COLUMN IF NOT EXISTS title VARCHAR(255)");
             execQuiet(statement, "ALTER TABLE reminder ADD COLUMN IF NOT EXISTS last_error VARCHAR(500)");
             execQuiet(statement, "ALTER TABLE reminder ADD COLUMN IF NOT EXISTS service_date DATE");
+            execQuiet(statement, "ALTER TABLE reminder ADD COLUMN IF NOT EXISTS consultation_id BIGINT");
             execQuiet(statement, "UPDATE reminder SET failed = FALSE WHERE failed IS NULL");
             execQuiet(statement, "UPDATE reminder SET service_date = date WHERE service_date IS NULL AND date IS NOT NULL");
             widenTextColumn(statement, "reminder", "message");
+            execQuiet(statement, "ALTER TABLE consultations ADD COLUMN IF NOT EXISTS follow_up_date DATE");
+            execQuiet(statement, "ALTER TABLE consultations ADD COLUMN IF NOT EXISTS follow_up_advance_days INT");
+            execQuiet(statement, "CREATE INDEX IF NOT EXISTS idx_reminder_consultation_id ON reminder (consultation_id)");
             execQuiet(statement, "ALTER TABLE pets ADD COLUMN IF NOT EXISTS pet_code VARCHAR(32)");
             execQuiet(statement, "CREATE UNIQUE INDEX IF NOT EXISTS uk_pets_pet_code ON pets (pet_code)");
             execQuiet(statement, "CREATE TABLE IF NOT EXISTS pet_code_sequence (id INT PRIMARY KEY, next_value BIGINT NOT NULL)");
             execQuiet(statement, "INSERT INTO pet_code_sequence (id, next_value) SELECT 1, 1 WHERE NOT EXISTS (SELECT 1 FROM pet_code_sequence WHERE id = 1)");
-            log.info("Desktop schema columns verified (is_read, READ, attempt_count, totp, phone, clinical text, reminder status, pet_code)");
+            log.info("Desktop schema columns verified (is_read, READ, attempt_count, totp, phone, clinical text, reminder status, follow-up, pet_code)");
         } catch (Exception e) {
             log.warn("Desktop schema patch skipped: {}", e.getMessage());
         }

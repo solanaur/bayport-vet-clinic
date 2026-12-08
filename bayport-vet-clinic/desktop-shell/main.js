@@ -338,21 +338,36 @@ function ensureLocalSecrets() {
 
 function ensureSmsEnvTemplate() {
   const envPath = path.join(DATA_DIR, 'sms.env');
-  if (fs.existsSync(envPath)) return;
-  const body = [
-    '# Paste a real Semaphore or Twilio key, set BAYPORT_SMS_ENABLED=true, then restart.',
-    '# SMS stays off while the key is empty.',
-    'BAYPORT_SMS_ENABLED=false',
-    'BAYPORT_SMS_PROVIDER=semaphore',
-    'BAYPORT_SMS_API_KEY=',
-    'BAYPORT_SMS_API_SECRET=',
-    'BAYPORT_SMS_SENDER=Bayport',
-    'BAYPORT_SMS_ACCOUNT_SID=',
-    'BAYPORT_SMS_ENDPOINT=',
-    '',
-  ].join('\n');
-  fs.writeFileSync(envPath, body, { encoding: 'utf8' });
-  log.info('Created data/sms.env. Add a provider key before texts can send.');
+  if (!fs.existsSync(envPath)) {
+    const examplePath = path.join(FRONTEND_ROOT, 'sms.env.example');
+    const body = fs.existsSync(examplePath)
+      ? fs.readFileSync(examplePath, 'utf8')
+      : [
+          '# Paste a real Semaphore or Twilio key, set BAYPORT_SMS_ENABLED=true, then restart.',
+          '# SMS stays off while the key is empty.',
+          'BAYPORT_SMS_ENABLED=false',
+          'BAYPORT_SMS_PROVIDER=semaphore',
+          'BAYPORT_SMS_API_KEY=',
+          'BAYPORT_SMS_API_SECRET=',
+          'BAYPORT_SMS_SENDER=Bayport',
+          'BAYPORT_SMS_ACCOUNT_SID=',
+          'BAYPORT_SMS_ENDPOINT=',
+          '',
+        ].join('\n');
+    fs.writeFileSync(envPath, body.endsWith('\n') ? body : `${body}\n`, { encoding: 'utf8' });
+    log.info('Created data/sms.env. Add a Semaphore API key before texts can send.');
+  }
+  const text = fs.readFileSync(envPath, 'utf8');
+  const enabledMatch = text.match(/^BAYPORT_SMS_ENABLED=(.*)$/m);
+  const keyMatch = text.match(/^BAYPORT_SMS_API_KEY=(.*)$/m);
+  const enabled = enabledMatch ? String(enabledMatch[1] || '').trim().toLowerCase() === 'true' : false;
+  const hasKey = keyMatch ? String(keyMatch[1] || '').trim().length > 0 : false;
+  if (!enabled || !hasKey) {
+    log.warn(
+      'SMS is not fully configured in data/sms.env. Reminder texts and SMS announcements stay off until ' +
+        'BAYPORT_SMS_ENABLED=true and BAYPORT_SMS_API_KEY are set, then restart.'
+    );
+  }
 }
 
 function ensureMailEnvTemplate() {

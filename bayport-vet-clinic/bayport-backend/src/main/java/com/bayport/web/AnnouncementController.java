@@ -34,12 +34,25 @@ public class AnnouncementController {
     @PreAuthorize("isAuthenticated()")
     public Map<String, Object> status() {
         Map<String, Object> body = new HashMap<>();
-        body.put("configured", smsService.isConfigured());
+        boolean envConfigured = smsService.isEnvConfigured();
+        boolean outboundEnabled = smsService.isOutboundEnabled();
+        boolean configured = smsService.isConfigured();
+        body.put("configured", configured);
+        body.put("envConfigured", envConfigured);
+        body.put("outboundEnabled", outboundEnabled);
         body.put("provider", smsService.describeProvider());
         long withPhone = ownerRepository.findAll().stream()
                 .filter(owner -> owner.getPhone() != null && !owner.getPhone().isBlank())
                 .count();
         body.put("ownersWithPhone", withPhone);
+        if (!envConfigured) {
+            body.put("detail",
+                    "SMS is off. Desktop: set BAYPORT_SMS_ENABLED=true and BAYPORT_SMS_API_KEY in data/sms.env, then restart. "
+                            + "Cloud (Render): set the same vars in Environment and redeploy. "
+                            + "Semaphore sender name must be approved and match BAYPORT_SMS_SENDER.");
+        } else if (!outboundEnabled) {
+            body.put("detail", "SMS credentials are configured, but outbound SMS is paused in Admin → SMS / Semaphore.");
+        }
         return body;
     }
 

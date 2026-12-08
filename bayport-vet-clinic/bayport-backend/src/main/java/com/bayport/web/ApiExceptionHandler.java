@@ -44,7 +44,19 @@ public class ApiExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex,
                                                                   HttpServletRequest request) {
         log.warn("Access denied on {}", request.getRequestURI());
-        return buildResponse(HttpStatus.FORBIDDEN, "Forbidden", request.getRequestURI());
+        return buildResponse(HttpStatus.FORBIDDEN,
+                "You do not have permission for that action. Ask an admin or front office staff.",
+                request.getRequestURI());
+    }
+
+    @ExceptionHandler(org.springframework.security.authorization.AuthorizationDeniedException.class)
+    public ResponseEntity<Map<String, Object>> handleAuthorizationDenied(
+            org.springframework.security.authorization.AuthorizationDeniedException ex,
+            HttpServletRequest request) {
+        log.warn("Authorization denied on {}", request.getRequestURI());
+        return buildResponse(HttpStatus.FORBIDDEN,
+                "You do not have permission for that action. Ask an admin or front office staff.",
+                request.getRequestURI());
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

@@ -59,10 +59,18 @@ public class MfaService {
     }
 
     public DeliveryResult sendMfaCode(User user) {
-        if (user.getEmail() == null || user.getEmail().trim().isEmpty()) {
-            throw new RuntimeException("User email is required for MFA");
+        // Login / password-reset OTP is email-only (SMS is reserved for reminders / announcements).
+        String email = user.getEmail() == null ? "" : user.getEmail().trim();
+        if (email.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "This account has no email address for OTP delivery.");
         }
-        String rateKey = user.getUsername() != null ? user.getUsername() : user.getEmail();
+        if (!emailService.isConfigured()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "OTP email is not configured. Set clinic email (mail.env), then restart.");
+        }
+
+        String rateKey = user.getUsername() != null ? user.getUsername() : email;
         if (!rateLimitService.allowOtpSend(rateKey)) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many OTP requests. Please try again later.");
         }
@@ -72,16 +80,15 @@ public class MfaService {
 
         MfaCode mfa = new MfaCode();
         mfa.setUser(user);
-        mfa.setEmail(user.getEmail());
+        mfa.setEmail(email);
         mfa.setCode(passwordEncoder.encode(code));
         mfa.setExpiresAt(LocalDateTime.now().plusMinutes(5));
         mfa.setUsed(false);
         mfa.setAttemptCount(0);
         mfaCodeRepository.save(mfa);
 
-        boolean emailQueued = queueLoginOtpEmail(user.getEmail(), user.getUsername(), code);
-        boolean smsQueued = queueOtpSms(user.getPhone(), code);
-        return new DeliveryResult(emailQueued, smsQueued);
+        boolean emailQueued = queueLoginOtpEmail(email, user.getUsername(), code);
+        return new DeliveryResult(emailQueued, false);
     }
 
     public boolean verifyCode(User user, String code) {

@@ -1607,6 +1607,21 @@ public class PdfService {
             document.add(caseSummaryNarrativeBlock("Diagnosis / Impression", diagnosis, sectionFont, bodyFont));
             document.add(caseSummaryRichNarrativeBlock("Clinical Findings / Notes", notes, sectionFont, bodyFont));
 
+            if (consultation.getFollowUpDate() != null) {
+                String followUpDate = consultation.getFollowUpDate()
+                        .format(DateTimeFormatter.ofPattern("dd MMMM yyyy"));
+                Integer advance = consultation.getFollowUpAdvanceDays();
+                String advanceLabel = advance == null || advance == 0
+                        ? "On the same day"
+                        : (advance + " day" + (advance == 1 ? "" : "s") + " before");
+                document.add(caseSummarySectionBlock("Follow-up Appointment", sectionFont,
+                        caseSummaryFieldGrid(2, new String[][]{
+                                {"Follow-up Date", followUpDate},
+                                {"Advance Notification", advanceLabel},
+                                {"Pet ID", displayOrNa(pet.getPetCode())}
+                        }, fieldLabelFont, fieldValueFont)));
+            }
+
             if (procedures != null && !procedures.isEmpty()) {
                 StringBuilder sb = new StringBuilder();
                 for (int i = 0; i < procedures.size(); i++) {

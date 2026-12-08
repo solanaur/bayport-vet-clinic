@@ -3,14 +3,14 @@ package com.bayport.service;
 
 
 import com.bayport.entity.Owner;
-
+import com.bayport.entity.Pet;
 import com.bayport.entity.Reminder;
-
 import com.bayport.entity.ReminderType;
 
 import com.bayport.repository.OwnerRepository;
 import com.bayport.repository.PetRepository;
 import com.bayport.repository.ReminderRepository;
+import com.bayport.util.ClinicTime;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -105,35 +105,37 @@ public class ReminderScheduler {
 
 
 
-    /** Every hour on the hour — catches due/overdue pet reminders (including auto-generated vaccine reminders). */
-
-    @Scheduled(cron = "0 0 * * * *")
-
+    /**
+     * Every hour on the Manila clock — pending/failed pet reminders whose notification
+     * date is today or earlier. Runs server-side regardless of browser/Electron UI.
+     */
+    @Scheduled(cron = "0 0 * * * *", zone = ClinicTime.ZONE_ID)
     public void sendDueRemindersHourly() {
-
         sendDueReminders();
-
     }
 
-
-
-    /** Daily at 9 AM as a backup pass. */
-
-    @Scheduled(cron = "0 0 9 * * *")
-
+    /** Daily 9:00 Asia/Manila backup pass for any missed hourly dispatch. */
+    @Scheduled(cron = "0 0 9 * * *", zone = ClinicTime.ZONE_ID)
     public void sendDueRemindersDaily() {
-
         sendDueReminders();
-
     }
 
-
-
+    /**
+     * Sends eligible unsent pet reminders with notification date &le; today (Asia/Manila).
+     * Future-dated and already-sent reminders are never touched.
+     * Status becomes Sent only after a successful email and/or SMS delivery.
+     */
     public Map<String, Object> sendDueReminders() {
+        return sendDueReminders(ReminderDispatchPolicy.Channel.BOTH);
+    }
 
-        LocalDate today = LocalDate.now();
+    public Map<String, Object> sendDueReminders(ReminderDispatchPolicy.Channel channel) {
+        ReminderDispatchPolicy.Channel preferred =
+                channel == null ? ReminderDispatchPolicy.Channel.BOTH : channel;
 
-        log.info("Checking pet reminders due on or before {}", today);
+        LocalDate today = ClinicTime.today();
+
+        log.info("Checking pet reminders due on or before {} ({})", today, ClinicTime.ZONE_ID);
 
 
 
@@ -143,6 +145,13 @@ public class ReminderScheduler {
 
         result.put("emailProvider", emailService.describeProvider());
 
+        result.put("smsConfigured", smsService.isConfigured());
+        result.put("channels", preferred.name());
+
+        result.put("timezone", ClinicTime.ZONE_ID);
+
+        result.put("clinicDate", today.toString());
+
         result.put("resendSandbox", emailService.isResendSandbox());
 
         if (emailService.isResendSandbox()) {
@@ -151,10 +160,11 @@ public class ReminderScheduler {
 
         }
 
-        result.put("checkedAt", LocalDateTime.now().toString());
+        result.put("checkedAt", ClinicTime.now().toString());
 
 
 
+        // sent=false covers both Pending and Failed; already-sent rows are excluded.
         List<Reminder> due = reminderRepo.findBySentFalseAndDateLessThanEqualAndType(today, ReminderType.PET);
 
         result.put("dueCount", due.size());
@@ -184,13 +194,15 @@ public class ReminderScheduler {
         boolean mailReady = emailService.isConfigured();
         boolean smsReady = smsService.isConfigured();
 
-        if (!mailReady && !smsReady) {
+        if ((preferred == ReminderDispatchPolicy.Channel.EMAIL && !mailReady)
+                || (preferred == ReminderDispatchPolicy.Channel.SMS && !smsReady)
+                || (preferred == ReminderDispatchPolicy.Channel.BOTH && !mailReady && !smsReady)) {
 
             log.warn(
 
-                    "Neither email nor SMS is configured — {} reminder(s) were not sent.",
+                    "Selected reminder channel {} is not configured — {} reminder(s) were not sent.",
 
-                    due.size());
+                    preferred, due.size());
 
             result.put("sentCount", 0);
 
@@ -223,30 +235,33 @@ public class ReminderScheduler {
         for (Reminder r : due) {
 
             try {
-
-                if (r.getOwnerId() == null) {
-
-                    log.warn("Reminder {} has no ownerId. Skipping.", r.getId());
-
+                // Hard guard: never re-send a successfully delivered reminder from the scheduler.
+                if (r.isSent()) {
                     skippedCount++;
-
                     continue;
-
                 }
 
-                if (r.getPetId() != null) {
-                    var pet = petRepository.findById(r.getPetId()).orElse(null);
-                    if (pet != null && !ReminderDispatchPolicy.allowForPet(pet.getRecordStatus())) {
-                        skippedCount++;
-                        continue;
-                    }
+                Pet pet = r.getPetId() != null ? petRepository.findById(r.getPetId()).orElse(null) : null;
+                if (pet != null && !ReminderDispatchPolicy.allowForPet(pet.getRecordStatus())) {
+                    skippedCount++;
+                    continue;
                 }
 
-                Owner owner = ownerRepo.findById(r.getOwnerId()).orElse(null);
+                Long ownerId = r.getOwnerId();
+                if (ownerId == null && pet != null) {
+                    ownerId = pet.getOwnerId();
+                }
+                if (ownerId == null) {
+                    log.warn("Reminder {} has no ownerId (and pet has no linked owner). Skipping.", r.getId());
+                    skippedCount++;
+                    continue;
+                }
+
+                Owner owner = ownerRepo.findById(ownerId).orElse(null);
 
                 if (owner == null) {
 
-                    log.warn("Reminder {} has invalid ownerId: {}. Skipping.", r.getId(), r.getOwnerId());
+                    log.warn("Reminder {} has invalid ownerId: {}. Skipping.", r.getId(), ownerId);
 
                     skippedCount++;
 
@@ -265,7 +280,7 @@ public class ReminderScheduler {
 
                 String phone = owner.getPhone();
 
-                ReminderDispatchPolicy.Plan plan = ReminderDispatchPolicy.plan(to, phone, mailReady, smsReady);
+                ReminderDispatchPolicy.Plan plan = ReminderDispatchPolicy.plan(to, phone, mailReady, smsReady, preferred);
 
                 if (!plan.hasContact()) {
 
@@ -279,11 +294,14 @@ public class ReminderScheduler {
 
 
 
-                String subject = r.isAutoGenerated()
-
-                        ? "Vaccination Reminder - Bayport Veterinary Clinic"
-
-                        : "Pet Reminder - Bayport Veterinary Clinic";
+                String subject;
+                if (r.getTitle() != null && r.getTitle().trim().equalsIgnoreCase("FOLLOW-UP REMINDER")) {
+                    subject = "Follow-Up Appointment - Bayport Veterinary Clinic";
+                } else if (r.isAutoGenerated()) {
+                    subject = "Vaccination Reminder - Bayport Veterinary Clinic";
+                } else {
+                    subject = "Pet Reminder - Bayport Veterinary Clinic";
+                }
 
 
 
@@ -351,7 +369,12 @@ public class ReminderScheduler {
 
                 sentCount++;
 
-                log.info("Reminder email sent to {} (reminder ID: {}, auto={})", to, r.getId(), r.isAutoGenerated());
+                log.info(
+                        "Reminder delivered (id={}, email={}, sms={}, auto={})",
+                        r.getId(),
+                        emailed ? to : "-",
+                        texted ? phone : "-",
+                        r.isAutoGenerated());
 
 
 

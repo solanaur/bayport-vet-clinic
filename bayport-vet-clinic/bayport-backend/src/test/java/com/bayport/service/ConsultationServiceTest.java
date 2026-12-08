@@ -49,6 +49,8 @@ class ConsultationServiceTest {
     private BillingService billingService;
     @Mock
     private PdfService pdfService;
+    @Mock
+    private FollowUpReminderService followUpReminderService;
     @InjectMocks
     private ConsultationService consultationService;
 
@@ -98,5 +100,37 @@ class ConsultationServiceTest {
         assertSame(invoice, saved.getInvoice());
         verify(bayportService, times(2)).addProcedureToPet(eq(5L), any(Procedure.class));
         verify(billingService, times(1)).billConsultation(eq(pet), any(Consultation.class), eq(List.of(exam, lab)));
+        verify(followUpReminderService, times(1)).syncForConsultation(any(Consultation.class));
+    }
+
+    @Test
+    void saveConsultation_withFollowUp_passesDateOnlyFields() {
+        Pet pet = new Pet();
+        pet.setId(5L);
+        when(petRepository.findById(5L)).thenReturn(Optional.of(pet));
+        when(consultationRepository.save(any(Consultation.class))).thenAnswer(invocation -> {
+            Consultation c = invocation.getArgument(0);
+            c.setId(11L);
+            return c;
+        });
+        when(procedureRepository.findByConsultationIdOrderByIdAsc(11L)).thenReturn(List.of());
+        when(billingService.billConsultation(eq(pet), any(Consultation.class), eq(List.of())))
+                .thenReturn(new BillingRecord());
+
+        ConsultationCreateRequest request = new ConsultationCreateRequest();
+        request.setPetId(5L);
+        request.setDate("2026-09-22");
+        request.setFollowUpDate("2026-10-01");
+        request.setFollowUpAdvanceDays(3);
+        ConsultationServiceRequest s1 = new ConsultationServiceRequest();
+        s1.setName("Exam");
+        s1.setCost(new BigDecimal("100"));
+        request.setServices(List.of(s1));
+
+        ConsultationSaveResponse saved = consultationService.saveConsultation(request);
+
+        assertEquals(java.time.LocalDate.of(2026, 10, 1), saved.getConsultation().getFollowUpDate());
+        assertEquals(3, saved.getConsultation().getFollowUpAdvanceDays());
+        verify(followUpReminderService).syncForConsultation(any(Consultation.class));
     }
 }

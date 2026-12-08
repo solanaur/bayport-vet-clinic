@@ -30,4 +30,22 @@ class ReminderDispatchPolicyTest {
         assertFalse(plan.sendEmail());
         assertFalse(plan.sendSms());
     }
+
+    @Test
+    void emailOnlyIgnoresPhoneEvenWhenSmsReady() {
+        ReminderDispatchPolicy.Plan plan = ReminderDispatchPolicy.plan(
+                "owner@clinic.test", "09171234567", true, true, ReminderDispatchPolicy.Channel.EMAIL);
+        assertTrue(plan.hasContact());
+        assertTrue(plan.sendEmail());
+        assertFalse(plan.sendSms());
+    }
+
+    @Test
+    void smsOnlyIgnoresEmailEvenWhenMailReady() {
+        ReminderDispatchPolicy.Plan plan = ReminderDispatchPolicy.plan(
+                "owner@clinic.test", "09171234567", true, true, ReminderDispatchPolicy.Channel.SMS);
+        assertTrue(plan.hasContact());
+        assertFalse(plan.sendEmail());
+        assertTrue(plan.sendSms());
+    }
 }

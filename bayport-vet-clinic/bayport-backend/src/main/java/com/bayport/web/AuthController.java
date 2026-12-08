@@ -145,14 +145,86 @@ public class AuthController {
                 userRepository.save(user);
             }
 
-            auditLogService.log("LOGIN_SUCCESS", "User", String.valueOf(user.getId()),
-                    "User logged in successfully", httpRequest);
-            return ResponseEntity.ok(sessionPayload(user));
+            // Password alone never creates a session — email OTP is required.
+            MfaService.DeliveryResult delivery;
+            try {
+                delivery = mfaService.sendMfaCode(user);
+            } catch (ResponseStatusException rse) {
+                auditLogService.log("OTP_SEND_FAILED", "User", String.valueOf(user.getId()),
+                        rse.getReason() != null ? rse.getReason() : "OTP send failed", httpRequest);
+                return ResponseEntity.status(rse.getStatusCode())
+                        .body(Map.of("error", rse.getReason() != null ? rse.getReason() : "Could not send OTP"));
+            } catch (Exception sendEx) {
+                auditLogService.log("OTP_SEND_FAILED", "User", String.valueOf(user.getId()),
+                        sendEx.getMessage() != null ? sendEx.getMessage() : "OTP send failed", httpRequest);
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(Map.of("error", "Could not send a verification code. Check email (mail.env) configuration."));
+            }
+            if (!delivery.emailDelivered()) {
+                auditLogService.log("OTP_SEND_FAILED", "User", String.valueOf(user.getId()),
+                        "OTP email could not be queued", httpRequest);
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(Map.of("error",
+                                "Could not send a verification code. Configure email (mail.env), then restart."));
+            }
+
+            auditLogService.log("MFA_REQUIRED", "User", String.valueOf(user.getId()),
+                    "Password accepted; email OTP sent", httpRequest);
+            Map<String, Object> challenge = new HashMap<>();
+            challenge.put("status", "MFA_REQUIRED");
+            challenge.put("mfaToken", jwtService.generateMfaToken(user.getUsername()));
+            challenge.put("mfaType", "EMAIL");
+            challenge.put("emailSent", true);
+            challenge.put("smsSent", false);
+            challenge.put("message", "We sent a 6-digit code to your email. It expires in 5 minutes.");
+            return ResponseEntity.ok(challenge);
+        } catch (ResponseStatusException rse) {
+            return ResponseEntity.status(rse.getStatusCode())
+                    .body(Map.of("error", rse.getReason() != null ? rse.getReason() : "Request blocked"));
         } catch (Exception e) {
             loginAttemptService.recordFailure(username, ip);
             auditLogService.log("LOGIN_FAILED", "User", username, "Login failed", httpRequest);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Invalid username or password"));
+        }
+    }
+
+    @PostMapping("/auth/mfa/resend")
+    public ResponseEntity<?> resendMfa(@RequestBody Map<String, String> body, HttpServletRequest httpRequest) {
+        String token = body != null ? body.get("mfaToken") : null;
+        if (token == null || token.isBlank()) {
+            String header = httpRequest.getHeader("Authorization");
+            if (header != null && header.startsWith("Bearer ")) {
+                token = header.substring(7).trim();
+            }
+        }
+        if (token == null || !jwtService.isScopedTokenValid(token, TokenScopes.MFA)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Sign in again. A verification token is required."));
+        }
+        String username = jwtService.extractUsername(token);
+        User user = userRepository.findByUsername(username).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Sign in again."));
+        }
+        try {
+            MfaService.DeliveryResult delivery = mfaService.sendMfaCode(user);
+            if (!delivery.emailDelivered()) {
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(Map.of("error", "Could not resend the verification code."));
+            }
+            auditLogService.log("OTP_RESENT", "User", String.valueOf(user.getId()),
+                    "Login OTP resent by email", httpRequest);
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("status", "OK");
+            payload.put("emailSent", true);
+            payload.put("smsSent", false);
+            payload.put("message", "A new code was sent to your email.");
+            return ResponseEntity.ok(payload);
+        } catch (ResponseStatusException rse) {
+            return ResponseEntity.status(rse.getStatusCode())
+                    .body(Map.of("error", rse.getReason() != null ? rse.getReason() : "Could not resend code"));
         }
     }
 
@@ -181,20 +253,17 @@ public class AuthController {
             }
 
             User user = userRepository.findByUsername(username).orElse(null);
-            if (user == null || !user.isTotpConfirmed()) {
+            if (user == null) {
                 auditLogService.log("OTP_FAILED", "User", username, "Invalid or expired MFA code", httpRequest);
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .body(Map.of("error", "Invalid or expired code"));
             }
 
-            boolean ok = acceptTotp(user, request.getCode());
-            if (!ok) {
-                ok = recoveryCodeService.consume(user, request.getCode());
-            }
+            boolean ok = mfaService.verifyCode(user, request.getCode());
             if (!ok) {
                 loginAttemptService.recordFailure(username, ip);
                 auditLogService.log("OTP_FAILED", "User", String.valueOf(user.getId()),
-                        "Invalid or expired MFA code", httpRequest);
+                        "Invalid or expired email/SMS OTP", httpRequest);
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .body(Map.of("error", "Invalid or expired code"));
             }
@@ -206,6 +275,10 @@ public class AuthController {
                 userRepository.save(user);
             }
 
+            if (!user.isMfaEnabled()) {
+                user.setMfaEnabled(true);
+                userRepository.save(user);
+            }
             loginAttemptService.recordSuccess(username, ip);
             auditLogService.log("OTP_VERIFIED", "User", String.valueOf(user.getId()),
                     "User logged in successfully with MFA", httpRequest);
@@ -355,10 +428,13 @@ public class AuthController {
         }
         user.setTotpConfirmed(true);
         user.setTotpPrompted(true);
+        user.setMfaEnabled(true);
         userRepository.save(user);
         List<String> recoveryCodes = recoveryCodeService.replaceAll(user);
         auditLogService.log("TOTP_CONFIRMED", "User", String.valueOf(user.getId()),
                 "Google Authenticator confirmed", httpRequest);
+        auditLogService.log("LOGIN_SUCCESS", "User", String.valueOf(user.getId()),
+                "User logged in successfully after authenticator setup", httpRequest);
         Map<String, Object> payload = new HashMap<>(sessionPayload(user));
         payload.put("recoveryCodes", recoveryCodes);
         payload.put("status", "OK");

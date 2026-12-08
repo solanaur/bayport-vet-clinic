@@ -22,7 +22,7 @@ public final class TokenScopes {
                     || ("POST".equals(verb) && uri.endsWith("/me/totp/confirm"));
         }
         if (MFA.equals(scope)) {
-            return "POST".equals(verb) && uri.endsWith("/auth/mfa/verify");
+            return "POST".equals(verb) && (uri.endsWith("/auth/mfa/verify") || uri.endsWith("/auth/mfa/resend"));
         }
         return false;
     }

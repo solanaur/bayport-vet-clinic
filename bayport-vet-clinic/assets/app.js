@@ -146,6 +146,7 @@ window.bayportFitPreviewFrame = function bayportFitPreviewFrame(frame) {
       "recycle-bin.html": "blue",
       "backups.html": "blue",
       "health.html": "blue",
+      "sms.html": "blue",
     };
     const accent = accentMap[file] || "blue";
     const apply = () => document.body?.setAttribute("data-bp-page", accent);
@@ -216,8 +217,10 @@ window.tryLogin = async function(username, password, role, otp) {
         ok: false,
         msg: "MFA_REQUIRED",
         mfaToken: payload.mfaToken || "",
-        mfaType: payload.mfaType || "TOTP",
+        mfaType: payload.mfaType || "EMAIL",
         mfaMessage: payload.message || "",
+        emailSent: !!payload.emailSent,
+        smsSent: !!payload.smsSent,
       };
     }
     if (payload.status === "MFA_SETUP_REQUIRED") {
@@ -395,7 +398,7 @@ window.logout = async function() {
 
 /* ===== Role & Sidebar ===== */
 const CONFIG = {
-  admin:        ["dashboard","pet-records","appointments","consultations","inventory","billing","reports","reminders","activity-logs","recycle-bin","backups","health","manage-users"],
+  admin:        ["dashboard","pet-records","appointments","consultations","inventory","billing","reports","reminders","activity-logs","recycle-bin","backups","health","sms","manage-users"],
   /** Clinical focus: no billing, inventory, or reports in nav (billing still flows from consultations). */
   vet:          ["dashboard","pet-records","appointments","consultations"],
   // Front Office = reception + pharmacy — no Consultations module (vet/clinical only).
@@ -424,6 +427,7 @@ const LABEL = {
   "recycle-bin":"Recycle Bin",
   "backups":"Backups",
   "health":"System Health",
+  "sms":"SMS / Semaphore",
   "inventory":"Inventory",
   "reports":"Reports",
   "reminders":"Reminders",
@@ -456,6 +460,7 @@ const SIDEBAR_ICONS = {
   "recycle-bin": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>`,
   "backups": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 1.1.9 2 2 2h12a2 2 0 002-2V7M4 7l8 5 8-5M4 7h16"/></svg>`,
   "health": `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>`,
+  sms: `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>`,
   help: `<svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
 };
 
@@ -474,7 +479,8 @@ const NAV_TOOLTIPS = {
   "activity-logs": "Who changed what",
   "recycle-bin": "Restore deleted records",
   backups: "Save and restore clinic records",
-  health: "Database, disk, mail, and backup status"
+  health: "Database, disk, mail, and backup status",
+  sms: "Semaphore balance, recent texts, pause or resume outbound SMS"
 };
 
 /**
@@ -487,10 +493,11 @@ const _SIDEBAR_FRONT_OFFICE = [
 const SIDEBAR_GROUPS = {
   admin: [
     { label: "Overview", open: true, keys: ["dashboard"] },
+    { label: "Patient care", open: true, keys: ["pet-records", "reminders"] },
     { label: "Clinic Management", open: true, keys: ["billing", "inventory"] },
     { label: "Administration", open: true, keys: ["manage-users", "reports"] },
     { label: "Records & Audit", open: true, keys: ["activity-logs", "recycle-bin"] },
-    { label: "System Management", open: true, keys: ["backups", "health"] }
+    { label: "System Management", open: true, keys: ["backups", "health", "sms"] }
   ],
   vet: [
     { label: "Core workflow", open: true, keys: ["dashboard", "pet-records", "appointments", "consultations"] }
@@ -818,6 +825,12 @@ window.ensureLoggedIn = function(){
 window.isFrontOffice = function(role) {
   const r = (role || "").toLowerCase();
   return r === "front_office" || r === "receptionist" || r === "pharmacist";
+};
+
+/** Soft-delete pets/owners — matches DELETE /api/pets PreAuthorize roles. */
+window.canSoftDeleteClinicRecords = function(role) {
+  const r = String(role || (typeof window.getRole === "function" ? window.getRole() : "") || "").toLowerCase();
+  return r === "admin" || window.isFrontOffice(r);
 };
 
 /** Map sub-pages to the sidebar item that should stay highlighted. */
@@ -1249,6 +1262,7 @@ const QA_ICON = {
   cash: `<svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v2a2 2 0 002 2z"/></svg>`,
   chart: `<svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>`,
   users: `<svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>`,
+  bell: `<svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>`,
   cog: `<svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`
 };
 
@@ -1278,6 +1292,7 @@ window.renderQuickActions = function (el, role) {
       make("Start consultation", "consultations.html", "clipboard", { primary: true, subtitle: "Diagnosis and procedures" }),
       make("Create appointment", "appointments.html", "calendar", { subtitle: "Book the next visit" }),
       make("Pet profiles", "pet-records.html", "book"),
+      make("Reminders", "reminders.html", "bell", { subtitle: "Pending and due notifications" }),
       make("Billing", "billing.html", "cash", { subtitle: "Invoices & checkout" }),
       make("Reports", "reports.html", "chart"),
       make("Inventory", "inventory.html", "cube"),
