@@ -6,7 +6,7 @@
   <title>Appointment Queue - Bayport</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/bayport-design.css?v=20261105c">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
   <style>
     :root {
       --soft-teal: #0F5CC0;
@@ -70,7 +70,7 @@
                 <tr class="border-b border-gray-200 bg-white text-gray-500 font-medium uppercase tracking-wide text-[11px]">
                   <th class="pl-5 lg:pl-6 py-3 w-10">#</th>
                   <th class="py-3 pr-3 min-w-[200px]">Pet &amp; Owner</th>
-                  <th class="py-3 px-2 whitespace-nowrap">Time</th>
+                  <th class="py-3 px-2 whitespace-nowrap">Check-in</th>
                   <th class="py-3 px-2 min-w-[120px]">Veterinarian</th>
                   <th class="py-3 px-2">Status</th>
                   <th class="py-3 pr-5 lg:pr-6 text-right w-24">Actions</th>
@@ -206,42 +206,10 @@
       return `${y}-${mo}-${da}`;
     }
 
+    /** Current local clock time as HH:mm (check-in stamp, not a booked slot). */
     function localTimeHM() {
       const d = new Date();
-      return snapToTimeSlot(d.getHours(), d.getMinutes());
-    }
-
-    /** Fixed 30-minute appointment slots (7:00 AM – 7:00 PM). */
-    function buildAppointmentTimeSlots() {
-      const slots = [];
-      for (let h = 7; h <= 19; h++) {
-        for (const m of [0, 30]) {
-          if (h === 19 && m === 30) continue;
-          const value = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-          slots.push({ value, label: formatTime12(value) });
-        }
-      }
-      return slots;
-    }
-
-    function snapToTimeSlot(h, min) {
-      let snapped = Math.round(min / 30) * 30;
-      let hour = h;
-      if (snapped >= 60) {
-        snapped = 0;
-        hour += 1;
-      }
-      if (hour < 7) return "07:00";
-      if (hour > 19 || (hour === 19 && snapped > 0)) return "19:00";
-      return `${String(hour).padStart(2, "0")}:${String(snapped).padStart(2, "0")}`;
-    }
-
-    function appointmentTimeSelectHtml(selectedValue) {
-      const slots = buildAppointmentTimeSlots();
-      const sel = selectedValue || snapToTimeSlot(new Date().getHours(), new Date().getMinutes());
-      return slots
-        .map((s) => `<option value="${s.value}"${s.value === sel ? " selected" : ""}>${esc(s.label)}</option>`)
-        .join("");
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     }
 
     function statusCategory(raw) {
@@ -286,6 +254,7 @@
       return Number.isNaN(dt.getTime()) ? null : dt;
     }
 
+    /** Queue order: in-consultation first, then waiting FIFO by check-in, then completed/cancelled. */
     function sortQueueRows(rows) {
       const rank = (c) => (c === "inConsultation" ? 0 : c === "waiting" ? 1 : c === "completed" ? 2 : 3);
       return [...rows].sort((a, b) => {
@@ -298,6 +267,14 @@
         if (da && db) return da - db;
         return (a.id || 0) - (b.id || 0);
       });
+    }
+
+    /** FIFO position among waiting patients for the current date set (1-based). */
+    function waitingQueuePosition(appt) {
+      if (statusCategory(appt.status) !== "waiting") return null;
+      const waiting = sortQueueRows(enriched.filter((r) => statusCategory(r.status) === "waiting"));
+      const idx = waiting.findIndex((r) => r.id === appt.id);
+      return idx >= 0 ? idx + 1 : null;
     }
 
     function timeToApiHHmm(val) {
@@ -330,6 +307,7 @@
 
     function petSubtitle(pet) {
       if (!pet) return "";
+      const code = pet.petCode ? String(pet.petCode) : "";
       const breed = pet.breed || pet.species || "";
       const age =
         typeof window.formatPetAge === "function"
@@ -337,6 +315,11 @@
           : pet.age != null && pet.age !== ""
             ? `${pet.age} yrs`
             : "";
+      // keep existing join below; prepend Pet ID when present
+      if (code) {
+        const rest = [breed, age].filter(Boolean).join(" · ");
+        return rest ? `${code} · ${rest}` : code;
+      }
       if (breed && age) return `${breed} • ${age}`;
       return breed || age || "";
     }
@@ -467,9 +450,11 @@
             const cat = statusCategory(a.status);
             const isActive = inConsult && a.id === inConsult.id && cat === "inConsultation";
             const rowCls = isActive ? "queue-row-active border-l-4 border-l-emerald-500" : "hover:bg-gray-50/80";
+            const qPos = waitingQueuePosition(a);
+            const rowNum = qPos != null ? `#${qPos}` : String(idx + 1);
             return `
             <tr class="border-b border-gray-100 ${rowCls} transition-colors">
-              <td class="pl-5 lg:pl-6 py-3 align-middle text-gray-400 font-medium">${idx + 1}</td>
+              <td class="pl-5 lg:pl-6 py-3 align-middle text-gray-400 font-medium">${esc(rowNum)}</td>
               <td class="py-3 pr-3 align-middle">
                 <div class="flex items-center gap-3">
                   <div class="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-gray-200 bg-gray-50">${petPhotoInner(a.pet)}</div>
@@ -773,7 +758,7 @@
               <div class="rounded-lg border border-gray-200 bg-gray-50/90 p-3">
                 <span class="text-xs font-medium text-gray-600">Find pet (name or owner)</span>
                 <div class="mt-2 relative">
-                  <input type="search" id="f_pet_search" class="w-full border border-gray-300 rounded-lg px-2.5 py-2 text-sm" placeholder="Search by pet name or owner" autocomplete="off" aria-label="Search pets by name or owner" aria-controls="f_pet_results" aria-autocomplete="list"/>
+                  <input type="search" id="f_pet_search" class="w-full border border-gray-300 rounded-lg px-2.5 py-2 text-sm" placeholder="Search by Pet ID, name, or owner" autocomplete="off" aria-label="Search pets by Pet ID, name, or owner" aria-controls="f_pet_results" aria-autocomplete="list"/>
                   <div id="f_pet_results" class="hidden absolute left-0 right-0 top-full z-20 mt-1 max-h-52 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg text-sm" role="listbox" aria-label="Matching pets"></div>
                 </div>
               </div>
@@ -788,13 +773,6 @@
               <label class="block">
                 <span class="text-xs font-medium text-gray-600">Date</span>
                 <input id="f_date" type="date" class="mt-1 w-full border border-gray-300 rounded-lg p-2.5 text-sm" required/>
-              </label>
-              <label class="block">
-                <span class="text-xs font-medium text-gray-600">Time</span>
-                <select id="f_time" class="mt-1 w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white" required>
-                  ${appointmentTimeSelectHtml()}
-                </select>
-                <span class="text-xs text-gray-400 mt-1 block">30-minute slots only</span>
               </label>
               <label class="block">
                 <span class="text-xs font-medium text-gray-600">Veterinarian</span>
@@ -832,7 +810,7 @@
         ? walkInPetsFull
             .map(
               (p) =>
-                `<option value="${p.id}">${esc(p.name)} (${esc(p._owner)})</option>`,
+                `<option value="${p.id}">${esc(p.name)}${p.petCode ? ` · ${esc(p.petCode)}` : ''} (${esc(p._owner)})</option>`,
             )
             .join("")
         : '<option value="">No pets on file</option>';
@@ -850,7 +828,8 @@
         return walkInPetsFull.filter((p) => {
           const petN = String(p.name || "").toLowerCase();
           const own = String(p._owner || "").toLowerCase();
-          return petN.includes(needle) || own.includes(needle);
+          const code = String(p.petCode || "").toLowerCase();
+          return petN.includes(needle) || own.includes(needle) || code.includes(needle);
         });
       }
 
@@ -869,7 +848,7 @@
           .map(
             (p) =>
               `<button type="button" role="option" class="w-full text-left px-3 py-2 hover:bg-blue-50 border-b border-gray-100 last:border-0 flex justify-between gap-2" data-walkin-pet="${p.id}">
-                <span class="font-medium text-gray-900">${esc(p.name)}</span>
+                <span class="min-w-0"><span class="font-medium text-gray-900">${esc(p.name)}</span>${p.petCode ? `<span class="block text-[11px] text-[#1D5FA7] font-medium">${esc(p.petCode)}</span>` : ''}</span>
                 <span class="text-xs text-gray-500 shrink-0">${esc(p._owner)}</span>
               </button>`,
           )
@@ -921,8 +900,6 @@
       if (pick && [...vetSel.options].some((o) => o.value === pick)) vetSel.value = pick;
 
       document.getElementById("f_date").value = localDateISO();
-      const timeSel = document.getElementById("f_time");
-      if (timeSel) timeSel.value = localTimeHM();
     }
 
     window._closeApptModal = closeModal;
@@ -930,14 +907,14 @@
     window._saveWalkIn = async function () {
       const petId = Number(document.getElementById("f_pet").value);
       const date = document.getElementById("f_date").value;
-      const time = timeToApiHHmm((document.getElementById("f_time")?.value || "").trim());
+      const time = timeToApiHHmm(localTimeHM());
       const vet = document.getElementById("f_vet").value.trim();
       if (!petId) {
         alert("Select a pet.");
         return;
       }
-      if (!date || !time) {
-        alert("Date and time required.");
+      if (!date) {
+        alert("Date is required.");
         return;
       }
       if (!vet) {

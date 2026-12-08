@@ -107,6 +107,21 @@ public class ApiExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, "Not found", request.getRequestURI());
     }
 
+    @ExceptionHandler(org.springframework.dao.DataAccessException.class)
+    public ResponseEntity<Map<String, Object>> handleDataAccess(org.springframework.dao.DataAccessException ex,
+                                                                HttpServletRequest request) {
+        log.error("Database error on {}", request.getRequestURI(), ex);
+        String detail = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : ex.getMessage();
+        if (detail != null && detail.toLowerCase().contains("service_date")) {
+            return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Reminder service_date column is missing. Restart the backend so schema patches can apply.",
+                    request.getRequestURI());
+        }
+        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR,
+                detail != null && !detail.isBlank() ? detail : "Database error while saving reminder",
+                request.getRequestURI());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneric(Exception ex,
                                                              HttpServletRequest request) {
@@ -116,10 +131,15 @@ public class ApiExceptionHandler {
             log.warn("Email delivery failed on {}", request.getRequestURI());
             return buildResponse(HttpStatus.BAD_GATEWAY, "Email delivery failed", request.getRequestURI());
         }
+        Throwable cause = ex.getCause();
+        String detail = cause != null && cause.getMessage() != null ? cause.getMessage() : msg;
+        if (detail == null || detail.isBlank()) {
+            detail = "Unexpected server error";
+        }
+        // WARN so it shows in Render's default stream; ERROR keeps the stack.
+        log.warn("Unexpected error on {}: {}", request.getRequestURI(), detail);
         log.error("Unexpected error processing request {}", request.getRequestURI(), ex);
-        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR,
-                "Unexpected server error",
-                request.getRequestURI());
+        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, detail, request.getRequestURI());
     }
 
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status,

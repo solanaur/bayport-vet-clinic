@@ -7,17 +7,23 @@ public class ReminderDTO {
     private Long id;
     private Long petId;
     private Long ownerId;
+    private String petCode;
     private String petName;
     private String ownerName;
     private String ownerEmail;
     private String date;
+    private String serviceDate;
+    /** Optional create/update hint: notificationDate = serviceDate - advanceDays. */
+    private Integer advanceDays;
     private String message;
+    private String title;
     private boolean sent;
+    private boolean failed;
+    private String lastError;
+    private String status;
     private String sentAt;
     private String type;
     private String targetEmail;
-
-    // ----- Getters & Setters -----
 
     public Long getId() {
         return id;
@@ -38,6 +44,13 @@ public class ReminderDTO {
     }
     public void setOwnerId(Long ownerId) {
         this.ownerId = ownerId;
+    }
+
+    public String getPetCode() {
+        return petCode;
+    }
+    public void setPetCode(String petCode) {
+        this.petCode = petCode;
     }
 
     public String getPetName() {
@@ -61,6 +74,20 @@ public class ReminderDTO {
         this.date = date;
     }
 
+    public String getServiceDate() {
+        return serviceDate;
+    }
+    public void setServiceDate(String serviceDate) {
+        this.serviceDate = serviceDate;
+    }
+
+    public Integer getAdvanceDays() {
+        return advanceDays;
+    }
+    public void setAdvanceDays(Integer advanceDays) {
+        this.advanceDays = advanceDays;
+    }
+
     public String getMessage() {
         return message;
     }
@@ -68,11 +95,39 @@ public class ReminderDTO {
         this.message = message;
     }
 
+    public String getTitle() {
+        return title;
+    }
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
     public boolean isSent() {
         return sent;
     }
     public void setSent(boolean sent) {
         this.sent = sent;
+    }
+
+    public boolean isFailed() {
+        return failed;
+    }
+    public void setFailed(boolean failed) {
+        this.failed = failed;
+    }
+
+    public String getLastError() {
+        return lastError;
+    }
+    public void setLastError(String lastError) {
+        this.lastError = lastError;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+    public void setStatus(String status) {
+        this.status = status;
     }
 
     public String getType() { return type; }
@@ -87,16 +142,24 @@ public class ReminderDTO {
     public String getTargetEmail() { return targetEmail; }
     public void setTargetEmail(String targetEmail) { this.targetEmail = targetEmail; }
 
-    // ----- Factory method to build from entity -----
-
     public static ReminderDTO from(Reminder r, String petName, String ownerName, String ownerEmail) {
+        return from(r, null, petName, ownerName, ownerEmail);
+    }
+
+    public static ReminderDTO from(Reminder r, String petCode, String petName, String ownerName, String ownerEmail) {
         ReminderDTO dto = new ReminderDTO();
         dto.setId(r.getId());
         dto.setPetId(r.getPetId());
         dto.setOwnerId(r.getOwnerId());
         dto.setDate(r.getDate() != null ? r.getDate().toString() : null);
+        dto.setServiceDate(r.getServiceDate() != null ? r.getServiceDate().toString() : null);
         dto.setMessage(r.getMessage());
+        dto.setTitle(r.getTitle());
         dto.setSent(r.isSent());
+        dto.setFailed(r.isFailed());
+        dto.setLastError(r.getLastError());
+        dto.setStatus(resolveStatus(r));
+        dto.setPetCode(petCode);
         dto.setPetName(petName);
         dto.setOwnerName(ownerName);
         dto.setOwnerEmail(ownerEmail);
@@ -104,5 +167,18 @@ public class ReminderDTO {
         dto.setSentAt(r.getSentAt() != null ? r.getSentAt().toString() : null);
         dto.setTargetEmail(r.getTargetEmail());
         return dto;
+    }
+
+    public static String resolveStatus(Reminder r) {
+        if (r == null) {
+            return "Pending";
+        }
+        if (r.isSent()) {
+            return "Sent";
+        }
+        if (r.isFailed()) {
+            return "Failed";
+        }
+        return "Pending";
     }
 }

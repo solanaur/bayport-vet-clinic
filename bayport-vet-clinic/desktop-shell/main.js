@@ -8,6 +8,25 @@ const http = require('http');
 const log = require('electron-log');
 const { resolveJavaExecutable: lookupJavaExecutable } = require('./java-lookup');
 
+// Prevent electron-log console transport from crashing with write EPIPE
+// when stdout/stderr are closed (common in packaged / piped Electron launches).
+['stdout', 'stderr'].forEach((name) => {
+  const stream = process[name];
+  if (stream && typeof stream.on === 'function') {
+    stream.on('error', (err) => {
+      if (err && err.code === 'EPIPE') return;
+    });
+  }
+});
+try {
+  // File transport stays; console transport is the EPIPE source.
+  if (log.transports && log.transports.console) {
+    log.transports.console.level = false;
+  }
+} catch (_) {
+  /* ignore */
+}
+
 // Determine if we're in development or production (packaged)
 const isDev = !app.isPackaged;
 // In dev: __dirname is desktop-shell/, FRONTEND_ROOT is parent (where HTML files are)
@@ -336,6 +355,38 @@ function ensureSmsEnvTemplate() {
   log.info('Created data/sms.env. Add a provider key before texts can send.');
 }
 
+function ensureMailEnvTemplate() {
+  const envPath = path.join(DATA_DIR, 'mail.env');
+  if (!fs.existsSync(envPath)) {
+    const examplePath = path.join(FRONTEND_ROOT, 'mail.env.example');
+    const body = fs.existsSync(examplePath)
+      ? fs.readFileSync(examplePath, 'utf8')
+      : [
+          '# Copy clinic mailbox credentials here, then restart.',
+          '# Gmail: enable 2FA, then create an App Password.',
+          '',
+          'SPRING_MAIL_HOST=smtp.gmail.com',
+          'SPRING_MAIL_PORT=587',
+          'SPRING_MAIL_USERNAME=your-clinic@gmail.com',
+          'SPRING_MAIL_PASSWORD=',
+          '',
+        ].join('\n');
+    fs.writeFileSync(envPath, body, { encoding: 'utf8' });
+    log.info('Created data/mail.env from template. Add a Gmail App Password before email can send.');
+  }
+  const text = fs.readFileSync(envPath, 'utf8');
+  const userMatch = text.match(/^SPRING_MAIL_USERNAME=(.*)$/m);
+  const passMatch = text.match(/^SPRING_MAIL_PASSWORD=(.*)$/m);
+  const username = userMatch ? String(userMatch[1] || '').trim() : '';
+  const password = passMatch ? String(passMatch[1] || '').trim() : '';
+  if (!username || !password) {
+    log.warn(
+      'Email is not fully configured in data/mail.env (missing username or App Password). ' +
+        'OTP, reminders, and password-reset emails will not send until it is filled and the app is restarted.'
+    );
+  }
+}
+
 function launchBackendProcess() {
   return new Promise((resolve, reject) => {
     if (!fs.existsSync(JAR_PATH)) {
@@ -344,6 +395,7 @@ function launchBackendProcess() {
     }
 
     ensureLocalSecrets();
+    ensureMailEnvTemplate();
     ensureSmsEnvTemplate();
     log.info('Starting Spring Boot backend…');
     const javaPath = resolveJavaExecutable();

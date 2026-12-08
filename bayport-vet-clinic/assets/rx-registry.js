@@ -18,6 +18,7 @@ window.initBayportRxRegistry = function initBayportRxRegistry(options) {
     let selectedProducts = [];
     let currentTab = 'active';
     let expandedPrescriptions = new Set();
+    const rxDateCollapse = new Map(); // dateKey -> collapsed
     if (issueBtn && (role === 'admin' || role === 'vet')) issueBtn.classList.remove('hidden');
 
     const RX_SEP = " \u00b7 ";
@@ -25,6 +26,93 @@ window.initBayportRxRegistry = function initBayportRxRegistry(options) {
       const n = index + 1;
       if (n >= 1 && n <= 20) return String.fromCharCode(0x2460 + n - 1);
       return n + ".";
+    }
+
+    function rxDateKey(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return 'unknown';
+      return s.slice(0, 10);
+    }
+
+    function localDateKey(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatRxDateLabel(isoDate) {
+      const key = rxDateKey(isoDate);
+      if (key === 'unknown') return 'Unknown date';
+      const todayKey = localDateKey();
+      const yest = new Date();
+      yest.setDate(yest.getDate() - 1);
+      const yestKey = localDateKey(yest);
+      if (key === todayKey) return 'Today';
+      if (key === yestKey) return 'Yesterday';
+      try {
+        const d = new Date(key + 'T12:00:00');
+        if (!Number.isNaN(d.getTime())) {
+          return d.toLocaleDateString(undefined, {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+          });
+        }
+      } catch (_) {}
+      return key;
+    }
+
+    function isRxDateCollapsed(dateKey) {
+      if (rxDateCollapse.has(dateKey)) return rxDateCollapse.get(dateKey);
+      // Today starts open; previous dates start collapsed.
+      return dateKey !== localDateKey();
+    }
+
+    window.toggleRxDateGroup = function(encodedDateKey) {
+      const dateKey = decodeURIComponent(String(encodedDateKey || ''));
+      rxDateCollapse.set(dateKey, !isRxDateCollapsed(dateKey));
+      render();
+    };
+
+    function sortGroupsByDateDesc(groups) {
+      return [...groups].sort((a, b) => {
+        const byDate = String(b.date || '').localeCompare(String(a.date || ''));
+        if (byDate !== 0) return byDate;
+        return String(a.pet || '').localeCompare(String(b.pet || ''));
+      });
+    }
+
+    function renderGroupsByDate(groups, renderCard) {
+      const sorted = sortGroupsByDateDesc(groups);
+      const byDate = new Map();
+      sorted.forEach((g) => {
+        const key = rxDateKey(g.date);
+        if (!byDate.has(key)) byDate.set(key, []);
+        byDate.get(key).push(g);
+      });
+
+      const parts = [];
+      byDate.forEach((rows, dateKey) => {
+        const label = formatRxDateLabel(dateKey);
+        const count = rows.length;
+        const groupCollapsed = isRxDateCollapsed(dateKey);
+        const encodedDateKey = encodeURIComponent(dateKey);
+        parts.push(`
+          <div class="rxr-date-group">
+            <button type="button" onclick="toggleRxDateGroup('${encodedDateKey}')">
+              <span class="inline-flex items-center gap-2">
+                <span class="tabular-nums w-3 text-[#737B89]">${groupCollapsed ? '+' : '−'}</span>
+                ${label}
+              </span>
+              <span class="rxr-date-count">${count} prescription${count === 1 ? '' : 's'}</span>
+            </button>
+          </div>`);
+        if (groupCollapsed) return;
+        rows.forEach((g) => parts.push(renderCard(g)));
+      });
+      return parts.join('');
     }
 
     // Group prescriptions by pet, date, and prescriber
@@ -75,12 +163,11 @@ window.initBayportRxRegistry = function initBayportRxRegistry(options) {
       const tabActive = document.getElementById(id('tabActiveId','rxReg_tabActive'));
       const tabArchived = document.getElementById(id('tabArchivedId','rxReg_tabArchived'));
       const tabPrinted = document.getElementById(id('tabPrintedId','rxReg_tabPrinted'));
-      const on = ['bg-[var(--soft-teal)]', 'text-white'];
-      const off = ['bg-gray-100', 'text-gray-700'];
       function setTab(btn, active) {
         if (!btn) return;
-        btn.classList.remove(...(active ? off : on));
-        btn.classList.add(...(active ? on : off));
+        btn.classList.toggle('rxr-seg-active', active);
+        btn.classList.toggle('rxr-seg-idle', !active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
       }
       setTab(tabActive, tab === 'active');
       setTab(tabArchived, tab === 'archived');
@@ -116,170 +203,154 @@ window.initBayportRxRegistry = function initBayportRxRegistry(options) {
         
         // Render active prescriptions (compact with view button)
         if (activeGroups.length === 0) {
-          activeSection.innerHTML = '<div class="text-center py-12 text-gray-400"><p>No active prescriptions</p></div>';
+          activeSection.innerHTML = '<div class="rxr-empty">No active prescriptions</div>';
         } else {
-          activeSection.innerHTML = activeGroups.map(g => {
+          activeSection.innerHTML = renderGroupsByDate(activeGroups, (g) => {
             const groupKey = `${g.petId}_${g.date}_${g.prescriber}`;
             const isExpanded = expandedPrescriptions.has(groupKey);
-            const statusColor = g.dispensed ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700';
+            const statusBadge = g.dispensed
+              ? '<span class="rxr-badge rxr-badge-done">Dispensed</span>'
+              : '';
             return `
-              <div class="bg-white rounded-lg border border-gray-200 hover:shadow-md transition-all duration-200">
-                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 p-4">
-                  <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-3 mb-1">
-                        <h5 class="text-base font-semibold text-gray-800 truncate">${g.pet || 'Unknown Pet'}</h5>
-                        <span class="px-2 py-0.5 rounded-full text-xs font-medium ${statusColor}">${g.dispensed ? 'Dispensed' : 'Pending'}</span>
-                        <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">${(g.products[0]?.rxStatus || 'SAVED')}</span>
-                      </div>
-                      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
-                        <span>${g.owner || 'N/A'}</span>
-                        <span class="text-gray-400">${RX_SEP.trim()}</span>
-                        <span>${g.date || 'N/A'}</span>
-                        <span class="text-gray-400">${RX_SEP.trim()}</span>
-                        <span>${g.products.length} line${g.products.length === 1 ? '' : 's'}</span>
-                        ${g.printCount ? `<span class="text-gray-400">${RX_SEP.trim()}</span><span class="text-blue-700">Printed ${g.printCount}x</span>` : ''}
-                      </div>
-                      ${g.prescriberLicenseNo ? `<div class="text-[11px] text-gray-500 mt-1">Licensed No. ${g.prescriberLicenseNo}</div>` : ''}
+              <div class="rxr-card">
+                <div class="rxr-card-body">
+                  <div class="min-w-0 flex-1">
+                    <div class="rxr-pet truncate">${g.pet || 'Unknown Pet'}</div>
+                    <div class="rxr-badges">
+                      ${statusBadge}
+                      <span class="rxr-badge rxr-badge-status">${(g.products[0]?.rxStatus || 'SAVED')}</span>
+                    </div>
+                    <div class="rxr-meta">
+                      <span>Owner <strong>${g.owner || 'N/A'}</strong></span>
+                      <span>Date <strong>${g.date || 'N/A'}</strong></span>
+                      <span>${g.products.length} medicine line${g.products.length === 1 ? '' : 's'}</span>
+                      ${g.printCount ? `<span>Printed <strong>${g.printCount}x</strong></span>` : ''}
+                    </div>
+                    ${g.prescriberLicenseNo ? `<div class="rxr-license">Licensed No. ${g.prescriberLicenseNo}</div>` : ''}
                   </div>
-                  <div class="flex flex-wrap items-center gap-2 shrink-0">
-                      <button onclick="togglePrescription('${groupKey}')" class="px-3 py-1.5 text-xs font-medium border border-gray-300 rounded-lg hover:bg-gray-50 transition-all">
-                        ${isExpanded ? 'Hide' : 'View'}
-                      </button>
-                      <button onclick="printRxGroup('${groupKey}')" class="px-3 py-1.5 text-xs font-medium bg-[var(--soft-teal)] text-white rounded-lg hover:bg-[#158a8a] transition-all">Print</button>
-                      ${(role==='admin'||role==='vet') && (typeof canEditPrescriptionGroup !== 'function' || canEditPrescriptionGroup(g.products)) ? `<button onclick="editRxGroup('${groupKey}')" class="px-3 py-1.5 text-xs font-medium border border-[var(--soft-teal)] text-[var(--soft-teal)] rounded-lg hover:bg-[var(--soft-teal)] hover:text-white">Edit</button>` : ''}
-                      ${role==='admin' && !g.dispensed ? `<button onclick="dispenseGroup('${groupKey}')" class="px-3 py-1.5 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all" title="Override: use POS for normal fulfillment">Dispense</button>`:''}
-                      <button onclick="removeGroup('${groupKey}')" class="p-1.5 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg transition-all" title="Delete prescription">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <div class="rxr-actions">
+                      <button type="button" onclick="togglePrescription('${groupKey}')" class="rxr-btn rxr-btn-ghost">${isExpanded ? 'Hide' : 'View'}</button>
+                      <button type="button" onclick="printRxGroup('${groupKey}')" class="rxr-btn rxr-btn-primary">Print</button>
+                      ${(role==='admin'||role==='vet') && (typeof canEditPrescriptionGroup !== 'function' || canEditPrescriptionGroup(g.products)) ? `<button type="button" onclick="editRxGroup('${groupKey}')" class="rxr-btn rxr-btn-secondary">Edit</button>` : ''}
+                      ${role==='admin' && !g.dispensed ? `<button type="button" onclick="dispenseGroup('${groupKey}')" class="rxr-btn rxr-btn-secondary" title="Override: use POS for normal fulfillment">Dispense</button>`:''}
+                      <button type="button" onclick="archiveGroup('${groupKey}')" class="rxr-btn rxr-btn-ghost" title="Move to Archived (can restore later)">Archive</button>
+                      <button type="button" onclick="removeGroup('${groupKey}')" class="rxr-btn rxr-btn-danger" title="Permanently delete">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                         </svg>
                       </button>
                     </div>
                 </div>
                 ${isExpanded ? `
-                  <div class="border-t border-gray-200 p-4 bg-gray-50">
-                    <p class="text-xs font-semibold text-gray-600 mb-3 uppercase">Medications (${g.products.length})</p>
-                    <div class="space-y-2">
-                        ${g.products.map((p, idx) => `
-                        <div class="text-sm bg-white rounded-lg p-3 border border-gray-200">
-                          <p class="font-medium text-gray-800">${rxLineBullet(idx)} ${p.drug || 'N/A'} ${p.dosage ? `<span class="text-gray-600">${p.dosage}</span>` : ''}</p>
-                          ${p.directions ? `<p class="text-xs text-gray-600 mt-1">Sig: ${p.directions}</p>` : ''}
-                          ${p.dispenseQty ? `<p class="text-xs text-gray-600">Disp: ${p.dispenseQty} piece(s)</p>` : ''}
+                  <div class="rxr-expand">
+                    <div class="rxr-expand-label">Medications (${g.products.length})</div>
+                    ${g.products.map((p, idx) => `
+                        <div class="rxr-med">
+                          <div class="rxr-med-name">${rxLineBullet(idx)} ${p.drug || 'N/A'}${p.dosage ? ` <span style="font-weight:500;color:#737B89">${p.dosage}</span>` : ''}</div>
+                          ${p.directions ? `<div class="rxr-med-sig">Sig: ${p.directions}</div>` : ''}
+                          ${p.dispenseQty ? `<div class="rxr-med-sig">Disp: ${p.dispenseQty} piece(s)</div>` : ''}
                         </div>
                       `).join('')}
-                    </div>
                   </div>
                 ` : ''}
               </div>
             `;
-          }).join('');
+          });
         }
         
         // Render archived prescriptions (compact)
         if (archivedGroups.length === 0) {
-          archivedSection.innerHTML = '<div class="text-center py-12 text-gray-400"><p>No archived prescriptions</p></div>';
+          archivedSection.innerHTML = '<div class="rxr-empty">No archived prescriptions yet.<br><span style="font-size:12px">Use Archive on a record to file it here (delete removes it permanently).</span></div>';
         } else {
-          archivedSection.innerHTML = archivedGroups.map(g => {
+          archivedSection.innerHTML = renderGroupsByDate(archivedGroups, (g) => {
             const groupKey = `${g.petId}_${g.date}_${g.prescriber}`;
             const isExpanded = expandedPrescriptions.has(groupKey);
             return `
-              <div class="bg-gray-50 rounded-lg border border-gray-200 opacity-90">
-                <div class="flex items-center justify-between p-4">
-                  <div class="flex items-center gap-4 flex-1 min-w-0">
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-3 mb-1">
-                        <h5 class="text-base font-semibold text-gray-800 truncate">${g.pet || 'Unknown Pet'}</h5>
-                        <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-200 text-gray-700">Archived</span>
-                      </div>
-                      <div class="flex items-center gap-3 text-xs text-gray-600">
-                        <span>${g.owner || 'N/A'}</span>
-                        <span class="text-gray-400">${RX_SEP.trim()}</span>
-                        <span>${g.date || 'N/A'}</span>
-                        <span class="text-gray-400">${RX_SEP.trim()}</span>
-                        <span>${g.products.length} line${g.products.length === 1 ? '' : 's'}</span>
-                      </div>
+              <div class="rxr-card">
+                <div class="rxr-card-body">
+                  <div class="min-w-0 flex-1">
+                    <div class="rxr-pet truncate">${g.pet || 'Unknown Pet'}</div>
+                    <div class="rxr-badges">
+                      <span class="rxr-badge rxr-badge-archived">Archived</span>
                     </div>
-                    <div class="flex items-center gap-2 flex-shrink-0">
-                      <button onclick="togglePrescription('${groupKey}')" class="px-3 py-1.5 text-xs font-medium border border-gray-300 rounded-lg hover:bg-gray-100 transition-all">
-                        ${isExpanded ? 'Hide' : 'View'}
-                      </button>
-                      <button onclick="unarchiveGroup('${groupKey}')" class="px-3 py-1.5 text-xs font-medium border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-all">Unarchive</button>
-                      <button onclick="removeGroup('${groupKey}')" class="p-1.5 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg transition-all" title="Delete prescription">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div class="rxr-meta">
+                      <span>Owner <strong>${g.owner || 'N/A'}</strong></span>
+                      <span>Date <strong>${g.date || 'N/A'}</strong></span>
+                      <span>${g.products.length} medicine line${g.products.length === 1 ? '' : 's'}</span>
+                    </div>
+                  </div>
+                  <div class="rxr-actions">
+                      <button type="button" onclick="togglePrescription('${groupKey}')" class="rxr-btn rxr-btn-ghost">${isExpanded ? 'Hide' : 'View'}</button>
+                      <button type="button" onclick="unarchiveGroup('${groupKey}')" class="rxr-btn rxr-btn-secondary">Unarchive</button>
+                      <button type="button" onclick="removeGroup('${groupKey}')" class="rxr-btn rxr-btn-danger" title="Delete prescription">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                         </svg>
                       </button>
-                    </div>
                   </div>
                 </div>
                 ${isExpanded ? `
-                  <div class="border-t border-gray-200 p-4 bg-white">
-                    <p class="text-xs font-semibold text-gray-600 mb-3 uppercase">Medications (${g.products.length})</p>
-                    <div class="space-y-2">
-                      ${g.products.map((p, idx) => `
-                        <div class="text-sm bg-gray-50 rounded-lg p-3 border border-gray-200">
-                          <p class="font-medium text-gray-800">${rxLineBullet(idx)} ${p.drug || 'N/A'} ${p.dosage ? `<span class="text-gray-600">${p.dosage}</span>` : ''}</p>
-                          ${p.directions ? `<p class="text-xs text-gray-600 mt-1">Sig: ${p.directions}</p>` : ''}
-                          ${p.dispenseQty ? `<p class="text-xs text-gray-600">Disp: ${p.dispenseQty} piece(s)</p>` : ''}
+                  <div class="rxr-expand">
+                    <div class="rxr-expand-label">Medications (${g.products.length})</div>
+                    ${g.products.map((p, idx) => `
+                        <div class="rxr-med">
+                          <div class="rxr-med-name">${rxLineBullet(idx)} ${p.drug || 'N/A'}${p.dosage ? ` <span style="font-weight:500;color:#737B89">${p.dosage}</span>` : ''}</div>
+                          ${p.directions ? `<div class="rxr-med-sig">Sig: ${p.directions}</div>` : ''}
+                          ${p.dispenseQty ? `<div class="rxr-med-sig">Disp: ${p.dispenseQty} piece(s)</div>` : ''}
                         </div>
                       `).join('')}
-                    </div>
                   </div>
                 ` : ''}
               </div>
             `;
-          }).join('');
+          });
         }
 
         const printedGroups = groupPrescriptions(list).filter(
           (g) => (g.printCount || 0) > 0 || g.printedAt
         );
         if (printedGroups.length === 0) {
-          printedSection.innerHTML = '<div class="text-center py-12 text-gray-400"><p>No printed prescription records yet</p></div>';
+          printedSection.innerHTML = '<div class="rxr-empty">No printed prescription records yet</div>';
         } else {
-          printedSection.innerHTML = printedGroups.map(g => {
+          printedSection.innerHTML = renderGroupsByDate(printedGroups, (g) => {
             const groupKey = `${g.petId}_${g.date}_${g.prescriber}`;
             const isExpanded = expandedPrescriptions.has(groupKey);
             return `
-              <div class="bg-blue-50/60 rounded-lg border border-blue-100">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4">
-                  <div class="flex-1 min-w-0">
-                    <div class="flex flex-wrap items-center gap-2 mb-1">
-                      <h5 class="text-base font-semibold text-gray-800 truncate">${g.pet || 'Unknown Pet'}</h5>
-                      <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Printed record</span>
+              <div class="rxr-card">
+                <div class="rxr-card-body">
+                  <div class="min-w-0 flex-1">
+                    <div class="rxr-pet truncate">${g.pet || 'Unknown Pet'}</div>
+                    <div class="rxr-badges">
+                      <span class="rxr-badge rxr-badge-printed">Printed record</span>
                     </div>
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
-                      <span>${g.owner || 'N/A'}</span>
-                      <span class="text-gray-400">${RX_SEP.trim()}</span>
-                      <span>Rx date: ${g.date || 'N/A'}</span>
-                      <span class="text-gray-400">${RX_SEP.trim()}</span>
-                      <span>Last printed: ${formatPrintedAt(g.printedAt)}</span>
-                      <span class="text-gray-400">${RX_SEP.trim()}</span>
-                      <span>${g.printCount || 1}x</span>
+                    <div class="rxr-meta">
+                      <span>Owner <strong>${g.owner || 'N/A'}</strong></span>
+                      <span>Rx date <strong>${g.date || 'N/A'}</strong></span>
+                      <span>Last printed <strong>${formatPrintedAt(g.printedAt)}</strong></span>
+                      <span>Printed <strong>${g.printCount || 1}x</strong></span>
                     </div>
-                    <div class="text-[11px] text-gray-500 mt-1">Prescriber: ${g.prescriber || 'N/A'}${g.prescriberLicenseNo ? ` · Licensed No. ${g.prescriberLicenseNo}` : ''}</div>
+                    <div class="rxr-license">Prescriber: ${g.prescriber || 'N/A'}${g.prescriberLicenseNo ? ` · Licensed No. ${g.prescriberLicenseNo}` : ''}</div>
                   </div>
-                  <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <button onclick="togglePrescription('${groupKey}')" class="px-3 py-1.5 text-xs font-medium border border-gray-300 rounded-lg hover:bg-white transition-all">${isExpanded ? 'Hide' : 'View'}</button>
-                    <button onclick="printRxGroup('${groupKey}')" class="px-3 py-1.5 text-xs font-medium bg-[var(--soft-teal)] text-white rounded-lg hover:bg-[#158a8a] transition-all">Reprint</button>
+                  <div class="rxr-actions">
+                    <button type="button" onclick="togglePrescription('${groupKey}')" class="rxr-btn rxr-btn-ghost">${isExpanded ? 'Hide' : 'View'}</button>
+                    <button type="button" onclick="printRxGroup('${groupKey}')" class="rxr-btn rxr-btn-primary">Reprint</button>
                   </div>
                 </div>
                 ${isExpanded ? `
-                  <div class="border-t border-blue-100 p-4 bg-white/80">
-                    <p class="text-xs font-semibold text-gray-600 mb-3 uppercase">Medications (${g.products.length})</p>
-                    <div class="space-y-2">
-                      ${g.products.map((p, idx) => `
-                        <div class="text-sm bg-white rounded-lg p-3 border border-gray-200">
-                          <p class="font-medium text-gray-800">${rxLineBullet(idx)} ${p.drug || 'N/A'} ${p.dosage ? `<span class="text-gray-600">${p.dosage}</span>` : ''}</p>
-                          ${p.directions ? `<p class="text-xs text-gray-600 mt-1">Sig: ${p.directions}</p>` : ''}
-                          ${p.dispenseQty ? `<p class="text-xs text-gray-600">Disp: ${p.dispenseQty} piece(s)</p>` : ''}
+                  <div class="rxr-expand">
+                    <div class="rxr-expand-label">Medications (${g.products.length})</div>
+                    ${g.products.map((p, idx) => `
+                        <div class="rxr-med">
+                          <div class="rxr-med-name">${rxLineBullet(idx)} ${p.drug || 'N/A'}${p.dosage ? ` <span style="font-weight:500;color:#737B89">${p.dosage}</span>` : ''}</div>
+                          ${p.directions ? `<div class="rxr-med-sig">Sig: ${p.directions}</div>` : ''}
+                          ${p.dispenseQty ? `<div class="rxr-med-sig">Disp: ${p.dispenseQty} piece(s)</div>` : ''}
                         </div>
                       `).join('')}
-                    </div>
                   </div>
                 ` : ''}
               </div>
             `;
-          }).join('');
+          });
         }
       } catch(err) {
         console.error('Error rendering prescriptions:', err);
@@ -348,11 +419,10 @@ window.initBayportRxRegistry = function initBayportRxRegistry(options) {
     }
 
     async function printPadPdf(data, existingRxs) {
-      let first = existingRxs && existingRxs[0];
-      if (!first || !first.id) {
-        const saved = await savePadToApi(data, existingRxs);
-        first = saved[0];
-      }
+      // Always persist current pad data so PDF matches the editor / records.
+      const saved = await savePadToApi(data, existingRxs);
+      const first = saved[0];
+      if (!first?.id) throw new Error('Could not save prescription before printing.');
       const groupKey = `${first.petId}_${first.date}_${first.prescriber}`;
       const blob = await Api.rx.downloadPdf(first.id, groupKey);
       const url = URL.createObjectURL(blob);
@@ -398,18 +468,28 @@ window.initBayportRxRegistry = function initBayportRxRegistry(options) {
         });
       } else {
         const pet = pets.find((p) => Number(p.id) === pre);
+        let owner = pet?.owner || '';
+        if (pre && typeof ownerForPet === 'function') {
+          try {
+            owner = (await ownerForPet(pre)) || owner;
+          } catch (_) {}
+        }
+        let lastVaccinationText = '';
+        if (pre && window.Api?.pets?.get) {
+          try {
+            const full = await Api.pets.get(pre);
+            lastVaccinationText =
+              typeof formatPetLastVaccination === 'function' ? formatPetLastVaccination(full) : '';
+          } catch (_) {}
+        }
         initialData = BayportRxPadEditor.normalizeData({
           petId: pre || '',
           pet: pet?.name || '',
-          owner: pet?.owner || '',
+          owner,
           date: new Date().toISOString().slice(0, 10),
           prescriber: prescriberName(),
+          lastVaccinationText,
         });
-        if (pre && typeof ownerForPet === 'function') {
-          try {
-            initialData.owner = (await ownerForPet(pre)) || initialData.owner;
-          } catch (_) {}
-        }
       }
 
       BayportRxPadEditor.openModal(modalRoot, {
@@ -501,6 +581,20 @@ window.initBayportRxRegistry = function initBayportRxRegistry(options) {
       }
     }
     
+    async function archiveGroup(groupKey) {
+      if (!await window.bayportConfirm('Archive this prescription? It will move to Archived and can be restored later.')) return;
+      try {
+        const list = await repoListRx();
+        const groupRxs = list.filter(r => `${r.petId}_${r.date}_${r.prescriber}` === groupKey && !r.archived);
+        if (!groupRxs.length) return alert('Prescription not found');
+        await Promise.all(groupRxs.map(rx => repoArchiveRx(rx.id, true)));
+        render();
+      } catch (err) {
+        console.error('Error archiving:', err);
+        alert('Error archiving prescription');
+      }
+    }
+
     async function unarchiveGroup(groupKey) {
       try {
         const list = await repoListRx();
@@ -514,7 +608,7 @@ window.initBayportRxRegistry = function initBayportRxRegistry(options) {
     }
     
     async function removeGroup(groupKey) {
-      if (!await window.bayportConfirm('Delete this entire prescription with all products?')) return;
+      if (!await window.bayportConfirm('Permanently delete this prescription? This cannot be undone. Use Archive if you only want to file it away.')) return;
       try {
         const list = await repoListRx();
         const groupRxs = list.filter(r => `${r.petId}_${r.date}_${r.prescriber}` === groupKey);
@@ -543,6 +637,7 @@ window.initBayportRxRegistry = function initBayportRxRegistry(options) {
 
     window.printRxGroup = printRxGroup;
     window.dispenseGroup = dispenseGroup;
+    window.archiveGroup = archiveGroup;
     window.removeGroup = removeGroup;
     window.unarchiveGroup = unarchiveGroup;
     window.printRx = printRx;

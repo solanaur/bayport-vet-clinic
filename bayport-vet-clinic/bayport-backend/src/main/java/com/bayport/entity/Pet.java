@@ -21,6 +21,12 @@ public class Pet {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /**
+     * Permanent Unique Pet ID (BVC-PET-000001). Assigned once by the backend; never edited.
+     */
+    @Column(name = "pet_code", length = 32, unique = true)
+    private String petCode;
+
     @NotBlank
     @Column(nullable = false)
     private String name;
@@ -132,6 +138,9 @@ public class Pet {
     // Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+
+    public String getPetCode() { return petCode; }
+    public void setPetCode(String petCode) { this.petCode = petCode; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/bayport-design.css?v=20261105c">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
   <style>
     :root {
       --soft-teal: #0F5CC0;
@@ -763,11 +763,21 @@
       try {
         const fromStr = localDateKey(start);
         const toStr = localDateKey(end);
-        const [sales, billing, pets] = await Promise.all([
+        let sales = [];
+        let billing = [];
+        let pets = [];
+        const loadErrors = [];
+        const settled = await Promise.allSettled([
           Api.sales.list(),
           Api.billing.list(),
-          Api.pets.list().catch(() => []),
+          Api.pets.list(),
         ]);
+        if (settled[0].status === "fulfilled") sales = settled[0].value || [];
+        else loadErrors.push("sales: " + (settled[0].reason?.message || "failed"));
+        if (settled[1].status === "fulfilled") billing = settled[1].value || [];
+        else loadErrors.push("billing: " + (settled[1].reason?.message || "failed"));
+        if (settled[2].status === "fulfilled") pets = settled[2].value || [];
+        else loadErrors.push("pets: " + (settled[2].reason?.message || "failed"));
         if (seq !== loadSeq) return;
 
         let summary;
@@ -780,6 +790,7 @@
         } catch (err) {
           summaryErrMsg = err && err.message ? String(err.message) : "unknown error";
           summary = emptySummaryFallback(period, fromStr, toStr);
+          loadErrors.push("summary: " + summaryErrMsg);
         }
 
         window._lastReport = summary;
@@ -801,8 +812,9 @@
         renderRecent(sales, billing, petsById, start, end);
 
         document.getElementById("salesStatus").textContent = `Last updated ${new Date().toLocaleTimeString()}`;
-        if (summaryErrMsg) {
-          console.warn("reports/summary failed (using live POS + fallback)", summaryErrMsg);
+        if (loadErrors.length) {
+          console.warn("reports partial load failures", loadErrors);
+          toast(loadErrors.join(" · ").slice(0, 220), true);
         }
       } catch (e) {
         if (seq !== loadSeq) return;

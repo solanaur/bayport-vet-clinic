@@ -2,6 +2,7 @@ package com.bayport.service;
 
 import com.bayport.entity.Appointment;
 import com.bayport.entity.Pet;
+import com.bayport.util.PetAgeFormatter;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.MimeMessage;
@@ -43,7 +44,7 @@ public class EmailService {
             ResendEmailClient resend,
             @Value("${spring.mail.username:}") String mailUsername,
             @Value("${spring.mail.password:}") String mailPassword,
-            @Value("${bayport.email.cloud-prefer-resend:true}") boolean cloudPreferResend,
+            @Value("${bayport.email.cloud-prefer-resend:false}") boolean cloudPreferResend,
             @Value("${bayport.email.logo-url:}") String logoUrl) {
         this.mailSender = mailSender;
         this.brevo = brevo;
@@ -68,8 +69,10 @@ public class EmailService {
             log.warn(
                     "Email not configured for cloud: Render FREE tier blocks SMTP. "
                             + "Set BREVO_API_KEY + BREVO_FROM_EMAIL (recommended) or RESEND_API_KEY with a verified domain.");
+        } else if (smtpUsernamePresent() && !smtpPasswordPresent()) {
+            log.warn("Email password missing. Set SPRING_MAIL_PASSWORD (Gmail App Password) in data/mail.env and restart.");
         } else {
-            log.warn("Email (SMTP) not configured. Set SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD.");
+            log.warn("Email (SMTP) not configured. Set SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD in data/mail.env.");
         }
     }
 
@@ -85,19 +88,44 @@ public class EmailService {
         return resend != null && resend.isEnabled();
     }
 
-    private boolean isSmtpConfigured() {
-        return mailSender != null && !mailUsername.isEmpty() && !mailPassword.isEmpty();
+    private boolean smtpUsernamePresent() {
+        return !mailUsername.isEmpty();
     }
 
-    /** True when Brevo, Netlify relay, verified Resend domain, or SMTP can reach any recipient. */
+    private boolean smtpPasswordPresent() {
+        return !mailPassword.isEmpty();
+    }
+
+    private boolean smtpCredentialsPresent() {
+        return smtpUsernamePresent() && smtpPasswordPresent();
+    }
+
+    private boolean isSmtpConfigured() {
+        return mailSender != null && smtpCredentialsPresent();
+    }
+
+    /** True when cloud hosting blocks outbound SMTP (Render free tier). */
+    public boolean isSmtpBlockedByCloudHost() {
+        return cloudPreferResend;
+    }
+
+    /** True when Brevo, Netlify relay, verified Resend domain, or usable SMTP can reach any recipient. */
     public boolean canSendToAnyRecipient() {
         return usesBrevo() || usesNetlifyRelay() || (usesResend() && !isResendSandbox())
-                || (isSmtpConfigured() && !cloudPreferResend);
+                || smtpUsable();
     }
 
-    /** True when an outbound email provider is configured (may still be Resend test-only). */
+    /**
+     * True when an outbound path the app will actually try is present.
+     * SMTP alone does not count when {@code bayport.email.cloud-prefer-resend} is on
+     * (cloud hosts block ports 465/587).
+     */
     public boolean isConfigured() {
-        return usesBrevo() || usesNetlifyRelay() || usesResend() || isSmtpConfigured();
+        return usesBrevo() || usesNetlifyRelay() || usesResend() || smtpUsable();
+    }
+
+    private boolean smtpUsable() {
+        return isSmtpConfigured() && !cloudPreferResend;
     }
 
     public String describeProvider() {
@@ -110,10 +138,41 @@ public class EmailService {
         if (usesResend()) {
             return isResendSandbox() ? "resend-test" : "resend";
         }
-        if (isSmtpConfigured()) {
+        if (smtpUsable()) {
             return "smtp";
         }
         return "none";
+    }
+
+    /** Host/port labels for admin health — never invent SMTP when an API provider is active. */
+    public String describeMailHost() {
+        if (usesBrevo()) {
+            return "api.brevo.com";
+        }
+        if (usesNetlifyRelay()) {
+            return "netlify-relay";
+        }
+        if (usesResend()) {
+            return "api.resend.com";
+        }
+        if (smtpUsable() && mailSender instanceof JavaMailSenderImpl smtp) {
+            String host = smtp.getHost();
+            return host == null || host.isBlank() ? "smtp" : host;
+        }
+        return "";
+    }
+
+    public String describeMailPort() {
+        if (usesBrevo() || usesResend()) {
+            return "443";
+        }
+        if (usesNetlifyRelay()) {
+            return "443";
+        }
+        if (smtpUsable() && mailSender instanceof JavaMailSenderImpl smtp) {
+            return String.valueOf(smtp.getPort());
+        }
+        return "";
     }
 
     /**
@@ -125,10 +184,27 @@ public class EmailService {
         boolean configured = isConfigured();
         status.put("configured", configured);
         status.put("provider", describeProvider());
+        status.put("canSendToAnyRecipient", canSendToAnyRecipient());
+        status.put("smtpBlockedByCloudHost", isSmtpBlockedByCloudHost());
+        status.put("netlifyRelay", usesNetlifyRelay());
+        status.put("mailHost", describeMailHost());
+        status.put("mailPort", describeMailPort());
         if (!configured) {
             status.put("verified", false);
             status.put("status", "Not configured");
-            status.put("detail", "Email settings are not configured.");
+            if (smtpCredentialsPresent() && cloudPreferResend) {
+                status.put("detail",
+                        "SMTP credentials are set but blocked on this host. "
+                                + "Set BREVO_API_KEY + BAYPORT_EMAIL_HOOK_SECRET (Netlify relay) or RESEND_API_KEY.");
+            } else if (smtpUsernamePresent() && !smtpPasswordPresent()) {
+                status.put("detail",
+                        "Gmail username is set but SPRING_MAIL_PASSWORD is empty in data/mail.env. "
+                                + "Add a Gmail App Password (not the normal login password) and restart.");
+            } else {
+                status.put("detail",
+                        "Email is not configured. On desktop, fill data/mail.env "
+                                + "(SPRING_MAIL_USERNAME + SPRING_MAIL_PASSWORD) and restart.");
+            }
             return status;
         }
         if (usesBrevo() || usesNetlifyRelay() || usesResend()) {
@@ -499,7 +575,10 @@ public class EmailService {
             petName = (pet.getName() != null && !pet.getName().trim().isEmpty()) ? pet.getName() : "Pet";
             petSpecies = (pet.getSpecies() != null && !pet.getSpecies().trim().isEmpty()) ? pet.getSpecies() : "";
             petBreed = (pet.getBreed() != null && !pet.getBreed().trim().isEmpty()) ? pet.getBreed() : "";
-            petAge = (pet.getAge() != null) ? String.valueOf(pet.getAge()) + " years old" : "";
+            String formattedAge = PetAgeFormatter.format(pet);
+            petAge = (formattedAge != null && !formattedAge.isBlank() && !"N/A".equals(formattedAge))
+                    ? formattedAge
+                    : "";
             petGender = (pet.getGender() != null && !pet.getGender().trim().isEmpty()) ? pet.getGender() : "";
         }
         

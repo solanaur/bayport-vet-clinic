@@ -10,7 +10,7 @@ public class AppointmentRequest {
     private Long petId;
     private String owner;
     private String date;   // ISO-8601 string: YYYY-MM-DD
-    private String time;   // HH:mm
+    private String time;   // Optional HH:mm check-in; omitted/blank defaults to now on create
     private String vet;    // Vet display name or username
     private String status; // Optional, server may override (e.g. "Pending")
 

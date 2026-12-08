@@ -15,6 +15,12 @@
 [functions."api-proxy"]
   timeout = 26
 
+[functions."keep-warm"]
+  schedule = "*/14 * * * *"
+
+[functions."warm-api"]
+  timeout = 26
+
 # Same-origin API — browser calls /api/* on Netlify; function forwards to Render.
 [[redirects]]
   from = "/api/*"

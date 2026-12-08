@@ -9,8 +9,12 @@ import com.bayport.repository.OwnerRepository;
 import com.bayport.repository.PetRepository;
 import com.bayport.repository.ReminderRepository;
 import com.bayport.service.ReminderScheduler;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -35,7 +39,6 @@ public class ReminderController {
         this.reminderScheduler = reminderScheduler;
     }
 
-    // Convert Reminder → ReminderDTO
     private ReminderDTO map(Reminder r) {
         Pet pet = r.getPetId() != null ? pets.findById(r.getPetId()).orElse(null) : null;
         Owner owner = r.getOwnerId() != null ? owners.findById(r.getOwnerId()).orElse(null) : null;
@@ -44,6 +47,9 @@ public class ReminderController {
             owner = owners.findById(pet.getOwnerId()).orElse(null);
         }
 
+        String petCode = pet != null && pet.getPetCode() != null && !pet.getPetCode().isBlank()
+                ? pet.getPetCode().trim()
+                : null;
         String petName = pet != null && pet.getName() != null && !pet.getName().isBlank()
                 ? pet.getName().trim()
                 : null;
@@ -55,7 +61,7 @@ public class ReminderController {
         }
 
         String ownerEmail = owner != null ? owner.getEmail() : null;
-        return ReminderDTO.from(r, petName, ownerName, ownerEmail);
+        return ReminderDTO.from(r, petCode, petName, ownerName, ownerEmail);
     }
 
     @GetMapping
@@ -75,32 +81,161 @@ public class ReminderController {
     }
 
     @PostMapping
-    public ReminderDTO create(@RequestBody Reminder r) {
-        r.setId(null);
-        if (r.getType() == null) {
-            r.setType(r.getPetId() != null ? ReminderType.PET : ReminderType.GENERAL);
+    public ReminderDTO create(@RequestBody ReminderDTO body) {
+        Reminder r = new Reminder();
+        applyPayload(r, body, true);
+        r.markPending();
+        return map(repo.save(r));
+    }
+
+    @PutMapping("/{id}")
+    public ReminderDTO update(@PathVariable Long id, @RequestBody ReminderDTO body) {
+        Reminder existing = repo.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reminder not found"));
+        if (existing.isSent()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Sent reminders are historical and cannot be edited");
+        }
+        applyPayload(existing, body, false);
+        existing.markPending();
+        return map(repo.save(existing));
+    }
+
+    private void applyPayload(Reminder target, ReminderDTO body, boolean creating) {
+        if (body == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reminder payload is required");
+        }
+        if (body.getMessage() == null || body.getMessage().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message is required");
         }
 
-        if (r.getType() == ReminderType.PET) {
-            if (r.getPetId() == null) {
-                throw new IllegalArgumentException("petId is required for Pet reminders");
+        ReminderType type = parseType(body.getType(), body.getPetId(), creating ? null : target.getType());
+        target.setType(type);
+        target.setMessage(body.getMessage().trim());
+        target.setTargetEmail(blankToNull(body.getTargetEmail()));
+
+        LocalDate contentDate = parseOptionalDate(body.getServiceDate(), "Event / service date");
+        // Prefer server-side calculation: notification = service/event − advanceDays.
+        LocalDate notificationDate = resolveNotificationDate(body, contentDate);
+
+        if (type == ReminderType.PET) {
+            Long petId = body.getPetId() != null ? body.getPetId() : target.getPetId();
+            if (petId == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "petId is required for Pet reminders");
             }
-            Pet pet = pets.findById(r.getPetId())
-                    .orElseThrow(() -> new IllegalArgumentException("Pet not found for reminder"));
-            if (r.getOwnerId() == null) {
-                r.setOwnerId(pet.getOwnerId());
+            Pet pet = pets.findById(petId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pet not found for reminder"));
+            if (contentDate == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Scheduled check-up / service date is required");
             }
-            if (r.getDate() == null) {
-                throw new IllegalArgumentException("Reminder date is required");
-            }
+            validatePetDates(notificationDate, contentDate);
+            target.setPetId(petId);
+            target.setOwnerId(pet.getOwnerId());
+            target.setDate(notificationDate);
+            target.setServiceDate(contentDate);
+            // Persist template-derived title so list/view/send stay consistent.
+            String petTitle = body.getTitle() != null ? body.getTitle().trim() : target.getTitle();
+            target.setTitle(petTitle != null && !petTitle.isBlank() ? petTitle : null);
         } else {
-            // General reminders should not be tied to a pet/owner unless explicitly provided
-            r.setPetId(null);
+            validateGeneralDates(notificationDate, contentDate);
+            if (notificationDate.isBefore(LocalDate.now())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Notification date cannot be in the past");
+            }
+            String title = body.getTitle() != null ? body.getTitle().trim() : target.getTitle();
+            if (title == null || title.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Title is required for general reminders");
+            }
+            target.setPetId(null);
+            target.setOwnerId(body.getOwnerId());
+            target.setDate(notificationDate);
+            target.setServiceDate(contentDate);
+            target.setTitle(title);
         }
-        r.setSent(false);
-        r.setSentAt(null);
-        Reminder saved = repo.save(r);
-        return map(saved);
+    }
+
+    /**
+     * When advanceDays is provided with a service/event date, always derive the notification date
+     * server-side so a stale or incorrect client date cannot overwrite the schedule.
+     */
+    private static LocalDate resolveNotificationDate(ReminderDTO body, LocalDate contentDate) {
+        Integer advanceDays = body.getAdvanceDays();
+        if (advanceDays != null && contentDate != null) {
+            if (advanceDays < 0 || advanceDays > 365) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Advance notification days must be between 0 and 365");
+            }
+            return contentDate.minusDays(advanceDays.longValue());
+        }
+        return parseDate(body.getDate(), "Notification date");
+    }
+
+    private static ReminderType parseType(String raw, Long petId, ReminderType fallback) {
+        if (raw != null && !raw.isBlank()) {
+            try {
+                return ReminderType.valueOf(raw.trim().toUpperCase());
+            } catch (IllegalArgumentException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reminder type");
+            }
+        }
+        if (fallback != null) {
+            return fallback;
+        }
+        return petId != null ? ReminderType.PET : ReminderType.GENERAL;
+    }
+
+    private static LocalDate parseDate(String raw, String label) {
+        if (raw == null || raw.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + " is required");
+        }
+        try {
+            return LocalDate.parse(raw.trim().substring(0, Math.min(10, raw.trim().length())));
+        } catch (DateTimeParseException | IndexOutOfBoundsException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + " must be a valid YYYY-MM-DD date");
+        }
+    }
+
+    private static LocalDate parseOptionalDate(String raw, String label) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(raw.trim().substring(0, Math.min(10, raw.trim().length())));
+        } catch (DateTimeParseException | IndexOutOfBoundsException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + " must be a valid YYYY-MM-DD date");
+        }
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private static void validatePetDates(LocalDate sendDate, LocalDate serviceDate) {
+        if (serviceDate == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Scheduled check-up / service date is required");
+        }
+        if (sendDate == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Notification date is required");
+        }
+        if (sendDate.isBefore(LocalDate.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Notification date cannot be in the past");
+        }
+        if (sendDate.isAfter(serviceDate)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Notification date cannot be later than the scheduled check-up / service date");
+        }
+    }
+
+    private static void validateGeneralDates(LocalDate notificationDate, LocalDate eventDate) {
+        if (notificationDate == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Notification date is required");
+        }
+        if (eventDate != null && notificationDate.isAfter(eventDate)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Notification date cannot be later than the event / effective date");
+        }
     }
 
     @DeleteMapping("/{id}")

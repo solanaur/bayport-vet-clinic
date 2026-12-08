@@ -534,6 +534,7 @@ window.Api = {
       return data;
     },
     get: (id) => ApiHttp(`/pets/${id}`, { token: Api.token() }),
+    changes: (id) => ApiHttp(`/pets/${id}/changes`, { token: Api.token() }),
     create: async (pet) => {
       const created = await ApiHttp("/pets", { method: "POST", body: pet, token: Api.token() });
       window.Api.invalidatePetsCache();
@@ -549,7 +550,7 @@ window.Api = {
       window.Api.invalidatePetsCache();
       return result;
     },
-    search: (name) => ApiHttp(`/pets/search?name=${encodeURIComponent(name)}`, { token: Api.token() }),
+    search: (name) => ApiHttp(`/pets/search?q=${encodeURIComponent(name)}`, { token: Api.token() }),
     uploadPhoto: (id, file) => {
       const fd = new FormData();
       fd.append("file", file);
@@ -643,6 +644,13 @@ window.Api = {
         token: Api.token(),
       });
     },
+    update(id, data) {
+      return ApiHttp(`/reminders/${id}`, {
+        method: "PUT",
+        body: data,
+        token: Api.token(),
+      });
+    },
     remove(id) {
       return ApiHttp(`/reminders/${id}`, {
         method: "DELETE",
@@ -707,12 +715,6 @@ window.Api = {
       );
       return blob;
     },
-    email: (id, groupKey, payload) =>
-      ApiHttp(`/prescriptions/${id}/email?group=${encodeURIComponent(groupKey || "")}`, {
-        method: "POST",
-        body: payload || {},
-        token: Api.token(),
-      }),
     update: (rx) => ApiHttp(`/prescriptions/${rx.id}`, { method: "PUT", body: rx, token: Api.token() }),
     remove: (id) => ApiHttp(`/prescriptions/${id}`, { method: "DELETE", token: Api.token() }),
     dispense: (id) => ApiHttp(`/prescriptions/${id}/dispense`, { method: "POST", token: Api.token() }),
@@ -786,6 +788,12 @@ window.Api = {
   consultations: {
     create: (body) => ApiHttp("/consultations", { method: "POST", body, token: Api.token() })
       .then((r) => { window.Api.invalidatePetsCache(); return r; }),
+    get: (id) => ApiHttp(`/consultations/${id}`, { token: Api.token() }),
+    downloadPdf: (id) =>
+      window.downloadBayportPdf(
+        `/consultations/${encodeURIComponent(id)}/pdf`,
+        `Case_Summary_${id}.pdf`
+      ),
   },
 
   billing: {
@@ -833,6 +841,11 @@ window.Api = {
     remove: (id) => ApiHttp(`/doctors/${id}`, { method: "DELETE", token: Api.token() }),
   },
   email: {
+    status: () =>
+      ApiHttp("/email/status", {
+        method: "GET",
+        token: Api.token(),
+      }),
     send: (to, subject, message) =>
       ApiHttp("/email/send", {
         method: "POST",

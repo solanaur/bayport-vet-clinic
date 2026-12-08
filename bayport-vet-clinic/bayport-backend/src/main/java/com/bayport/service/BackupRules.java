@@ -234,6 +234,18 @@ public final class BackupRules {
         return List.copyOf(command);
     }
 
+    /**
+     * True when this app can dump/restore the database itself (H2 file or MySQL mysqldump).
+     * Postgres / Supabase is hosted-managed — the app must not run failing nightly dumps.
+     */
+    public static boolean supportsAppManagedDump(String jdbcUrl) {
+        if (jdbcUrl == null || jdbcUrl.isBlank()) {
+            return false;
+        }
+        String url = jdbcUrl.trim().toLowerCase(Locale.ROOT);
+        return url.startsWith("jdbc:h2:") || url.startsWith("jdbc:mysql:");
+    }
+
     public static MysqlTarget parseMysqlUrl(String jdbcUrl) {
         if (jdbcUrl == null || !jdbcUrl.toLowerCase(Locale.ROOT).startsWith("jdbc:mysql://")) {
             throw new IllegalArgumentException("Not a MySQL URL.");

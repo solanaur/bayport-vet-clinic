@@ -107,6 +107,16 @@ class BackupRulesTest {
     }
 
     @Test
+    void onlyH2AndMysqlSupportAppManagedDumps() {
+        assertTrue(BackupRules.supportsAppManagedDump("jdbc:h2:file:./data/bayport-db"));
+        assertTrue(BackupRules.supportsAppManagedDump("jdbc:mysql://127.0.0.1:3306/bayport_db"));
+        assertFalse(BackupRules.supportsAppManagedDump(
+                "jdbc:postgresql://aws-1-ap-northeast-2.pooler.supabase.com:5432/postgres"));
+        assertFalse(BackupRules.supportsAppManagedDump(""));
+        assertFalse(BackupRules.supportsAppManagedDump(null));
+    }
+
+    @Test
     void linkedInvoiceOrPrescriptionCannotBePurged() {
         assertThrows(IllegalStateException.class, () -> DeletionGuard.requireNoInvoiceOrPrescription(1, 0, "pet"));
         assertThrows(IllegalStateException.class, () -> DeletionGuard.requireNoInvoiceOrPrescription(0, 2, "pet"));

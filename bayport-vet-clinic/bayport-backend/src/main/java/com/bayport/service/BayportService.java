@@ -78,6 +78,9 @@ public class BayportService {
 
     @Autowired(required = false)
     private EmailService emailService;
+
+    @Autowired
+    private PetCodeService petCodeService;
     
     @Autowired(required = false)
     private com.bayport.service.NotificationService notificationService;
@@ -87,6 +90,9 @@ public class BayportService {
 
     @Autowired
     private VaccineReminderService vaccineReminderService;
+
+    @Autowired
+    private PetChangeHistoryService petChangeHistoryService;
 
     // Pet operations
     public List<Pet> getAllPets() {
@@ -134,10 +140,36 @@ public class BayportService {
     }
 
     public List<Pet> findPetsByName(String name) {
-        if (!StringUtils.hasText(name)) {
+        return searchPets(name);
+    }
+
+    /**
+     * Search pets by Unique Pet ID, name, or owner name (case-insensitive contains / normalized ID).
+     */
+    public List<Pet> searchPets(String query) {
+        if (!StringUtils.hasText(query)) {
             return List.of();
         }
-        return petRepository.findByNameContainingIgnoreCaseAndDeletedFalse(name.trim());
+        String q = query.trim();
+        LinkedHashMap<Long, Pet> byId = new LinkedHashMap<>();
+
+        String normalizedCode = PetCodeService.normalizeForSearch(q);
+        if (normalizedCode != null && PetCodeService.isValid(normalizedCode)) {
+            petRepository.findByPetCodeIgnoreCase(normalizedCode)
+                    .filter(p -> !Boolean.TRUE.equals(p.getDeleted()))
+                    .ifPresent(p -> byId.put(p.getId(), p));
+            petRepository.findByPetCodeContainingIgnoreCaseAndDeletedFalse(normalizedCode)
+                    .forEach(p -> byId.putIfAbsent(p.getId(), p));
+        } else if (q.toUpperCase(Locale.ROOT).contains("BVC-PET") || q.matches("\\d{4,6}")) {
+            petRepository.findByPetCodeContainingIgnoreCaseAndDeletedFalse(q)
+                    .forEach(p -> byId.putIfAbsent(p.getId(), p));
+        }
+
+        petRepository.findByNameContainingIgnoreCaseAndDeletedFalse(q)
+                .forEach(p -> byId.putIfAbsent(p.getId(), p));
+        petRepository.findByOwnerContainingIgnoreCaseAndDeletedFalse(q)
+                .forEach(p -> byId.putIfAbsent(p.getId(), p));
+        return List.copyOf(byId.values());
     }
 
     public Optional<Pet> getPetById(Long id) {
@@ -152,20 +184,28 @@ public class BayportService {
     public Pet savePet(Pet pet) {
         validatePet(pet);
         syncOwnerName(pet);
+        // Permanent Unique Pet ID is always server-assigned on create (never client-supplied).
+        pet.setPetCode(petCodeService.allocateNext());
         Pet savedPet = petRepository.saveAndFlush(pet);
-        logOperation("PET_CREATED", "Added pet " + savedPet.getName(), savedPet.getId());
+        logOperation("PET_CREATED", "Added pet " + savedPet.getName() + " (" + savedPet.getPetCode() + ")", savedPet.getId());
         return savedPet;
     }
 
     public Pet updatePet(Long id, Pet incoming) {
         Pet existing = petRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Pet not found with id: " + id));
+        Map<String, String> before = petChangeHistoryService.snapshot(existing);
         applyPetScalars(existing, incoming);
         validatePet(existing);
         syncOwnerName(existing);
+        petChangeHistoryService.recordDiff(id, before, existing);
         Pet updatedPet = petRepository.save(existing);
         logOperation("PET_UPDATED", "Updated pet " + updatedPet.getName(), updatedPet.getId());
         return updatedPet;
+    }
+
+    public List<Map<String, Object>> getPetChangeHistory(Long petId) {
+        return petChangeHistoryService.listGroupedForPet(petId);
     }
 
     public void deletePet(Long id) {
@@ -362,11 +402,17 @@ public class BayportService {
             throw new IllegalArgumentException("Appointment date is required");
         }
         appointment.setDate(LocalDate.parse(request.getDate()));
-        appointment.setTime(request.getTime());
+        // Walk-in queue: time is optional check-in stamp; blank → now (HH:mm)
+        if (request.getTime() == null || request.getTime().isBlank()) {
+            LocalTime now = LocalTime.now();
+            appointment.setTime(String.format("%02d:%02d", now.getHour(), now.getMinute()));
+        } else {
+            appointment.setTime(request.getTime());
+        }
         appointment.setVet(request.getVet());
 
         // Let saveAppointment handle status defaulting, time normalization,
-        // overlap checks, code generation, and email notification.
+        // code generation, and email notification.
         if (request.getStatus() != null && !request.getStatus().isBlank()) {
             appointment.setStatus(request.getStatus());
         }
@@ -455,11 +501,8 @@ public class BayportService {
 
         requireAssignableVeterinarian(appointment.getVet());
 
-        // Normalize and validate time (any minute; HH:mm 24h)
+        // Normalize check-in time (any minute; HH:mm 24h). Walk-ins may share the same stamp.
         appointment.setTime(normalizeAppointmentTime(appointment.getTime()));
-
-        // Check for overlapping appointments for the same vet (same date + exact time string)
-        validateVetAvailability(appointment);
 
         appointment.setStatus("Pending");
         
@@ -494,11 +537,12 @@ public class BayportService {
 
     /**
      * Parses appointment time and returns normalized {@code HH:mm} (24-hour).
-     * Only 30-minute slots are allowed (minutes must be 00 or 30).
+     * Any minute is allowed (walk-in check-in stamp). Blank defaults to now.
      */
     private String normalizeAppointmentTime(String raw) {
         if (raw == null || raw.trim().isEmpty()) {
-            throw new IllegalArgumentException("Appointment time is required");
+            LocalTime now = LocalTime.now();
+            return String.format("%02d:%02d", now.getHour(), now.getMinute());
         }
         String t = raw.trim();
         LocalTime lt;
@@ -508,18 +552,10 @@ public class BayportService {
             try {
                 lt = LocalTime.parse(t, DateTimeFormatter.ofPattern("H:mm"));
             } catch (DateTimeParseException ex) {
-                throw new IllegalArgumentException("Invalid time. Use a 30-minute slot such as 09:00 or 14:30.");
+                throw new IllegalArgumentException("Invalid time. Use HH:mm (e.g. 09:05 or 14:30).");
             }
         }
-        validateThirtyMinuteSlot(lt);
         return String.format("%02d:%02d", lt.getHour(), lt.getMinute());
-    }
-
-    private void validateThirtyMinuteSlot(LocalTime lt) {
-        if (lt.getMinute() % 30 != 0) {
-            throw new IllegalArgumentException(
-                    "Appointments must use 30-minute time slots (e.g. 09:00, 09:30, 10:00).");
-        }
     }
 
     /**
@@ -557,13 +593,9 @@ public class BayportService {
         if (appointment.getCode() == null || appointment.getCode().trim().isEmpty()) {
             appointment.setCode(generateUniqueAppointmentCode(appointment));
         }
-        // Validate / normalize time if being updated
+        // Validate / normalize check-in time if being updated (no exclusive slot conflict)
         if (appointment.getTime() != null) {
             appointment.setTime(normalizeAppointmentTime(appointment.getTime()));
-        }
-        // Check for overlaps if date/time/vet is being updated
-        if (appointment.getDate() != null && appointment.getTime() != null && appointment.getVet() != null) {
-            validateVetAvailability(appointment);
         }
         return appointmentRepository.save(appointment);
     }
@@ -1318,20 +1350,6 @@ public class BayportService {
         if (doctor.isPresent()) {
             doctorRepository.delete(doctor.get());
             logOperation("DOCTOR_DEACTIVATED", "Deactivated doctor record for: " + userName, null);
-        }
-    }
-
-    /**
-     * Ensures a veterinarian is free for the requested slot.
-     */
-    private void validateVetAvailability(Appointment appointment) {
-        if (appointment.getDate() != null && appointment.getTime() != null) {
-            List<Appointment> overlapping = appointmentRepository.findOverlappingAppointments(
-                    appointment.getVet(), appointment.getDate(), appointment.getTime());
-            List<Long> ids = overlapping.stream().map(Appointment::getId).toList();
-            if (AppointmentSlots.takenBySomeoneElse(appointment.getId(), ids)) {
-                throw new IllegalArgumentException("Veterinarian already has an appointment at this time slot");
-            }
         }
     }
 

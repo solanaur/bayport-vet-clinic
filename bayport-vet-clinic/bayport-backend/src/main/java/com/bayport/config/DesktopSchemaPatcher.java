@@ -59,10 +59,34 @@ public class DesktopSchemaPatcher implements ApplicationRunner {
                 execQuiet(statement, "UPDATE users SET totp_prompted = TRUE, totp_confirmed = TRUE "
                         + "WHERE totp_secret IS NOT NULL AND CHAR_LENGTH(totp_secret) > 0");
             }
-            log.info("Desktop schema columns verified (is_read, READ, attempt_count, totp, phone)");
+            // Clinical notes on procedures often include diagnosis + findings and exceed VARCHAR(255).
+            widenTextColumn(statement, "procedures", "notes");
+            widenTextColumn(statement, "procedures", "medications");
+            widenTextColumn(statement, "consultations", "notes");
+            widenTextColumn(statement, "consultations", "diagnosis");
+            execQuiet(statement, "ALTER TABLE reminder ADD COLUMN IF NOT EXISTS failed BOOLEAN DEFAULT FALSE");
+            execQuiet(statement, "ALTER TABLE reminder ADD COLUMN IF NOT EXISTS title VARCHAR(255)");
+            execQuiet(statement, "ALTER TABLE reminder ADD COLUMN IF NOT EXISTS last_error VARCHAR(500)");
+            execQuiet(statement, "ALTER TABLE reminder ADD COLUMN IF NOT EXISTS service_date DATE");
+            execQuiet(statement, "UPDATE reminder SET failed = FALSE WHERE failed IS NULL");
+            execQuiet(statement, "UPDATE reminder SET service_date = date WHERE service_date IS NULL AND date IS NOT NULL");
+            widenTextColumn(statement, "reminder", "message");
+            execQuiet(statement, "ALTER TABLE pets ADD COLUMN IF NOT EXISTS pet_code VARCHAR(32)");
+            execQuiet(statement, "CREATE UNIQUE INDEX IF NOT EXISTS uk_pets_pet_code ON pets (pet_code)");
+            execQuiet(statement, "CREATE TABLE IF NOT EXISTS pet_code_sequence (id INT PRIMARY KEY, next_value BIGINT NOT NULL)");
+            execQuiet(statement, "INSERT INTO pet_code_sequence (id, next_value) SELECT 1, 1 WHERE NOT EXISTS (SELECT 1 FROM pet_code_sequence WHERE id = 1)");
+            log.info("Desktop schema columns verified (is_read, READ, attempt_count, totp, phone, clinical text, reminder status, pet_code)");
         } catch (Exception e) {
             log.warn("Desktop schema patch skipped: {}", e.getMessage());
         }
+    }
+
+    /** Widen legacy VARCHAR clinical fields to CLOB/TEXT across H2/MySQL dialects. */
+    private static void widenTextColumn(Statement statement, String table, String column) {
+        execQuiet(statement, "ALTER TABLE " + table + " ALTER COLUMN " + column + " SET DATA TYPE CLOB");
+        execQuiet(statement, "ALTER TABLE " + table + " ALTER COLUMN " + column + " CLOB");
+        execQuiet(statement, "ALTER TABLE " + table + " MODIFY COLUMN " + column + " TEXT NULL");
+        execQuiet(statement, "ALTER TABLE " + table + " ALTER COLUMN " + column + " TYPE TEXT");
     }
 
     /**
