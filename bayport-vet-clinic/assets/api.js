@@ -1156,7 +1156,7 @@ window.fileToDataURL = function fileToDataURL(file) {
   });
 };
 
-/** Wake Render free tier before user clicks (reduces first-action delay). */
+/** Warm the hosted API before the first user action (helps after deploys / cold starts). */
 (function setupBackendWarmup() {
   function warmBackend() {
     if (!window.isHostedProductionSite || !window.isHostedProductionSite()) return;
