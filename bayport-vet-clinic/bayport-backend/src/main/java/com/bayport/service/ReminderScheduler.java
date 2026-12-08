@@ -201,8 +201,8 @@ public class ReminderScheduler {
             result.put("failures", List.of());
 
             result.put("message",
-
-                    "Email and SMS are not configured. Set mail credentials or data/sms.env, then restart.");
+                    "Email and SMS are not configured. On desktop, set SPRING_MAIL_PASSWORD "
+                            + "(Gmail App Password) in data/mail.env, or enable SMS in data/sms.env, then restart.");
 
             return result;
 
@@ -325,7 +325,13 @@ public class ReminderScheduler {
 
                     skippedCount++;
 
-                    failures.add(failureEntry(r.getId(), owner.getFullName(), to, "SMS is not configured and no email was sent."));
+                    String reason = "No successful email or SMS delivery for this reminder.";
+
+                    r.markFailed(reason);
+
+                    reminderRepo.save(r);
+
+                    failures.add(failureEntry(r.getId(), owner.getFullName(), to, reason));
 
                     continue;
 
@@ -333,11 +339,9 @@ public class ReminderScheduler {
 
 
 
-                r.setSent(true);
+                r.markSent();
 
-                r.setSentAt(LocalDateTime.now());
-
-                if (plan.sendEmail()) {
+                if (plan.sendEmail() && to != null && !to.isBlank()) {
 
                     r.setTargetEmail(to.trim());
 
@@ -382,6 +386,18 @@ public class ReminderScheduler {
                 }
 
                 String friendly = friendlySendError(e.getMessage());
+
+                try {
+
+                    r.markFailed(friendly);
+
+                    reminderRepo.save(r);
+
+                } catch (Exception saveEx) {
+
+                    log.warn("Could not persist failed status for reminder {}: {}", r.getId(), saveEx.getMessage());
+
+                }
 
                 failures.add(failureEntry(r.getId(), ownerName, ownerEmail, friendly));
 

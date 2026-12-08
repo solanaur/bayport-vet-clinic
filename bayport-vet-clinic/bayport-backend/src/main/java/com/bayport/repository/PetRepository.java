@@ -17,5 +17,11 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
     Optional<Pet> findByIdAndDeletedFalse(Long id);
     long countByDeletedFalse();
     List<Pet> findByNameContainingIgnoreCaseAndDeletedFalse(String name);
+
+    Optional<Pet> findByPetCodeIgnoreCase(String petCode);
+    boolean existsByPetCodeIgnoreCase(String petCode);
+    List<Pet> findByPetCodeIsNullOrderByIdAsc();
+    List<Pet> findByPetCodeContainingIgnoreCaseAndDeletedFalse(String petCode);
+    List<Pet> findByOwnerContainingIgnoreCaseAndDeletedFalse(String owner);
 }
 

@@ -1,15 +1,15 @@
-/** Ping Render every 14 minutes so the free-tier API stays warm for login. */
+/** Scheduled ping so the free-tier API stays warm for login.
+ *  Netlify returns HTTP 403 for public calls to scheduled functions — that is expected.
+ *  Use /.netlify/functions/warm-api for a manual/HTTP-callable warm check.
+ */
+import { warmUpstream } from "./warm-shared.mjs";
+
 export default async () => {
-  const url = "https://bayport-api.onrender.com/api/health";
-  try {
-    const res = await fetch(url, { cache: "no-store" });
-    return new Response(JSON.stringify({ ok: res.ok, status: res.status, at: new Date().toISOString() }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
-  } catch (err) {
-    return new Response(JSON.stringify({ ok: false, error: err.message }), { status: 200 });
-  }
+  const result = await warmUpstream();
+  return new Response(JSON.stringify(result), {
+    status: 200,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
 };
 
 export const config = {

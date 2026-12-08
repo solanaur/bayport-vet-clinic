@@ -5,186 +5,552 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Consultations &amp; Prescriptions - Bayport</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
   <style>
-    body{font-family:'Poppins',sans-serif}
-    .shadow-soft{box-shadow:0 4px 16px rgba(0,0,0,.05)}
-    :root{--soft-teal:#0057b8}
-    #consult_rx_modal .rx-pad-sheet{min-height:0;padding:16px 18px 20px}
+    body{font-family:Inter,system-ui,sans-serif;color:#202938;background:#F4F6FA}
+    .shadow-soft{box-shadow:0 1px 2px rgba(16,24,40,.04)}
+    :root{
+      --soft-teal:#155BBB;
+      --cs-navy:#173B63;
+      --cs-muted:#667085;
+      --cs-text:#202938;
+      --cs-border:#E4E7EC;
+      --cs-surface:#FFFFFF;
+      --cs-page:#F4F6FA;
+    }
+    #consult_rx_modal{
+      display:none;
+      align-items:center;
+      justify-content:center;
+    }
+    #consult_rx_modal:not(.hidden){display:flex}
+    .consult-rx-modal-shell{
+      width:min(1000px,94vw);
+      max-height:90vh;
+      display:flex;
+      flex-direction:column;
+      border-radius:10px;
+      background:#fff;
+      border:1px solid #E1E5EB;
+      box-shadow:0 12px 40px rgba(23,59,99,.18);
+      overflow:hidden;
+    }
+    .consult-rx-modal-body{
+      flex:1 1 auto;
+      overflow-y:auto;
+      background:#F4F6FA;
+      padding:14px 16px 18px;
+    }
+    .consult-rx-patient{
+      display:flex;
+      align-items:center;
+      gap:14px;
+      padding:12px 14px;
+      margin-bottom:12px;
+      background:#fff;
+      border:1px solid #E1E5EB;
+      border-radius:8px;
+    }
+    .consult-rx-patient-photo{
+      width:64px;
+      height:64px;
+      border-radius:8px;
+      overflow:hidden;
+      border:1px solid #E1E5EB;
+      flex-shrink:0;
+      background:#EEF4FC;
+    }
+    .consult-rx-patient-name{
+      font-size:16px;
+      font-weight:600;
+      color:#173B63;
+      line-height:1.2;
+    }
+    .consult-rx-patient-meta{
+      display:flex;
+      flex-wrap:wrap;
+      gap:4px 14px;
+      margin-top:6px;
+      font-size:12.5px;
+      color:#667085;
+    }
+    .consult-rx-patient-meta strong{
+      font-weight:500;
+      color:#202938;
+    }
+    /* Screen-only: larger editable pad inside the consultation Rx modal */
+    #consult_rx_modal .rx-pad-sheet{
+      max-width:100%;
+      width:100%;
+      min-height:0;
+      padding:22px 28px 26px;
+      border-color:#E1E5EB;
+    }
+    #consult_rx_modal .rx-pad-logo{width:92px;height:92px}
+    #consult_rx_modal .rx-pad-clinic-block h1{font-size:18px;color:#173B63}
+    #consult_rx_modal .rx-pad-clinic-block p{font-size:13px;color:#667085}
+    #consult_rx_modal .rx-pad-field-row{
+      font-size:14px;
+      gap:12px 28px;
+      margin-bottom:12px;
+    }
+    #consult_rx_modal .rx-pad-field-row label{font-size:14px;color:#173B63}
+    #consult_rx_modal .rx-pad-field{
+      font-size:15px;
+      height:34px;
+      border-bottom-color:#E1E5EB;
+    }
+    #consult_rx_modal .rx-pad-rx-symbol{font-size:52px;margin:16px 0 14px}
+    #consult_rx_modal .rx-pad-med-block{margin-bottom:16px;padding:10px 2rem 10px 0}
+    #consult_rx_modal .rx-pad-med-row{padding-left:40px;gap:10px;margin-bottom:8px}
+    #consult_rx_modal .rx-pad-bullet{font-size:15px}
+    #consult_rx_modal .rx-pad-med-name{
+      font-size:15px;
+      height:34px;
+      border-bottom-color:#E1E5EB;
+    }
+    #consult_rx_modal .rx-pad-med-qty{
+      width:4.25em;
+      font-size:15px;
+      height:34px;
+      border-bottom-color:#E1E5EB;
+    }
+    #consult_rx_modal .rx-pad-sig-row{
+      padding-left:88px;
+      font-size:14px;
+      margin-bottom:12px;
+    }
+    #consult_rx_modal .rx-pad-sig{
+      font-size:15px;
+      height:34px;
+      border-bottom-color:#E1E5EB;
+    }
+    #consult_rx_modal .rx-pad-footer{font-size:14px;padding-top:2rem}
+    #consult_rx_modal .rx-pad-signature-label,
+    #consult_rx_modal .rx-pad-followup label{font-size:14px}
+    #consult_rx_modal .rx-pad-page{font-size:12px;color:#667085}
+    #consult_rx_modal .rx-pad-toolbar{border-color:#E1E5EB;margin-bottom:10px}
+    .consult-section{border:1px solid var(--cs-border);border-radius:10px;background:var(--cs-surface);padding:16px 18px;margin-bottom:16px}
+    .consult-section-title{font-size:15px;font-weight:600;color:var(--cs-navy);margin:0 0 12px}
+    .consult-field-label{display:block;font-size:12px;font-weight:500;color:var(--cs-muted);margin-bottom:6px}
+    .consult-control{width:100%;height:40px;border:1px solid var(--cs-border);border-radius:8px;padding:0 12px;font-size:14px;color:var(--cs-text);background:#fff}
+    .consult-control:focus{outline:none;border-color:#155BBB;box-shadow:0 0 0 3px rgba(21,91,187,.12)}
+    #summary_view .cs-panel{border:1px solid #E5EAF0;border-radius:10px;background:#fff;padding:16px 18px}
+    #summary_view .cs-label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--cs-muted);margin-bottom:8px}
+    #summary_view .cs-heading{font-size:15px;font-weight:700;color:var(--cs-navy)}
+    #summary_view .cs-body{font-size:14px;line-height:1.55;color:#202938;white-space:pre-wrap}
+    #summary_view .cs-meta{font-size:13.5px;color:#475467;line-height:1.55}
+    #summary_view .cs-meta span{color:#202938;font-weight:500}
+    #summary_view .cs-rich-notes b,#summary_view .cs-rich-notes strong{font-weight:700}
+    #summary_view .cs-rich-notes i,#summary_view .cs-rich-notes em{font-style:italic}
+    #summary_view .cs-rich-notes u{text-decoration:underline}
+    .consult-notes-body:empty:before{
+      content:attr(data-placeholder);
+      color:#98A2B3;
+      pointer-events:none;
+    }
+    .consult-notes-body:focus:empty:before{opacity:.7}
+    .consult-notes-fmt.is-active{background:#EEF4FC;color:#155BBB}
+    /* Finished Consultations */
+    #finished_view{color:#252B36}
+    #finished_view .fc-title{font-size:22px;font-weight:600;color:#173B63;margin:0}
+    #finished_view .fc-refresh{
+      height:36px;padding:0 14px;border:1px solid #1763B9;border-radius:8px;
+      background:#fff;color:#1763B9;font-size:13px;font-weight:500;
+    }
+    #finished_view .fc-refresh:hover{background:#EEF4FC}
+    #finished_view .fc-search-wrap{position:relative;margin-bottom:16px}
+    #finished_view .fc-search-wrap svg{
+      position:absolute;left:12px;top:50%;transform:translateY(-50%);
+      width:16px;height:16px;color:#737B89;pointer-events:none;
+    }
+    #finished_view #finished_search{
+      width:100%;height:40px;padding:0 12px 0 38px;border:1px solid #E1E5EB;border-radius:8px;
+      font-size:14px;color:#252B36;background:#fff;
+    }
+    #finished_view #finished_search:focus{
+      outline:none;border-color:#1763B9;box-shadow:0 0 0 3px rgba(23,99,185,.12);
+    }
+    #finished_view .fc-table-wrap{
+      border:1px solid #E1E5EB;border-radius:8px;overflow:auto;background:#fff;
+    }
+    #finished_view .fc-table{width:100%;border-collapse:collapse;font-size:13.5px}
+    #finished_view .fc-table thead th{
+      background:#EAF0F6;color:#173B63;font-weight:600;font-size:12px;
+      text-align:left;padding:10px 12px;border-bottom:1px solid #E1E5EB;white-space:nowrap;
+    }
+    #finished_view .fc-table thead th.fc-num{text-align:center}
+    #finished_view .fc-date-group td{background:#F3F6FA;border-bottom:1px solid #E1E5EB;padding:0}
+    #finished_view .fc-date-group button{
+      width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+      padding:10px 12px;text-align:left;font-size:13px;font-weight:600;color:#173B63;
+    }
+    #finished_view .fc-date-group .fc-count{font-size:12px;font-weight:500;color:#737B89}
+    #finished_view .fc-row td{
+      padding:12px;border-bottom:1px solid #EEF1F5;vertical-align:middle;color:#252B36;
+    }
+    #finished_view .fc-row td.fc-num{text-align:center;font-variant-numeric:tabular-nums;color:#737B89}
+    #finished_view .fc-row td.fc-date{white-space:nowrap;color:#737B89;font-size:12.5px}
+    #finished_view .fc-row td.fc-pet{font-weight:600;color:#173B63;min-width:120px}
+    #finished_view .fc-row td.fc-dx{min-width:180px;max-width:320px}
+    #finished_view .fc-expand-btn{
+      height:30px;padding:0 10px;border:1px solid #D0D5DD;border-radius:6px;
+      background:#fff;color:#252B36;font-size:12px;font-weight:500;
+    }
+    #finished_view .fc-expand-btn:hover{background:#F5F7FA}
+    #finished_view .fc-detail > td{
+      padding:14px 12px 16px;background:#F8FAFC;border-bottom:1px solid #E1E5EB;
+    }
+    #finished_view .fc-detail-grid{
+      display:grid;grid-template-columns:1fr;gap:12px;
+    }
+    @media (min-width:768px){
+      #finished_view .fc-detail-grid{grid-template-columns:1.2fr 1fr 1fr;gap:14px}
+    }
+    #finished_view .fc-panel{
+      background:#fff;border:1px solid #E1E5EB;border-radius:8px;padding:12px 14px;min-width:0;
+    }
+    #finished_view .fc-panel-label{
+      font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+      color:#737B89;margin-bottom:8px;
+    }
+    #finished_view .fc-dx-title{font-size:14px;font-weight:600;color:#173B63;line-height:1.4}
+    #finished_view .fc-dx-notes{
+      margin-top:8px;font-size:13px;color:#737B89;line-height:1.5;white-space:pre-wrap;
+    }
+    #finished_view .fc-svc-row,#finished_view .fc-rx-item{
+      padding:6px 0;border-bottom:1px solid #EEF1F5;
+    }
+    #finished_view .fc-svc-row:last-child,#finished_view .fc-rx-item:last-child{border-bottom:0;padding-bottom:0}
+    #finished_view .fc-svc-row{
+      display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:13px;
+    }
+    #finished_view .fc-svc-price{flex-shrink:0;font-variant-numeric:tabular-nums;color:#737B89;font-size:12.5px}
+    #finished_view .fc-rx-drug{font-size:13.5px;font-weight:600;color:#252B36}
+    #finished_view .fc-rx-sig{font-size:12.5px;color:#737B89;margin-top:2px;line-height:1.4}
+    #finished_view .fc-empty{font-size:13px;color:#98A2B3}
+    #finished_view .fc-actions{
+      display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #E1E5EB;
+    }
+    #finished_view .fc-btn{
+      display:inline-flex;align-items:center;justify-content:center;gap:6px;
+      height:34px;padding:0 12px;border-radius:6px;font-size:12.5px;font-weight:500;white-space:nowrap;
+    }
+    #finished_view .fc-btn-primary{background:#1763B9;border:1px solid #1763B9;color:#fff}
+    #finished_view .fc-btn-primary:hover{background:#1456a1}
+    #finished_view .fc-btn-secondary{background:#fff;border:1px solid #1763B9;color:#1763B9}
+    #finished_view .fc-btn-secondary:hover{background:#EEF4FC}
+    /* Prescription Records */
+    #rx_records_view{color:#252B36}
+    #rx_records_view .rxr-title{font-size:22px;font-weight:600;color:#173B63;margin:0 0 4px}
+    #rx_records_view .rxr-desc{font-size:13px;color:#737B89;margin:0;max-width:48rem;line-height:1.45}
+    #rx_records_view .rxr-issue{
+      height:36px;padding:0 14px;border-radius:8px;border:1px solid #1763B9;background:#1763B9;
+      color:#fff;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+    }
+    #rx_records_view .rxr-issue:hover{background:#1456a1}
+    #rx_records_view .rxr-seg{
+      display:inline-flex;flex-wrap:wrap;gap:0;margin-bottom:16px;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;background:#fff;
+    }
+    #rx_records_view .rxr-seg button{
+      height:36px;padding:0 14px;font-size:13px;font-weight:500;border:0;border-right:1px solid #E2E8F0;
+      background:#fff;color:#737B89;white-space:nowrap;
+    }
+    #rx_records_view .rxr-seg button:last-child{border-right:0}
+    #rx_records_view .rxr-seg button.rxr-seg-active{background:#173B63;color:#fff}
+    #rx_records_view .rxr-seg button.rxr-seg-idle:hover{background:#F8FAFC;color:#252B36}
+    #rx_records_view .rxr-list{display:flex;flex-direction:column;gap:16px}
+    /* Beat Tailwind .hidden — otherwise Printed/Archived stack under Active and dates look duplicated */
+    #rx_records_view .rxr-list.hidden{display:none !important}
+    #rx_records_view .rxr-date-group{
+      border:1px solid #E2E8F0;border-radius:8px;background:#F1F5F9;overflow:hidden;
+    }
+    #rx_records_view .rxr-date-group > button{
+      width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+      padding:10px 14px;text-align:left;font-size:14px;font-weight:600;color:#173B63;
+    }
+    #rx_records_view .rxr-date-count{font-size:12px;font-weight:500;color:#737B89}
+    #rx_records_view .rxr-card{
+      border:1px solid #E2E8F0;border-radius:8px;background:#fff;overflow:hidden;
+    }
+    #rx_records_view .rxr-card-body{
+      display:flex;flex-direction:column;gap:12px;padding:14px 16px;
+    }
+    @media (min-width:1024px){
+      #rx_records_view .rxr-card-body{flex-direction:row;align-items:flex-start;justify-content:space-between}
+    }
+    #rx_records_view .rxr-pet{font-size:15px;font-weight:600;color:#173B63;line-height:1.3}
+    #rx_records_view .rxr-badges{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+    #rx_records_view .rxr-badge{
+      display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;
+      font-size:11px;font-weight:500;border:1px solid transparent;
+    }
+    #rx_records_view .rxr-badge-pending{background:#FFF8EB;color:#B54708;border-color:#FEDF89}
+    #rx_records_view .rxr-badge-done{background:#ECFDF3;color:#067647;border-color:#ABEFC6}
+    #rx_records_view .rxr-badge-status{background:#F1F5F9;color:#334155;border-color:#E2E8F0}
+    #rx_records_view .rxr-badge-archived{background:#F1F5F9;color:#475569;border-color:#E2E8F0}
+    #rx_records_view .rxr-badge-printed{background:#EFF6FF;color:#175CD3;border-color:#B2DDFF}
+    #rx_records_view .rxr-meta{
+      display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:#737B89;line-height:1.45;
+    }
+    #rx_records_view .rxr-meta strong{font-weight:500;color:#252B36}
+    #rx_records_view .rxr-license{margin-top:6px;font-size:12px;color:#737B89}
+    #rx_records_view .rxr-actions{
+      display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-shrink:0;
+    }
+    #rx_records_view .rxr-btn{
+      display:inline-flex;align-items:center;justify-content:center;gap:6px;
+      height:34px;padding:0 12px;border-radius:6px;font-size:13px;font-weight:500;white-space:nowrap;
+    }
+    #rx_records_view .rxr-btn-primary{background:#1763B9;border:1px solid #1763B9;color:#fff}
+    #rx_records_view .rxr-btn-primary:hover{background:#1456a1}
+    #rx_records_view .rxr-btn-secondary{background:#fff;border:1px solid #1763B9;color:#1763B9}
+    #rx_records_view .rxr-btn-secondary:hover{background:#EEF4FC}
+    #rx_records_view .rxr-btn-ghost{background:#fff;border:1px solid #E2E8F0;color:#252B36}
+    #rx_records_view .rxr-btn-ghost:hover{background:#F8FAFC}
+    #rx_records_view .rxr-btn-danger{
+      width:34px;padding:0;background:#fff;border:1px solid #FECDCA;color:#B42318;
+    }
+    #rx_records_view .rxr-btn-danger:hover{background:#FEF3F2}
+    #rx_records_view .rxr-expand{
+      border-top:1px solid #E2E8F0;background:#F8FAFC;padding:12px 16px;
+    }
+    #rx_records_view .rxr-expand-label{
+      font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#737B89;margin-bottom:8px;
+    }
+    #rx_records_view .rxr-med{
+      background:#fff;border:1px solid #E2E8F0;border-radius:6px;padding:10px 12px;margin-bottom:8px;
+    }
+    #rx_records_view .rxr-med:last-child{margin-bottom:0}
+    #rx_records_view .rxr-med-name{font-size:13.5px;font-weight:600;color:#252B36}
+    #rx_records_view .rxr-med-sig{font-size:12.5px;color:#737B89;margin-top:3px;line-height:1.4}
+    #rx_records_view .rxr-empty{text-align:center;padding:48px 16px;color:#98A2B3;font-size:14px}
   </style>
-  <link rel="stylesheet" href="assets/rx-pad-editor.css">
+  <link rel="stylesheet" href="assets/rx-pad-editor.css?v=20261208rx">
 </head>
-<body class="bg-[#f6f9f9] min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col bg-[var(--cs-page)]">
   <header id="bpAppHeader"></header>
 
   <div class="flex flex-1">
-    <aside class="w-72 bg-white border-r border-gray-200 p-6 shadow-soft">
+    <aside class="w-72 bg-white border-r border-[var(--cs-border)] p-6 shadow-soft">
       <h2 class="text-xl font-semibold text-[var(--soft-teal)] uppercase mb-4">Consultations &amp; Rx</h2>
       <nav id="sidebarNav" class="flex flex-col space-y-2"></nav>
     </aside>
 
-    <main class="flex-1 p-8">
-      <div class="bg-white rounded-2xl shadow-soft p-6 lg:p-8 max-w-6xl mx-auto">
-        <div class="mb-6 flex flex-wrap items-center gap-3">
-          <button id="tab_start" class="px-4 py-2 rounded-md bg-[var(--soft-teal)] text-white text-sm">Start Consultation</button>
-          <button id="tab_finished" class="px-4 py-2 rounded-md border border-gray-300 text-sm text-gray-700">Finished Consultations</button>
-          <button id="tab_rx_records" class="px-4 py-2 rounded-md border border-gray-300 text-sm text-gray-700">Prescription Records</button>
+    <main class="flex-1 p-6 lg:p-8">
+      <div class="bg-white rounded-[10px] border border-[var(--cs-border)] shadow-soft p-5 lg:p-7 max-w-6xl mx-auto">
+        <div class="mb-5 flex flex-wrap items-center gap-2">
+          <button id="tab_start" class="px-4 py-2 rounded-[8px] bg-[#1763B9] text-white text-sm font-medium">Start Consultation</button>
+          <button id="tab_finished" class="px-4 py-2 rounded-[8px] border border-[#E1E5EB] text-sm text-[#252B36] bg-white">Finished Consultations</button>
+          <button id="tab_rx_records" class="px-4 py-2 rounded-[8px] border border-[#E1E5EB] text-sm text-[#252B36] bg-white">Prescription Records</button>
         </div>
 
         <section id="start_view">
-        <div class="mb-6">
-          <h3 class="text-2xl font-semibold text-gray-800">Start Consultation</h3>
+        <div class="mb-5">
+          <h3 class="text-[22px] font-semibold text-[var(--cs-navy)]">Start Consultation</h3>
         </div>
 
-        <div id="consult_workflow_bar" class="mb-8 rounded-xl border border-gray-200 bg-slate-50 p-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">
+        <div id="consult_workflow_bar" class="mb-5 rounded-[10px] border border-[var(--cs-border)] bg-[#F8FAFC] p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--cs-muted)] mb-2.5">
             <span>Progress</span>
             <span id="consult_step_label">Step 1 of 2</span>
           </div>
           <div class="flex gap-2">
-            <button type="button" data-consult-step="1" class="consult-step-tab flex-1 rounded-lg px-3 py-2.5 text-sm font-medium bg-[var(--soft-teal)] text-white shadow-sm">1 &middot; Diagnosis</button>
-            <button type="button" data-consult-step="2" class="consult-step-tab flex-1 rounded-lg px-3 py-2.5 text-sm font-medium bg-white border border-gray-200 text-gray-700">2 &middot; Procedures</button>
+            <button type="button" data-consult-step="1" class="consult-step-tab flex-1 rounded-[8px] px-3 py-2.5 text-sm font-medium bg-[var(--soft-teal)] text-white">1 &middot; Diagnosis</button>
+            <button type="button" data-consult-step="2" class="consult-step-tab flex-1 rounded-[8px] px-3 py-2.5 text-sm font-medium bg-white border border-[var(--cs-border)] text-[var(--cs-text)]">2 &middot; Procedures</button>
           </div>
         </div>
 
-        <div id="consult_pet_summary_wrap" class="mb-6 hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm" role="region" aria-label="Selected patient details">
-          <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400 mb-3">Patient for this visit</p>
-          <div class="flex flex-col sm:flex-row gap-5 sm:gap-6 items-start">
-            <div id="consult_pet_photo" class="shrink-0 w-[120px] h-[120px] sm:w-[132px] sm:h-[132px]"></div>
-            <div class="min-w-0 flex-1 w-full">
-              <div class="flex flex-wrap items-baseline gap-2 gap-y-1 mb-4">
-                <h4 id="consult_pet_name" class="text-2xl font-bold text-gray-900 leading-tight"></h4>
-                <span id="consult_pet_species_badge" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"></span>
+        <div id="consult_pet_summary_wrap" class="consult-section hidden !mb-4 !py-3.5 !px-4" role="region" aria-label="Selected patient details">
+          <h4 class="consult-section-title !mb-3">Patient Information</h4>
+          <div class="flex items-center gap-3 sm:gap-4">
+            <div id="consult_pet_photo" class="shrink-0 w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-[8px] overflow-hidden"></div>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                <h4 id="consult_pet_name" class="text-[16px] font-semibold text-[var(--cs-navy)] leading-tight truncate"></h4>
+                <span id="consult_pet_species_badge" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"></span>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4 text-sm">
-                <div>
-                  <div class="text-xs text-gray-500 font-normal">Breed</div>
-                  <div id="consult_pet_breed" class="font-semibold text-gray-900 mt-0.5"></div>
-                </div>
-                <div>
-                  <div class="text-xs text-gray-500 font-normal">Gender</div>
-                  <div id="consult_pet_gender" class="font-semibold text-gray-900 mt-0.5"></div>
-                </div>
-                <div>
-                  <div class="text-xs text-gray-500 font-normal">Age</div>
-                  <div id="consult_pet_age" class="font-semibold text-gray-900 mt-0.5"></div>
-                </div>
-                <div>
-                  <div class="text-xs text-gray-500 font-normal">Color</div>
-                  <div id="consult_pet_color" class="font-semibold text-gray-900 mt-0.5"></div>
-                </div>
-                <div>
-                  <div class="text-xs text-gray-500 font-normal">Weight</div>
-                  <div id="consult_pet_weight" class="font-semibold text-gray-900 mt-0.5"></div>
-                </div>
+              <div id="consult_pet_code" class="text-[12px] font-semibold text-[#1D5FA7] mb-1.5 hidden"></div>
+              <div class="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-[var(--cs-muted)]">
+                <span>Breed <strong id="consult_pet_breed" class="font-medium text-[var(--cs-text)]"></strong></span>
+                <span>Gender <strong id="consult_pet_gender" class="font-medium text-[var(--cs-text)]"></strong></span>
+                <span>Age <strong id="consult_pet_age" class="font-medium text-[var(--cs-text)]"></strong></span>
+                <span>Color <strong id="consult_pet_color" class="font-medium text-[var(--cs-text)]"></strong></span>
+                <span>Weight <strong id="consult_pet_weight" class="font-medium text-[var(--cs-text)]"></strong></span>
               </div>
             </div>
           </div>
         </div>
 
         <div id="consult_step_1" class="consult-step-panel">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-          <label class="text-sm text-gray-700">Pet
-            <select id="c_pet" title="Select the patient for this visit" class="w-full border border-gray-300 rounded-md p-3 mt-1"></select>
-          </label>
-          <label class="text-sm text-gray-700">Consultation date
-            <input id="c_date" type="date" class="w-full border border-gray-300 rounded-md p-3 mt-1">
-          </label>
-          <label class="text-sm text-gray-700 md:col-span-2">Diagnosis
-            <input id="c_diagnosis" class="w-full border border-gray-300 rounded-md p-3 mt-1" placeholder="Primary diagnosis">
-          </label>
-          <label class="text-sm text-gray-700 md:col-span-2">Clinical notes
-            <textarea id="c_notes" rows="3" class="w-full border border-gray-300 rounded-md p-3 mt-1" placeholder="Findings, treatment plan, follow-up instructions"></textarea>
-          </label>
-        </div>
-        </div>
-
-        <div id="consult_step_2" class="consult-step-panel hidden">
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 mb-6 items-end">
-          <label class="text-sm text-gray-700 md:col-span-4">Category
-            <select id="c_procedure_category" class="w-full border border-gray-300 rounded-md px-3 py-2.5 mt-1"></select>
-          </label>
-          <label class="text-sm text-gray-700 md:col-span-4">Service
-            <select id="c_procedure_service" class="w-full border border-gray-300 rounded-md px-3 py-2.5 mt-1"></select>
-          </label>
-          <label class="text-sm text-gray-700 md:col-span-2">Fee (₱)
-            <input id="c_procedure_cost" type="number" min="0" step="0.01" class="w-full border border-gray-300 rounded-md px-3 py-2.5 mt-1 tabular-nums text-right" value="0" readonly>
-          </label>
-          <div class="md:col-span-2">
-            <button type="button" id="add_procedure_btn" title="Add selected service to this visit" class="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-md border border-[var(--soft-teal)] text-[var(--soft-teal)] hover:bg-[var(--soft-teal)] hover:text-white text-sm font-medium">
-              <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-              Add
-            </button>
-          </div>
-        </div>
-
-        <section class="border border-gray-200 rounded-xl overflow-hidden mb-6">
-          <div class="px-4 py-3 border-b border-gray-100 bg-slate-50">
-            <h4 class="font-semibold text-sm text-gray-900">Services in this consultation</h4>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-              <thead class="text-xs font-semibold uppercase tracking-wide text-gray-500 border-b border-gray-100">
-                <tr>
-                  <th class="text-left px-4 py-2 font-semibold">Service</th>
-                  <th class="text-left px-4 py-2 font-semibold hidden sm:table-cell">Category</th>
-                  <th class="text-right px-4 py-2 font-semibold w-28">Fee</th>
-                  <th class="px-4 py-2 w-16"><span class="sr-only">Remove</span></th>
-                </tr>
-              </thead>
-              <tbody id="procedure_rows" class="divide-y divide-gray-100 text-gray-700"></tbody>
-            </table>
-          </div>
-          <div class="px-4 py-3 border-t border-gray-100 flex items-center justify-between text-sm bg-white">
-            <span class="text-gray-500">Consultation total</span>
-            <span id="procedure_total" class="font-semibold tabular-nums text-gray-900">PHP 0.00</span>
+        <section class="consult-section !mb-0">
+          <h4 class="consult-section-title">Diagnosis</h4>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="consult-field-label" for="c_pet">Pet</label>
+              <select id="c_pet" title="Select the patient for this visit" class="consult-control"></select>
+            </div>
+            <div>
+              <label class="consult-field-label" for="c_date">Consultation date</label>
+              <input id="c_date" type="date" class="consult-control">
+            </div>
+            <div class="md:col-span-2">
+              <label class="consult-field-label" for="c_diagnosis">Diagnosis</label>
+              <input id="c_diagnosis" class="consult-control" placeholder="Primary diagnosis">
+            </div>
+            <div class="md:col-span-2">
+              <label class="consult-field-label" for="c_notes">Clinical notes</label>
+              <div class="consult-notes-editor border border-[var(--cs-border)] rounded-[8px] overflow-hidden bg-white focus-within:border-[#155BBB] focus-within:shadow-[0_0_0_3px_rgba(21,91,187,.12)]">
+                <div class="flex items-center gap-1 px-2 py-1.5 border-b border-[var(--cs-border)] bg-[#F8FAFC]" role="toolbar" aria-label="Clinical notes formatting">
+                  <button type="button" class="consult-notes-fmt h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[13px] font-bold text-[var(--cs-navy)] hover:bg-[#EEF4FC]" data-cmd="bold" title="Bold" aria-label="Bold">B</button>
+                  <button type="button" class="consult-notes-fmt h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[13px] italic text-[var(--cs-navy)] hover:bg-[#EEF4FC]" data-cmd="italic" title="Italic" aria-label="Italic">I</button>
+                  <button type="button" class="consult-notes-fmt h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[13px] underline text-[var(--cs-navy)] hover:bg-[#EEF4FC]" data-cmd="underline" title="Underline" aria-label="Underline">U</button>
+                </div>
+                <div id="c_notes" class="consult-notes-body w-full min-h-[180px] max-h-[420px] overflow-y-auto px-3 py-2.5 text-[14px] text-[var(--cs-text)] leading-relaxed outline-none" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Clinical notes" data-placeholder="Findings, treatment plan, follow-up instructions"></div>
+              </div>
+            </div>
           </div>
         </section>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-3">
-            <button type="button" id="consult_add_rx_btn" class="px-4 py-2.5 rounded-md border border-[var(--soft-teal)] text-[var(--soft-teal)] text-sm font-semibold hover:bg-blue-50">Add prescription</button>
-            <span id="consult_rx_status" class="hidden text-sm text-gray-500"></span>
-          </div>
-          <button type="button" id="consult_save_btn" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-md bg-green-700 text-white text-sm font-semibold shadow-sm hover:bg-green-800">
-            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-            Save consultation
-          </button>
-        </div>
         </div>
 
-        <div class="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-6">
-          <button type="button" class="inline-flex items-center gap-2 px-5 py-2 border rounded-md text-sm text-gray-700 hover:bg-gray-50" onclick="location.href='appointments.html'">
+        <div id="consult_step_2" class="consult-step-panel hidden space-y-4">
+          <section class="consult-section !mb-0" id="consult_rx_panel">
+            <h4 class="consult-section-title">Prescription</h4>
+            <div id="consult_rx_empty" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-[8px] border border-dashed border-[var(--cs-border)] bg-[#F8FAFC] px-4 py-5">
+              <div>
+                <p class="text-[14px] font-medium text-[var(--cs-text)]">No prescription for this visit</p>
+                <p class="text-[13px] text-[var(--cs-muted)] mt-0.5">Add medicines on the clinic prescription pad when needed.</p>
+              </div>
+              <button type="button" id="consult_add_rx_btn" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-[8px] border border-[var(--soft-teal)] text-[var(--soft-teal)] text-sm font-medium hover:bg-[#EEF4FC]">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Add Prescription
+              </button>
+            </div>
+            <div id="consult_rx_filled" class="hidden flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-[8px] border border-[var(--cs-border)] bg-white px-4 py-4">
+              <div class="flex items-start gap-3 min-w-0">
+                <div class="shrink-0 w-9 h-9 rounded-[8px] bg-[#EEF4FC] text-[var(--soft-teal)] flex items-center justify-center">
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M7 4h10a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6a2 2 0 012-2z"/></svg>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-medium text-[var(--cs-navy)]">Prescription ready</p>
+                  <p id="consult_rx_status" class="text-[13px] text-[var(--cs-muted)] mt-0.5"></p>
+                </div>
+              </div>
+              <button type="button" id="consult_edit_rx_btn" class="shrink-0 inline-flex items-center justify-center px-4 h-10 rounded-[8px] bg-[var(--soft-teal)] text-white text-sm font-medium hover:bg-[#124ea3]">
+                Edit Prescription
+              </button>
+            </div>
+          </section>
+
+          <section class="consult-section !mb-0">
+            <h4 class="consult-section-title">Services &amp; Procedures</h4>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div class="md:col-span-4">
+                <label class="consult-field-label" for="c_procedure_category">Category</label>
+                <select id="c_procedure_category" class="consult-control"></select>
+              </div>
+              <div class="md:col-span-4">
+                <label class="consult-field-label" for="c_procedure_service">Service</label>
+                <select id="c_procedure_service" class="consult-control"></select>
+              </div>
+              <div class="md:col-span-2">
+                <label class="consult-field-label" for="c_procedure_cost">Fee (₱)</label>
+                <input id="c_procedure_cost" type="number" min="0" step="0.01" class="consult-control tabular-nums text-right" value="0" readonly>
+              </div>
+              <div class="md:col-span-2">
+                <button type="button" id="add_procedure_btn" title="Add selected service to this visit" class="w-full h-10 inline-flex items-center justify-center gap-1.5 px-3 rounded-[8px] bg-[var(--soft-teal)] text-white text-sm font-medium hover:bg-[#124ea3]">
+                  <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                  Add
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="consult-section !mb-0 !p-0 overflow-hidden">
+            <div class="px-4 py-3 border-b border-[var(--cs-border)]">
+              <h4 class="consult-section-title !mb-0">Added Services</h4>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="border-b border-[var(--cs-border)]">
+                    <th class="text-left px-4 py-2.5 text-[12px] font-semibold text-[var(--cs-muted)]">Service</th>
+                    <th class="text-left px-4 py-2.5 text-[12px] font-semibold text-[var(--cs-muted)] hidden sm:table-cell">Category</th>
+                    <th class="text-right px-4 py-2.5 text-[12px] font-semibold text-[var(--cs-muted)] w-32">Fee</th>
+                    <th class="px-4 py-2.5 w-14"><span class="sr-only">Remove</span></th>
+                  </tr>
+                </thead>
+                <tbody id="procedure_rows" class="text-[var(--cs-text)]"></tbody>
+              </table>
+            </div>
+            <div class="px-4 py-3 border-t border-[var(--cs-border)] flex items-center justify-between text-sm bg-[#F8FAFC]">
+              <span class="text-[13px] text-[var(--cs-muted)]">Consultation total</span>
+              <span id="procedure_total" class="text-[14px] font-semibold tabular-nums text-[var(--cs-navy)]">PHP 0.00</span>
+            </div>
+          </section>
+        </div>
+
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--cs-border)] pt-5">
+          <button type="button" class="inline-flex items-center gap-2 px-4 h-10 border border-[var(--cs-border)] rounded-[8px] text-sm text-[var(--cs-text)] hover:bg-[#F8FAFC]" onclick="location.href='appointments.html'">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             Back to appointments
           </button>
           <div class="flex flex-wrap items-center gap-2 justify-end">
-            <button type="button" id="consult_prev_btn" class="px-4 py-2 rounded-md border border-gray-300 text-sm text-gray-600 hidden">Previous step</button>
-            <button type="button" id="consult_next_btn" class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white text-sm font-semibold shadow-sm">Next step</button>
+            <button type="button" id="consult_prev_btn" class="px-4 h-10 rounded-[8px] border border-[var(--cs-border)] text-sm text-[var(--cs-text)] hidden">Previous step</button>
+            <button type="button" id="consult_next_btn" class="px-5 h-10 rounded-[8px] bg-[var(--soft-teal)] text-white text-sm font-semibold">Next step</button>
+            <button type="button" id="consult_save_btn" class="hidden inline-flex items-center gap-2 px-5 h-10 rounded-[8px] bg-[#0F766E] text-white text-sm font-semibold hover:bg-[#0D9488]">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+              Save Consultation
+            </button>
           </div>
         </div>
         </section>
 
+        <section id="summary_view" class="hidden">
+          <div class="mb-5 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-green-700 mb-1">Consultation saved</p>
+              <h3 class="text-2xl font-semibold text-[var(--cs-navy)]">Case summary</h3>
+              <p class="text-sm text-[var(--cs-muted)] mt-1">Review this visit before returning to appointments.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" id="summary_print_rx_btn" class="hidden inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[10px] border border-[var(--soft-teal)] text-[var(--soft-teal)] text-sm font-semibold hover:bg-[#EEF4FC]">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                Print Prescription
+              </button>
+              <button type="button" id="summary_print_btn" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[10px] bg-[var(--soft-teal)] text-white text-sm font-semibold shadow-sm hover:bg-[#004a9f]">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                Print Case Summary (PDF)
+              </button>
+            </div>
+          </div>
+          <div id="summary_content" class="space-y-4"></div>
+          <div class="mt-8 flex justify-end border-t border-[#E5EAF0] pt-6">
+            <button type="button" id="summary_close_btn" class="px-5 py-2 rounded-[10px] border border-[#D0D5DD] text-sm font-semibold text-[#344054] hover:bg-slate-50">Close</button>
+          </div>
+        </section>
+
         <section id="finished_view" class="hidden">
           <div class="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <h3 class="text-2xl font-semibold text-gray-800">Finished Consultations</h3>
-            </div>
-            <button id="refresh_finished_btn" class="px-4 py-2 rounded-md border border-[var(--soft-teal)] text-[var(--soft-teal)] text-sm">Refresh</button>
+            <h3 class="fc-title">Finished Consultations</h3>
+            <button type="button" id="refresh_finished_btn" class="fc-refresh">Refresh</button>
           </div>
-          <div class="mb-4">
-            <input id="finished_search" class="w-full border border-gray-300 rounded-md p-3" placeholder="Search pet, diagnosis, procedure, vet...">
+          <div class="fc-search-wrap">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z"/></svg>
+            <input id="finished_search" type="search" placeholder="Search pet, diagnosis, procedure, vet..." autocomplete="off">
           </div>
-          <div class="overflow-x-auto border rounded-xl">
-            <table class="w-full text-sm">
-              <thead class="bg-gray-50">
-                <tr class="text-left text-gray-600 border-b">
-                  <th class="py-2 px-3">Date</th>
-                  <th class="py-2 px-3">Pet</th>
-                  <th class="py-2 px-3">Diagnosis / Notes</th>
-                  <th class="py-2 px-3">Procedures</th>
-                  <th class="py-2 px-3">Prescriptions</th>
-                  <th class="py-2 px-3">Vet</th>
-                  <th class="py-2 px-3">Actions</th>
+          <div class="fc-table-wrap">
+            <table class="fc-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Pet</th>
+                  <th>Diagnosis / Notes</th>
+                  <th class="fc-num">Procedures</th>
+                  <th class="fc-num">Prescriptions</th>
+                  <th>Vet</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="finished_rows"></tbody>
@@ -193,37 +559,54 @@
         </section>
 
         <section id="rx_records_view" class="hidden">
-          <div class="mb-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div>
-              <h3 class="text-2xl font-semibold text-gray-800 mb-1">Prescription records</h3>
-              <p class="text-gray-600 text-sm">Record of prescription, printed records, licensed no. on Rx PDF, and last vaccination place/vet on patient block.</p>
+          <div class="mb-4 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="rxr-title">Prescription records</h3>
+              <p class="rxr-desc">Active prescriptions, print history, and archived records you can restore. Delete removes a prescription permanently.</p>
             </div>
-            <button id="rxReg_issueBtn" type="button" class="hidden px-6 py-3 rounded-lg bg-gradient-to-r from-[var(--soft-teal)] to-[#158a8a] text-white font-semibold shadow-md flex items-center gap-2">
-              Issue prescription
+            <button id="rxReg_issueBtn" type="button" class="hidden rxr-issue shrink-0">
+              Issue Prescription
             </button>
           </div>
-          <div class="flex flex-wrap gap-2 mb-6 border-b border-gray-200 overflow-x-auto">
-            <button id="rxReg_tabActive" type="button" onclick="bayportRxSwitchTab('active')" class="px-4 py-2 rounded-t-lg font-medium bg-[var(--soft-teal)] text-white whitespace-nowrap">Record of Prescription</button>
-            <button id="rxReg_tabPrinted" type="button" onclick="bayportRxSwitchTab('printed')" class="px-4 py-2 rounded-t-lg font-medium bg-gray-100 text-gray-700 whitespace-nowrap">Printed Records</button>
-            <button id="rxReg_tabArchived" type="button" onclick="bayportRxSwitchTab('archived')" class="px-4 py-2 rounded-t-lg font-medium bg-gray-100 text-gray-700 whitespace-nowrap">Archived</button>
+          <div class="rxr-seg" role="tablist" aria-label="Prescription record views">
+            <button id="rxReg_tabActive" type="button" onclick="bayportRxSwitchTab('active')" class="rxr-seg-active" role="tab" aria-selected="true">Record of Prescription</button>
+            <button id="rxReg_tabPrinted" type="button" onclick="bayportRxSwitchTab('printed')" class="rxr-seg-idle" role="tab" aria-selected="false">Printed Records</button>
+            <button id="rxReg_tabArchived" type="button" onclick="bayportRxSwitchTab('archived')" class="rxr-seg-idle" role="tab" aria-selected="false">Archived</button>
           </div>
-          <div id="rxReg_activeSection" class="space-y-3"></div>
-          <div id="rxReg_printedSection" class="space-y-3 hidden"></div>
-          <div id="rxReg_archivedSection" class="space-y-3 hidden"></div>
+          <div id="rxReg_activeSection" class="rxr-list"></div>
+          <div id="rxReg_printedSection" class="rxr-list hidden"></div>
+          <div id="rxReg_archivedSection" class="rxr-list hidden"></div>
         </section>
       </div>
     </main>
   </div>
 
-  <div id="consult_rx_modal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 p-4 sm:p-8">
-    <div class="mx-auto w-full max-w-3xl rounded-2xl bg-white shadow-xl">
-      <div class="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
-        <h3 class="text-lg font-semibold text-gray-900">Prescription</h3>
-        <button type="button" id="consult_rx_done" class="px-4 py-2 rounded-md bg-[var(--soft-teal)] text-white text-sm font-semibold">Done</button>
+  <div id="consult_rx_modal" class="hidden fixed inset-0 z-50 bg-[#173B63]/45 p-3 sm:p-4">
+    <div class="consult-rx-modal-shell" role="dialog" aria-modal="true" aria-labelledby="consult_rx_modal_title">
+      <div class="flex items-center justify-between gap-3 border-b border-[#E1E5EB] px-5 py-3.5 bg-[#F8FAFC] shrink-0">
+        <h3 id="consult_rx_modal_title" class="text-[16px] font-semibold text-[#173B63]">Prescription Editor</h3>
+        <button type="button" id="consult_rx_done" class="px-4 h-9 rounded-[8px] bg-[#155BBB] text-white text-sm font-semibold hover:bg-[#124ea3]">Done</button>
       </div>
-      <div class="px-4 py-4 sm:px-6">
+      <div class="consult-rx-modal-body">
+        <div id="consult_rx_patient_panel" class="consult-rx-patient" role="region" aria-label="Patient information">
+          <div id="consult_rx_patient_photo" class="consult-rx-patient-photo"></div>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="consult_rx_patient_name" class="consult-rx-patient-name truncate">—</div>
+              <div id="consult_rx_patient_code" class="text-[11px] font-semibold text-[#1D5FA7] hidden"></div>
+              <span id="consult_rx_patient_species" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/80">—</span>
+            </div>
+            <div class="consult-rx-patient-meta">
+              <span>Breed <strong id="consult_rx_patient_breed">—</strong></span>
+              <span>Gender <strong id="consult_rx_patient_gender">—</strong></span>
+              <span>Age <strong id="consult_rx_patient_age">—</strong></span>
+              <span>Color <strong id="consult_rx_patient_color">—</strong></span>
+              <span>Weight <strong id="consult_rx_patient_weight">—</strong></span>
+              <span>Owner <strong id="consult_rx_patient_owner">—</strong></span>
+            </div>
+          </div>
+        </div>
         <div id="consult_rx_pad_mount"></div>
-        <p class="text-xs text-gray-500 mt-3">Clinical record only. Payment and inventory are handled at Point of Sale.</p>
       </div>
     </div>
   </div>
@@ -234,10 +617,10 @@
   <script src="assets/deploy-env.js"></script>
   <script>window.USE_API=true;</script>
   <script src="assets/api.js"></script>
-  <script src="assets/rx-registry.js"></script>
+  <script src="assets/rx-registry.js?v=20261208rx"></script>
   <script src="assets/app.js?v=20261105c"></script>
   <script src="assets/app-header.js?v=20261105c"></script>
-  <script src="assets/rx-pad-editor.js"></script>
+  <script src="assets/rx-pad-editor.js?v=20261208rx"></script>
   <script>
     guard('consultations');
     if (typeof initBayportAppHeader === "function") {
@@ -249,11 +632,14 @@
     const dateInput = document.getElementById('c_date');
     const startView = document.getElementById('start_view');
     const finishedView = document.getElementById('finished_view');
+    const summaryView = document.getElementById('summary_view');
+    const summaryContent = document.getElementById('summary_content');
     const tabStartBtn = document.getElementById('tab_start');
     const tabFinishedBtn = document.getElementById('tab_finished');
     const tabRxRecordsBtn = document.getElementById('tab_rx_records');
     const rxRecordsView = document.getElementById('rx_records_view');
     let rxRegistryApi = null;
+    let lastSavedSummary = null;
     const finishedRows = document.getElementById('finished_rows');
     const finishedSearchInput = document.getElementById('finished_search');
     const procedureCategorySelect = document.getElementById('c_procedure_category');
@@ -268,6 +654,7 @@
     let consultPadApi = null;
     let finishedConsultations = [];
     let expandedFinishedKey = null;
+    const finishedDateCollapse = new Map(); // dateKey -> collapsed
     let consultationPets = [];
 
     dateInput.value = new Date().toISOString().slice(0, 10);
@@ -279,27 +666,8 @@
     }
 
     function consultPetAgeDisplay(p) {
-      if (p.age != null && String(p.age).trim() !== '' && !Number.isNaN(Number(p.age))) {
-        return String(p.age);
-      }
-      const dob = p.dateOfBirth;
-      let s = '';
-      if (typeof dob === 'string' && dob.length >= 10) s = dob.slice(0, 10);
-      else if (Array.isArray(dob) && dob.length >= 3) {
-        s = `${dob[0]}-${String(dob[1]).padStart(2, '0')}-${String(dob[2]).padStart(2, '0')}`;
-      }
-      if (!s) return '\u2014';
-      try {
-        const born = new Date(s + 'T12:00:00');
-        if (!Number.isNaN(born.getTime())) {
-          const now = new Date();
-          let yrs = now.getFullYear() - born.getFullYear();
-          const md = now.getMonth() - born.getMonth();
-          if (md < 0 || (md === 0 && now.getDate() < born.getDate())) yrs--;
-          if (yrs >= 0) return String(yrs);
-        }
-      } catch (_) { /* ignore */ }
-      return '\u2014';
+      const label = typeof window.formatPetAge === 'function' ? window.formatPetAge(p) : '';
+      return label && String(label).trim() ? String(label).trim() : '\u2014';
     }
 
     function consultSpeciesBadgeClass(species) {
@@ -323,19 +691,29 @@
       }
       consultPetSummaryWrap.classList.remove('hidden');
       document.getElementById('consult_pet_name').textContent = p.name || 'Patient';
+      const codeEl = document.getElementById('consult_pet_code');
+      if (codeEl) {
+        if (p.petCode) {
+          codeEl.textContent = 'Pet ID: ' + p.petCode;
+          codeEl.classList.remove('hidden');
+        } else {
+          codeEl.textContent = '';
+          codeEl.classList.add('hidden');
+        }
+      }
       const badge = document.getElementById('consult_pet_species_badge');
       const speciesRaw = (p.species || '').trim();
       badge.textContent = speciesRaw || '\u2014';
       badge.className =
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ' + consultSpeciesBadgeClass(speciesRaw);
+        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ' + consultSpeciesBadgeClass(speciesRaw);
       const renderPh = typeof window.renderPetPhotoHtml === 'function' ? window.renderPetPhotoHtml : null;
       consultPetPhotoEl.innerHTML = renderPh
         ? renderPh(
             p.photo,
-            'w-[120px] h-[120px] sm:w-[132px] sm:h-[132px] shrink-0 rounded-2xl border border-gray-200 shadow-sm overflow-hidden',
+            'w-16 h-16 sm:w-[72px] sm:h-[72px] shrink-0 rounded-[8px] border border-[var(--cs-border)] overflow-hidden',
             'object-cover w-full h-full'
           )
-        : '<div class="w-[120px] h-[120px] sm:w-[132px] sm:h-[132px] shrink-0 rounded-2xl border border-gray-200 bg-[var(--soft-teal)]/20" aria-hidden="true"></div>';
+        : '<div class="w-16 h-16 sm:w-[72px] sm:h-[72px] shrink-0 rounded-[8px] border border-[var(--cs-border)] bg-[#EEF4FC]" aria-hidden="true"></div>';
       document.getElementById('consult_pet_breed').textContent = consultPetDisplayDash(p.breed);
       document.getElementById('consult_pet_gender').textContent = consultPetDisplayDash(p.gender);
       document.getElementById('consult_pet_age').textContent = consultPetAgeDisplay(p);
@@ -370,8 +748,153 @@
       return m ? m[1].trim() : text.trim();
     }
 
+    function sanitizeClinicalNotesHtml(html) {
+      const src = document.createElement('div');
+      src.innerHTML = String(html || '');
+      const allowed = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'BR', 'DIV', 'P', 'SPAN']);
+      function walk(node, out) {
+        node.childNodes.forEach((child) => {
+          if (child.nodeType === Node.TEXT_NODE) {
+            out.appendChild(document.createTextNode(child.nodeValue || ''));
+            return;
+          }
+          if (child.nodeType !== Node.ELEMENT_NODE) return;
+          const tag = child.tagName;
+          if (tag === 'BR') {
+            out.appendChild(document.createElement('br'));
+            return;
+          }
+          if (!allowed.has(tag)) {
+            walk(child, out);
+            return;
+          }
+          const el = document.createElement(tag === 'STRONG' ? 'b' : tag === 'EM' ? 'i' : tag.toLowerCase());
+          walk(child, el);
+          out.appendChild(el);
+        });
+      }
+      const clean = document.createElement('div');
+      walk(src, clean);
+      return clean.innerHTML
+        .replace(/^(<br\s*\/?>|&nbsp;|\s)+|(<br\s*\/?>|&nbsp;|\s)+$/gi, '')
+        .trim();
+    }
+
+    function getClinicalNotesHtml() {
+      const el = document.getElementById('c_notes');
+      if (!el) return '';
+      const html = sanitizeClinicalNotesHtml(el.innerHTML);
+      if (!html || html === '<br>' || /^<div><br\s*\/?><\/div>$/i.test(html)) return '';
+      return html;
+    }
+
+    function getClinicalNotesPlain() {
+      const el = document.getElementById('c_notes');
+      if (!el) return '';
+      const plain = String(el.innerText || el.textContent || '')
+        .replace(/\u00a0/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+      return plain;
+    }
+
+    function setClinicalNotesHtml(html) {
+      const el = document.getElementById('c_notes');
+      if (!el) return;
+      el.innerHTML = sanitizeClinicalNotesHtml(html || '');
+    }
+
+    function syncNotesFmtButtons() {
+      document.querySelectorAll('.consult-notes-fmt').forEach((btn) => {
+        const cmd = btn.getAttribute('data-cmd');
+        let active = false;
+        try { active = !!document.queryCommandState(cmd); } catch (_) {}
+        btn.classList.toggle('is-active', active);
+      });
+    }
+
+    function initClinicalNotesEditor() {
+      const editor = document.getElementById('c_notes');
+      if (!editor || editor.dataset.richReady === '1') return;
+      editor.dataset.richReady = '1';
+      document.querySelectorAll('.consult-notes-fmt').forEach((btn) => {
+        btn.addEventListener('mousedown', (e) => e.preventDefault());
+        btn.addEventListener('click', () => {
+          const cmd = btn.getAttribute('data-cmd');
+          editor.focus();
+          try { document.execCommand(cmd, false, null); } catch (_) {}
+          syncNotesFmtButtons();
+        });
+      });
+      editor.addEventListener('keyup', syncNotesFmtButtons);
+      editor.addEventListener('mouseup', syncNotesFmtButtons);
+      editor.addEventListener('focus', syncNotesFmtButtons);
+      editor.addEventListener('blur', () => {
+        if (!getClinicalNotesPlain()) setClinicalNotesHtml('');
+      });
+    }
+
     function prescriberName() {
       return getUserName() || localStorage.getItem('username') || 'Vet';
+    }
+
+    async function updateConsultRxPatientPanel() {
+      const nameEl = document.getElementById('consult_rx_patient_name');
+      const speciesEl = document.getElementById('consult_rx_patient_species');
+      const photoEl = document.getElementById('consult_rx_patient_photo');
+      if (!nameEl || !speciesEl || !photoEl) return '';
+
+      const petId = Number(petSelect.value);
+      const p = consultationPets.find((x) => Number(x.id) === petId);
+      if (!p) {
+        nameEl.textContent = '—';
+        speciesEl.textContent = '—';
+        speciesEl.className = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/80';
+        photoEl.innerHTML = '';
+        document.getElementById('consult_rx_patient_breed').textContent = '—';
+        document.getElementById('consult_rx_patient_gender').textContent = '—';
+        document.getElementById('consult_rx_patient_age').textContent = '—';
+        document.getElementById('consult_rx_patient_color').textContent = '—';
+        document.getElementById('consult_rx_patient_weight').textContent = '—';
+        document.getElementById('consult_rx_patient_owner').textContent = '—';
+        return '';
+      }
+
+      let owner = p.owner || '';
+      if (typeof ownerForPet === 'function') {
+        try {
+          owner = (await ownerForPet(petId)) || owner;
+        } catch (_) { /* ignore */ }
+      }
+
+      nameEl.textContent = p.name || 'Patient';
+      const rxCodeEl = document.getElementById('consult_rx_patient_code');
+      if (rxCodeEl) {
+        if (p.petCode) {
+          rxCodeEl.textContent = p.petCode;
+          rxCodeEl.classList.remove('hidden');
+        } else {
+          rxCodeEl.textContent = '';
+          rxCodeEl.classList.add('hidden');
+        }
+      }
+      const speciesRaw = (p.species || '').trim();
+      speciesEl.textContent = speciesRaw || '—';
+      speciesEl.className =
+        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ' + consultSpeciesBadgeClass(speciesRaw);
+
+      const renderPh = typeof window.renderPetPhotoHtml === 'function' ? window.renderPetPhotoHtml : null;
+      photoEl.innerHTML = renderPh
+        ? renderPh(p.photo, 'w-full h-full', 'object-cover w-full h-full')
+        : '';
+
+      document.getElementById('consult_rx_patient_breed').textContent = consultPetDisplayDash(p.breed);
+      document.getElementById('consult_rx_patient_gender').textContent = consultPetDisplayDash(p.gender);
+      document.getElementById('consult_rx_patient_age').textContent = consultPetAgeDisplay(p);
+      document.getElementById('consult_rx_patient_color').textContent = consultPetDisplayDash(p.color);
+      document.getElementById('consult_rx_patient_weight').textContent = consultPetDisplayDash(p.weight);
+      document.getElementById('consult_rx_patient_owner').textContent = consultPetDisplayDash(owner);
+      return owner;
     }
 
     async function syncConsultPadFromPet() {
@@ -380,12 +903,7 @@
       if (!petId) return;
       const p = consultationPets.find((x) => Number(x.id) === petId);
       if (!p) return;
-      let owner = p.owner || '';
-      if (typeof ownerForPet === 'function') {
-        try {
-          owner = (await ownerForPet(petId)) || owner;
-        } catch (_) { /* ignore */ }
-      }
+      const owner = await updateConsultRxPatientPanel();
       const petInp = consultPadMount.querySelector('[data-field="pet"]');
       const ownerInp = consultPadMount.querySelector('[data-field="owner"]');
       const dateInp = consultPadMount.querySelector('[data-field="date"]');
@@ -393,7 +911,7 @@
         petInp.value = p.name || '';
         petInp.dataset.petId = String(petId);
       }
-      if (ownerInp) ownerInp.value = owner;
+      if (ownerInp) ownerInp.value = owner || p.owner || '';
       if (dateInp) dateInp.value = dateInput.value || new Date().toISOString().slice(0, 10);
     }
 
@@ -402,6 +920,7 @@
       if (consultPadApi) return consultPadApi;
       consultPadApi = BayportRxPadEditor.mount(consultPadMount, {
         showPetPicker: false,
+        showToolbar: true,
         pets: consultationPets,
         onPetSelect(pet) {
           if (pet?.id) {
@@ -424,18 +943,18 @@
 
     function renderProcedures() {
       if (!procedures.length) {
-        procedureRows.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-gray-400">No services added yet.</td></tr>`;
+        procedureRows.innerHTML = `<tr><td colspan="4" class="px-4 py-10 text-center text-[13px] text-[var(--cs-muted)]">No services added yet.</td></tr>`;
       } else {
         procedureRows.innerHTML = procedures.map((p, idx) => `
-          <tr class="align-middle">
-            <td class="px-4 py-2.5">
-              <div class="font-medium text-gray-900">${escapeHtml(p.name)}</div>
-              <div class="text-xs text-gray-500 sm:hidden">${escapeHtml(p.category || "")}</div>
+          <tr class="align-middle border-b border-[var(--cs-border)] last:border-b-0">
+            <td class="px-4 py-3">
+              <div class="font-medium text-[14px] text-[var(--cs-text)]">${escapeHtml(p.name)}</div>
+              <div class="text-[12px] text-[var(--cs-muted)] sm:hidden mt-0.5">${escapeHtml(p.category || "")}</div>
             </td>
-            <td class="px-4 py-2.5 text-gray-500 hidden sm:table-cell">${escapeHtml(p.category || "—")}</td>
-            <td class="px-4 py-2.5 text-right tabular-nums font-medium whitespace-nowrap">${php(p.cost)}</td>
-            <td class="px-4 py-2.5 text-right">
-              <button type="button" onclick="removeProcedure(${idx})" class="inline-flex items-center justify-center text-red-600 hover:text-red-800" title="Remove service">
+            <td class="px-4 py-3 text-[13px] text-[var(--cs-muted)] hidden sm:table-cell">${escapeHtml(p.category || "—")}</td>
+            <td class="px-4 py-3 text-right tabular-nums text-[14px] font-medium text-[var(--cs-text)] whitespace-nowrap">${php(p.cost)}</td>
+            <td class="px-3 py-3 text-center">
+              <button type="button" onclick="removeProcedure(${idx})" class="inline-flex items-center justify-center w-8 h-8 rounded-[6px] text-[#B42318] hover:bg-[#FEF3F2]" title="Remove service">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 <span class="sr-only">Remove</span>
               </button>
@@ -502,15 +1021,65 @@
       const isStart = tab === 'start';
       const isFinished = tab === 'finished';
       const isRx = tab === 'rx';
+      const isSummary = tab === 'summary';
       startView.classList.toggle('hidden', !isStart);
       finishedView.classList.toggle('hidden', !isFinished);
+      if (summaryView) summaryView.classList.toggle('hidden', !isSummary);
       if (rxRecordsView) rxRecordsView.classList.toggle('hidden', !isRx);
-      const activeCls = 'px-4 py-2 rounded-md bg-[var(--soft-teal)] text-white text-sm';
-      const idleCls = 'px-4 py-2 rounded-md border border-gray-300 text-sm text-gray-700';
+      const activeCls = 'px-4 py-2 rounded-[8px] bg-[#1763B9] text-white text-sm font-medium';
+      const idleCls = 'px-4 py-2 rounded-[8px] border border-[#E1E5EB] text-sm text-[#252B36] bg-white';
       tabStartBtn.className = isStart ? activeCls : idleCls;
       tabFinishedBtn.className = isFinished ? activeCls : idleCls;
       if (tabRxRecordsBtn) tabRxRecordsBtn.className = isRx ? activeCls : idleCls;
       if (isRx) ensureRxRegistry()?.refresh?.();
+    }
+
+    function finishedDateKey(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      return s.slice(0, 10);
+    }
+
+    function localDateKey(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatFinishedDateLabel(isoDate) {
+      const key = finishedDateKey(isoDate);
+      if (!key) return 'Unknown date';
+      const todayKey = localDateKey();
+      const yest = new Date();
+      yest.setDate(yest.getDate() - 1);
+      const yestKey = localDateKey(yest);
+      if (key === todayKey) return 'Today';
+      if (key === yestKey) return 'Yesterday';
+      try {
+        const d = new Date(key + 'T12:00:00');
+        if (!Number.isNaN(d.getTime())) {
+          return d.toLocaleDateString(undefined, {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+          });
+        }
+      } catch (_) {}
+      return key;
+    }
+
+    function isFinishedDateCollapsed(dateKey) {
+      if (finishedDateCollapse.has(dateKey)) return finishedDateCollapse.get(dateKey);
+      // Today starts open; previous dates start collapsed.
+      return dateKey !== localDateKey();
+    }
+
+    function toggleFinishedDateGroup(encodedDateKey) {
+      const dateKey = decodeURIComponent(String(encodedDateKey || ''));
+      finishedDateCollapse.set(dateKey, !isFinishedDateCollapsed(dateKey));
+      renderFinishedConsultations();
     }
 
     function renderFinishedConsultations() {
@@ -519,61 +1088,119 @@
         if (!q) return true;
         return [
           c.petName,
+          c.petCode,
           c.diagnosis,
           c.clinicalNotes,
           c.vet,
+          c.date,
           ...(c.procedures || []).map(p => p.name),
           ...(c.prescriptions || []).map(r => r.drug)
         ].join(' ').toLowerCase().includes(q);
       });
-      finishedRows.innerHTML = list.map(c => {
-        const meds = (c.prescriptions || []).map(r => {
-          const details = [r.dosage, r.directions].filter(Boolean).join(' \u00b7 ');
-          return `<div class="py-1">${escapeHtml(r.drug || '')}${details ? `<span class="text-gray-500"> (${escapeHtml(details)})</span>` : ''}</div>`;
-        }).join('') || '<span class="text-gray-400">No prescription</span>';
-        const procedureNames = (c.procedures || []).map(p => `<div class="flex items-baseline justify-between gap-3 py-1"><span class="min-w-0 truncate">${escapeHtml(p.name || '')}</span><span class="shrink-0 tabular-nums text-gray-500">${php(p.cost || 0)}</span></div>`).join('');
-        const encodedKey = encodeURIComponent(c.key);
-        const isExpanded = expandedFinishedKey === c.key;
-        const summaryDiagnosis = c.diagnosis && c.diagnosis !== 'N/A' ? c.diagnosis : (c.clinicalNotes || 'N/A');
-        const hasRx = (c.prescriptions || []).length > 0;
-        return `
-          <tr class="border-b align-top bg-white">
-            <td class="py-3 px-3">${escapeHtml(c.date || '')}</td>
-            <td class="py-3 px-3">${escapeHtml(c.petName || '')}</td>
-            <td class="py-3 px-3">${escapeHtml(summaryDiagnosis)}</td>
-            <td class="py-3 px-3">${(c.procedures || []).length}</td>
-            <td class="py-3 px-3">${(c.prescriptions || []).length}</td>
-            <td class="py-3 px-3">${escapeHtml(c.vet || 'N/A')}</td>
-            <td class="py-3 px-3">
-              <button class="px-2 py-1 text-xs border rounded-md border-gray-300 hover:bg-gray-50" onclick="toggleFinishedDetails('${encodedKey}')">${isExpanded ? 'Collapse' : 'Expand'}</button>
+
+      if (!list.length) {
+        finishedRows.innerHTML = `<tr><td class="py-8 px-3 text-center text-[#737B89]" colspan="7">No finished consultations found.</td></tr>`;
+        return;
+      }
+
+      const byDate = new Map();
+      list.forEach((c) => {
+        const key = finishedDateKey(c.date) || 'unknown';
+        if (!byDate.has(key)) byDate.set(key, []);
+        byDate.get(key).push(c);
+      });
+
+      const parts = [];
+      // Searching must show matches even under older (normally collapsed) dates.
+      const searching = !!q;
+      byDate.forEach((rows, dateKey) => {
+        const label = formatFinishedDateLabel(dateKey === 'unknown' ? '' : dateKey);
+        const count = rows.length;
+        const groupCollapsed = searching ? false : isFinishedDateCollapsed(dateKey);
+        const encodedDateKey = encodeURIComponent(dateKey);
+        parts.push(`
+          <tr class="fc-date-group">
+            <td colspan="7">
+              <button type="button" onclick="toggleFinishedDateGroup('${encodedDateKey}')">
+                <span class="inline-flex items-center gap-2">
+                  <span class="tabular-nums w-3 text-[#737B89]">${groupCollapsed ? '+' : '−'}</span>
+                  ${escapeHtml(label)}
+                </span>
+                <span class="fc-count">${count} consultation${count === 1 ? '' : 's'}</span>
+              </button>
             </td>
-          </tr>
-          <tr class="${isExpanded ? '' : 'hidden'} bg-slate-50 border-b">
-            <td class="py-3 px-3" colspan="7">
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div class="md:col-span-1">
-                  <div class="font-semibold text-sm mb-1">Diagnosis / Notes</div>
-                  <div class="text-sm">${escapeHtml(c.diagnosis || 'N/A')}</div>
-                  <div class="text-xs text-gray-500 whitespace-pre-line mt-1">${escapeHtml(c.clinicalNotes || '')}</div>
+          </tr>`);
+
+        if (groupCollapsed) return;
+
+        rows.forEach((c) => {
+          const meds = (c.prescriptions || []).map((r) => {
+            const details = [r.dosage, r.directions].filter(Boolean).join(' · ');
+            return `<div class="fc-rx-item">
+              <div class="fc-rx-drug">${escapeHtml(r.drug || '')}</div>
+              ${details ? `<div class="fc-rx-sig">${escapeHtml(details)}</div>` : ''}
+            </div>`;
+          }).join('') || '<div class="fc-empty">No prescription</div>';
+          const procedureNames = (c.procedures || []).map((p) =>
+            `<div class="fc-svc-row"><span class="min-w-0 truncate">${escapeHtml(p.name || '')}</span><span class="fc-svc-price">${php(p.cost || 0)}</span></div>`
+          ).join('') || '<div class="fc-empty">N/A</div>';
+          const encodedKey = encodeURIComponent(c.key);
+          const isExpanded = expandedFinishedKey === c.key;
+          const summaryDiagnosis = c.diagnosis && c.diagnosis !== 'N/A' ? c.diagnosis : (c.clinicalNotes || 'N/A');
+          const hasRx = (c.prescriptions || []).length > 0;
+          const notesHtml = c.clinicalNotes
+            ? `<div class="fc-dx-notes">${escapeHtml(c.clinicalNotes)}</div>`
+            : '';
+          parts.push(`
+            <tr class="fc-row">
+              <td class="fc-date">${escapeHtml(finishedDateKey(c.date) || '—')}</td>
+              <td class="fc-pet">${escapeHtml(c.petName || '')}${c.petCode ? `<div class="text-[11px] font-semibold text-[#1D5FA7]">${escapeHtml(c.petCode)}</div>` : ''}</td>
+              <td class="fc-dx">${escapeHtml(summaryDiagnosis)}</td>
+              <td class="fc-num">${(c.procedures || []).length}</td>
+              <td class="fc-num">${(c.prescriptions || []).length}</td>
+              <td>${escapeHtml(c.vet || 'N/A')}</td>
+              <td>
+                <button type="button" class="fc-expand-btn" onclick="toggleFinishedDetails('${encodedKey}')">${isExpanded ? 'Collapse' : 'Expand'}</button>
+              </td>
+            </tr>
+            <tr class="fc-detail ${isExpanded ? '' : 'hidden'}">
+              <td colspan="7">
+                <div class="fc-detail-grid">
+                  <div class="fc-panel">
+                    <div class="fc-panel-label">Diagnosis / Notes</div>
+                    <div class="fc-dx-title">${escapeHtml(c.diagnosis || 'N/A')}</div>
+                    ${notesHtml}
+                  </div>
+                  <div class="fc-panel">
+                    <div class="fc-panel-label">Services</div>
+                    ${procedureNames}
+                  </div>
+                  <div class="fc-panel">
+                    <div class="fc-panel-label">Prescriptions</div>
+                    ${meds}
+                  </div>
                 </div>
-                <div>
-                  <div class="font-semibold text-sm mb-1">Services</div>
-                  <div class="text-sm">${procedureNames || '<span class="text-gray-400">N/A</span>'}</div>
+                <div class="fc-actions">
+                  <button type="button" class="fc-btn fc-btn-secondary" onclick="location.href='pet-profile.html?id=${Number(c.petId)}'">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                    Open Pet Profile
+                  </button>
+                  ${c.consultationId ? `<button type="button" class="fc-btn fc-btn-primary" onclick="printFinishedCaseSummary(${Number(c.consultationId)})">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    Print Case Summary (PDF)
+                  </button>` : ''}
+                  ${hasRx ? `<button type="button" class="fc-btn fc-btn-secondary" onclick="printFinishedPrescription('${encodedKey}')">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    Print Prescription (PDF)
+                  </button>` : ''}
+                  ${!hasRx ? `<span class="fc-empty self-center">No prescription linked to this consultation.</span>` : ''}
                 </div>
-                <div>
-                  <div class="font-semibold text-sm mb-1">Prescriptions</div>
-                  <div class="text-sm">${meds}</div>
-                </div>
-              </div>
-              <div class="mt-4 flex flex-wrap gap-2">
-                <button class="px-3 py-1.5 text-xs border rounded-md border-[var(--soft-teal)] text-[var(--soft-teal)]" onclick="location.href='pet-profile.html?id=${Number(c.petId)}'">Open Pet Profile</button>
-                ${hasRx ? `<button class="px-3 py-1.5 text-xs border rounded-md border-[var(--soft-teal)] text-[var(--soft-teal)] hover:bg-[var(--soft-teal)] hover:text-white" onclick="printFinishedPrescription('${encodedKey}')">Print Prescription (PDF)</button>` : ''}
-                ${hasRx ? `<button class="px-3 py-1.5 text-xs border rounded-md border-green-700 text-green-700 hover:bg-green-700 hover:text-white" onclick="sendFinishedPrescriptionEmail('${encodedKey}')">Send to Owner Email</button>` : ''}
-                ${!hasRx ? `<span class="text-xs text-gray-500">No prescription linked to this consultation.</span>` : ''}
-              </div>
-            </td>
-          </tr>`;
-      }).join('') || `<tr><td class="py-4 px-3 text-gray-500" colspan="7">No finished consultations found.</td></tr>`;
+              </td>
+            </tr>`);
+        });
+      });
+
+      finishedRows.innerHTML = parts.join('');
     }
 
     async function loadFinishedConsultations() {
@@ -602,15 +1229,20 @@
               key,
               petId: pet.id,
               petName: pet.name || '',
+              petCode: pet.petCode || '',
               date: pr.performedAt || '',
               diagnosis: extractDiagnosis(pr.notes || ''),
               clinicalNotes: extractClinicalNotes(pr.notes || ''),
               vet: pr.vet || '',
+              consultationId: Number(pr.consultationId) || null,
               procedures: [],
               prescriptions: []
             });
           }
           const row = grouped.get(key);
+          if (!row.consultationId && pr.consultationId) {
+            row.consultationId = Number(pr.consultationId) || null;
+          }
           row.procedures.push(pr);
           const rxs = byProcedureId.get(Number(pr.id)) || [];
           row.prescriptions.push(...rxs);
@@ -676,59 +1308,10 @@
       }
     }
 
-    async function sendFinishedPrescriptionEmail(key) {
-      try {
-        const decodedKey = decodeURIComponent(String(key || ''));
-        const row = findFinishedConsultationByKey(decodedKey);
-        if (!row || !row.prescriptions || !row.prescriptions.length) {
-          alert('No prescription found for this consultation.');
-          return;
-        }
-        const first = row.prescriptions[0];
-        const groupKey = `${first.petId}_${first.date}_${first.prescriber}`;
-        const pet = await repoGetPet(row.petId);
-        const owner = pet?.ownerId ? await repoGetOwner(pet.ownerId) : null;
-        const to = owner?.email || '';
-        const subject = `Prescription for ${first.pet || 'your pet'} (${first.date || ''})`;
-        try {
-          await Api.rx.email(first.id, groupKey, { to, subject });
-        } catch (primaryErr) {
-          const raw = String(primaryErr?.message || '');
-          const endpointMissing =
-            raw.includes('NoResourceFoundException') ||
-            raw.includes('No static resource') ||
-            raw.includes('(404)');
-          if (!endpointMissing) throw primaryErr;
-          const lines = (row.prescriptions || []).map(r => {
-            const details = [r.dosage, r.directions].filter(Boolean).join(' | ');
-            return `- ${r.drug || 'N/A'}${details ? ` (${details})` : ''}`;
-          }).join('\n');
-          const body = [
-            `Hello ${owner?.fullName || owner?.name || 'Pet Owner'},`,
-            '',
-            'Please see your pet prescription details below:',
-            `Pet: ${first.pet || 'N/A'}`,
-            `Date: ${first.date || 'N/A'}`,
-            `Prescriber: ${first.prescriber || 'N/A'}`,
-            '',
-            'Medicines:',
-            lines || '- N/A',
-            '',
-            'Thank you,',
-            'Bayport Veterinary Clinic'
-          ].join('\n');
-          await Api.email.send(to, subject, body);
-        }
-        alert(`Prescription email sent${owner?.email ? ` to ${owner.email}` : ''}.`);
-      } catch (err) {
-        const msg = err.message || 'Unknown error';
-        alert('Unable to send prescription email: ' + msg + (msg.includes('Resend test') ? '' : '. If using Resend test mode, verify your domain or use your Resend account email.'));
-      }
-    }
-
     window.printFinishedPrescription = printFinishedPrescription;
-    window.sendFinishedPrescriptionEmail = sendFinishedPrescriptionEmail;
     window.toggleFinishedDetails = toggleFinishedDetails;
+    window.toggleFinishedDateGroup = toggleFinishedDateGroup;
+    window.printFinishedCaseSummary = printCaseSummaryPdf;
 
     async function initData() {
       const pets = await repoListPets();
@@ -778,10 +1361,182 @@
       renderProcedures();
     });
 
+    function renderCaseSummaryPage(summary) {
+      lastSavedSummary = summary;
+      const petName = summary.petName || 'Patient';
+      const services = Array.isArray(summary.procedures) ? summary.procedures : [];
+      const servicesHtml = services.length
+        ? `<ul class="space-y-2">${services.map((p) => {
+            const category = (p.category || '').trim();
+            const name = (p.name || '').trim();
+            let label = name || category || 'Service';
+            if (category && name && category.toLowerCase() !== name.toLowerCase()) {
+              label = `${category} — ${name}`;
+            } else if (category && !name) {
+              label = category;
+            }
+            return `<li class="text-sm text-[#252B33] border-b border-[#EEF2F6] last:border-0 pb-2 last:pb-0">${escapeHtml(label)}</li>`;
+          }).join('')}</ul>`
+        : '';
+
+      const prescriptions = Array.isArray(summary.prescriptions) ? summary.prescriptions : [];
+      const medNames = prescriptions
+        .map((rx) => String(rx?.drug || rx?.name || '').trim())
+        .filter(Boolean);
+      const medsHtml = medNames.length
+        ? `<ul class="space-y-2">${medNames.map((drug) =>
+            `<li class="text-sm text-[#252B33] border-b border-[#EEF2F6] last:border-0 pb-2 last:pb-0">${escapeHtml(drug)}</li>`
+          ).join('')}</ul>`
+        : '';
+
+      const printRxBtn = document.getElementById('summary_print_rx_btn');
+      if (printRxBtn) {
+        const hasPrintableRx = prescriptions.some((rx) => rx?.id);
+        printRxBtn.classList.toggle('hidden', !hasPrintableRx);
+        printRxBtn.classList.toggle('inline-flex', hasPrintableRx);
+      }
+
+      const warn = summary.appointmentWarning || null;
+      let statusHtml = '';
+      if (warn && warn.type === 'pet_mismatch') {
+        statusHtml = `
+          <div class="cs-panel border-[#FEC84B] bg-[#FFFAEB]">
+            <div class="cs-heading text-[15px] mb-1">Consultation saved — appointment not auto-completed</div>
+            <p class="cs-body text-[13.5px] text-[#7A2E0E]">
+              The linked appointment belongs to a different patient, so it was left unchanged.
+              ${warn.appointmentPetName ? ` Appointment patient: <strong>${escapeHtml(warn.appointmentPetName)}</strong>.` : ''}
+              Consultation patient: <strong>${escapeHtml(petName)}</strong>.
+            </p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <a href="appointments.html" class="inline-flex items-center px-3.5 py-2 rounded-[8px] bg-[var(--soft-teal)] text-white text-xs font-semibold hover:bg-[#004a9f]">Open Appointments to resolve</a>
+            </div>
+            ${warn.appointmentId ? `<p class="mt-2 text-xs text-[var(--cs-muted)]">Linked appointment ID: ${Number(warn.appointmentId)}. Complete or correct it there — this consultation did not change it.</p>` : ''}
+          </div>`;
+      } else if (warn && warn.type === 'not_found') {
+        statusHtml = `
+          <div class="cs-panel border-[#FEC84B] bg-[#FFFAEB]">
+            <div class="cs-heading text-[15px] mb-1">Consultation saved — appointment not found</div>
+            <p class="cs-body text-[13.5px] text-[#7A2E0E]">${escapeHtml(warn.message || 'The linked appointment could not be found. Mark it done in Appointments if needed.')}</p>
+            <div class="mt-3">
+              <a href="appointments.html" class="inline-flex items-center px-3.5 py-2 rounded-[8px] bg-[var(--soft-teal)] text-white text-xs font-semibold hover:bg-[#004a9f]">Open Appointments</a>
+            </div>
+          </div>`;
+      } else if (warn && warn.type === 'error') {
+        statusHtml = `
+          <div class="cs-panel border-[#FDA29B] bg-[#FFFBFA]">
+            <div class="cs-heading text-[15px] mb-1">Consultation saved</div>
+            <p class="cs-body text-[13.5px] text-[#912018]">${escapeHtml(warn.message || 'Appointment could not be updated automatically.')}</p>
+            <div class="mt-3">
+              <a href="appointments.html" class="inline-flex items-center px-3.5 py-2 rounded-[8px] border border-[#D0D5DD] text-[#344054] text-xs font-semibold hover:bg-white">Open Appointments</a>
+            </div>
+          </div>`;
+      }
+
+      const caseNo = summary.consultationId
+        ? String(Number(summary.consultationId)).padStart(6, '0')
+        : '';
+
+      summaryContent.innerHTML = `
+        ${statusHtml}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="cs-panel">
+            <div class="cs-label">Visit</div>
+            <div class="cs-heading text-[18px] mb-3">${escapeHtml(petName)}</div>
+            <div class="cs-meta space-y-1.5">
+              ${summary.petCode ? `<div>Pet ID: <span>${escapeHtml(summary.petCode)}</span></div>` : ''}
+              <div>Consultation date: <span>${escapeHtml(summary.date || '—')}</span></div>
+              <div>Veterinarian: <span>${escapeHtml(summary.vet || 'N/A')}</span></div>
+              ${caseNo ? `<div>Case number: <span>${escapeHtml(caseNo)}</span></div>` : ''}
+            </div>
+          </div>
+          <div class="cs-panel">
+            <div class="cs-label">Diagnosis</div>
+            <div class="cs-body">${escapeHtml(summary.diagnosis || 'N/A')}</div>
+          </div>
+        </div>
+        <div class="cs-panel">
+          <div class="cs-label">Clinical findings / notes</div>
+          <div class="cs-body cs-rich-notes">${summary.notes ? sanitizeClinicalNotesHtml(summary.notes) : 'N/A'}</div>
+        </div>
+        ${servicesHtml ? `
+        <div class="cs-panel">
+          <div class="cs-label">Services / procedures performed</div>
+          ${servicesHtml}
+        </div>` : ''}
+        ${medsHtml ? `
+        <div class="cs-panel">
+          <div class="cs-label">Prescribed medicines</div>
+          ${medsHtml}
+        </div>` : ''}
+      `;
+
+      setActiveTab('summary');
+    }
+
+    async function printCaseSummaryPdf(consultationId) {
+      const id = Number(consultationId);
+      if (!id) {
+        alert('Case summary PDF is not available for this consultation.');
+        return;
+      }
+      try {
+        await Api.consultations.downloadPdf(id);
+      } catch (err) {
+        alert('Unable to print case summary: ' + (err.message || 'Unknown error'));
+      }
+    }
+
+    async function printSummaryPrescription() {
+      const first = (lastSavedSummary?.prescriptions || [])[0];
+      if (!first?.id) {
+        alert('No prescription found for this consultation.');
+        return;
+      }
+      try {
+        const groupKey = `${first.petId}_${first.date}_${first.prescriber}`;
+        const blob = await Api.rx.downloadPdf(first.id, groupKey);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Prescription_${first.pet || 'Pet'}_${first.date}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (err) {
+        alert('Unable to print prescription: ' + (err.message || 'Unknown error'));
+      }
+    }
+
+    function resetConsultationFormAfterSummary() {
+      document.getElementById('c_diagnosis').value = '';
+      setClinicalNotesHtml('');
+      procedures.length = 0;
+      renderProcedures();
+      if (consultPadMount) consultPadMount.innerHTML = '';
+      consultPadApi = null;
+      if (typeof refreshRxStatus === 'function') refreshRxStatus();
+      lastSavedSummary = null;
+      const printRxBtn = document.getElementById('summary_print_rx_btn');
+      if (printRxBtn) {
+        printRxBtn.classList.add('hidden');
+        printRxBtn.classList.remove('inline-flex');
+      }
+      sessionStorage.removeItem('consultationAppointmentId');
+      sessionStorage.removeItem('consultationPetId');
+      if (petSelect) petSelect.value = '';
+      if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
+      updateConsultPetSummary();
+      if (typeof applyConsultStep === 'function') applyConsultStep(1);
+      else consultStep = 1;
+      setActiveTab('start');
+    }
+
     async function saveConsultationAndSendToPos() {
       const petId = Number(petSelect.value);
       const diagnosis = (document.getElementById('c_diagnosis').value || '').trim();
-      const notes = (document.getElementById('c_notes').value || '').trim();
+      const notes = getClinicalNotesHtml();
+      const notesPlain = getClinicalNotesPlain();
       const performedAt = dateInput.value || new Date().toISOString().slice(0, 10);
       if (!petId) { alert('Select a pet first.'); return; }
       if (!procedures.length) {
@@ -799,10 +1554,11 @@
         performedAt,
         name: p.name,
         category: p.category,
-        notes: `Diagnosis: ${diagnosis || 'N/A'}\nClinical Notes: ${notes || 'N/A'}`,
+        notes: `Diagnosis: ${diagnosis || 'N/A'}\nClinical Notes: ${notesPlain || 'N/A'}`,
         medications: medsSummary,
         cost: Number(p.cost || 0)
       }));
+      const petMeta = (consultationPets || []).find((p) => Number(p.id) === petId);
 
       try {
         const apptIdRawEarly = sessionStorage.getItem("consultationAppointmentId");
@@ -825,6 +1581,7 @@
             notes: p.notes,
           })),
         });
+        const consultationId = savedConsult?.consultation?.id || null;
         const consultationProcedureId = (savedConsult?.procedures || [])
           .slice()
           .sort((a, b) => Number(b.id || 0) - Number(a.id || 0))[0]?.id || null;
@@ -834,8 +1591,8 @@
         const prescriptionSaves = rxLines.map((line, idx) => Api.rx.create({
             petId,
             consultationProcedureId,
-            pet: padData.pet || null,
-            owner: padData.owner || null,
+            pet: padData.pet || petMeta?.name || null,
+            owner: padData.owner || petMeta?.owner || null,
             drug: line.drug,
             dosage: line.dosage || null,
             directions: line.directions || null,
@@ -844,7 +1601,7 @@
             daysSupply: idx === 0 ? (padData.followUp || padData.daysSupply || null) : null,
             rxStatus: "SAVED",
             vetNotes: idx === 0 ? (vetNotes || null) : null,
-            notes: `Consultation: ${diagnosis || "N/A"}\nClinical Notes: ${notes || "N/A"}`,
+            notes: `Consultation: ${diagnosis || "N/A"}\nClinical Notes: ${notesPlain || "N/A"}`,
             prescriber: prescriberName(),
             date: performedAtRx,
             dispensed: false,
@@ -855,38 +1612,64 @@
         const apptIdRaw = sessionStorage.getItem("consultationAppointmentId");
         const appointmentId =
           apptIdRaw && String(apptIdRaw).trim() !== "" && !Number.isNaN(Number(apptIdRaw)) ? Number(apptIdRaw) : null;
-        let apptMarked = false;
-        let apptMarkMsg = "";
+        let appointmentWarning = null;
         if (appointmentId && window.USE_API) {
           try {
             const appt = await Api.appts.get(appointmentId);
-            if (appt && Number(appt.petId) === petId) {
+            if (appt && Number(appt.petId) === Number(petId)) {
               await repoDoneAppt(appointmentId);
-              apptMarked = true;
             } else if (appt) {
-              apptMarkMsg =
-                "Consultation was saved, but the linked appointment is for a different pet, so the queue was not auto-completed. Mark it done in Appointments if needed.";
+              // Never auto-complete an appointment whose pet does not match this consultation.
+              let appointmentPetName = '';
+              try {
+                const apptPet = await repoGetPet(Number(appt.petId));
+                appointmentPetName = apptPet?.name || '';
+              } catch (_) {}
+              appointmentWarning = {
+                type: 'pet_mismatch',
+                appointmentId,
+                appointmentPetId: Number(appt.petId) || null,
+                appointmentPetName,
+                message: 'Linked appointment belongs to a different patient and was left unchanged.',
+              };
             } else {
-              apptMarkMsg =
-                "Consultation was saved, but the linked appointment was not found. Mark it done in Appointments if needed.";
+              appointmentWarning = {
+                type: 'not_found',
+                appointmentId,
+                message: 'The linked appointment was not found. Mark it done in Appointments if needed.',
+              };
             }
           } catch (e) {
-            apptMarkMsg =
-              "Consultation was saved, but the appointment could not be marked done automatically: " +
-              (e && e.message ? e.message : "unknown error");
+            appointmentWarning = {
+              type: 'error',
+              appointmentId,
+              message: 'Appointment could not be updated automatically: ' + (e && e.message ? e.message : 'unknown error'),
+            };
             console.warn(e);
           }
         }
 
-        if (apptMarkMsg) {
-          alert(apptMarkMsg);
-        } else if (apptMarked) {
-          sessionStorage.setItem("queueToast", "Consultation saved and sent to POS. Appointment marked completed.");
-        } else {
-          sessionStorage.setItem("queueToast", "Consultation saved and sent to POS.");
-        }
         sessionStorage.removeItem("consultationAppointmentId");
-        window.location.replace("appointments.html");
+
+        const savedProcedures = Array.isArray(savedConsult?.procedures) && savedConsult.procedures.length
+          ? savedConsult.procedures
+          : procedures.slice();
+
+        renderCaseSummaryPage({
+          consultationId,
+          petId,
+          petName: petMeta?.name || padData.pet || 'Patient',
+          petCode: petMeta?.petCode || '',
+          date: performedAt,
+          vet: prescriberName(),
+          diagnosis,
+          notes,
+          procedures: savedProcedures,
+          prescriptions: savedPrescriptions.length
+            ? savedPrescriptions
+            : rxLines.map((line) => ({ drug: line.drug })),
+          appointmentWarning,
+        });
         return;
       } catch (err) {
         console.error(err);
@@ -895,6 +1678,11 @@
     }
 
     document.getElementById('consult_save_btn').addEventListener('click', saveConsultationAndSendToPos);
+    document.getElementById('summary_print_btn')?.addEventListener('click', () => {
+      printCaseSummaryPdf(lastSavedSummary?.consultationId);
+    });
+    document.getElementById('summary_print_rx_btn')?.addEventListener('click', printSummaryPrescription);
+    document.getElementById('summary_close_btn')?.addEventListener('click', resetConsultationFormAfterSummary);
 
     let consultStep = 1;
     const stepPanels = [
@@ -907,16 +1695,28 @@
     const prevBtn = document.getElementById('consult_prev_btn');
     const nextBtn = document.getElementById('consult_next_btn');
     const addRxBtn = document.getElementById('consult_add_rx_btn');
+    const editRxBtn = document.getElementById('consult_edit_rx_btn');
+    const rxEmptyEl = document.getElementById('consult_rx_empty');
+    const rxFilledEl = document.getElementById('consult_rx_filled');
     const rxModal = document.getElementById('consult_rx_modal');
     const rxStatus = document.getElementById('consult_rx_status');
+    const saveBtn = document.getElementById('consult_save_btn');
 
     function refreshRxStatus() {
       const lines = padRxLinesForSave(consultPadApi?.getData());
       const ready = lines.length > 0;
-      if (addRxBtn) addRxBtn.textContent = ready ? 'Edit prescription' : 'Add prescription';
+      if (rxEmptyEl) {
+        rxEmptyEl.classList.toggle('hidden', ready);
+        rxEmptyEl.classList.toggle('flex', !ready);
+      }
+      if (rxFilledEl) {
+        rxFilledEl.classList.toggle('hidden', !ready);
+        rxFilledEl.classList.toggle('flex', ready);
+      }
       if (rxStatus) {
-        rxStatus.textContent = ready ? (lines.length === 1 ? '1 medicine added' : `${lines.length} medicines added`) : '';
-        rxStatus.classList.toggle('hidden', !ready);
+        rxStatus.textContent = ready
+          ? (lines.length === 1 ? '1 medicine added' : `${lines.length} medicines added`)
+          : '';
       }
     }
 
@@ -927,6 +1727,7 @@
       }
       rxModal?.classList.remove('hidden');
       ensureConsultPad();
+      updateConsultRxPatientPanel();
       syncConsultPadFromPet();
     }
 
@@ -945,12 +1746,16 @@
         const sn = Number(tab.getAttribute('data-consult-step'));
         const on = sn === consultStep;
         tab.className = on
-          ? 'consult-step-tab flex-1 rounded-lg px-3 py-2.5 text-sm font-medium bg-[var(--soft-teal)] text-white shadow-sm'
-          : 'consult-step-tab flex-1 rounded-lg px-3 py-2.5 text-sm font-medium bg-white border border-gray-200 text-gray-700 hover:bg-gray-50';
+          ? 'consult-step-tab flex-1 rounded-[8px] px-3 py-2.5 text-sm font-medium bg-[var(--soft-teal)] text-white'
+          : 'consult-step-tab flex-1 rounded-[8px] px-3 py-2.5 text-sm font-medium bg-white border border-[var(--cs-border)] text-[var(--cs-text)] hover:bg-[#F8FAFC]';
       });
       if (stepLabelEl) stepLabelEl.textContent = `Step ${consultStep} of 2`;
       if (prevBtn) prevBtn.classList.toggle('hidden', consultStep <= 1);
       if (nextBtn) nextBtn.classList.toggle('hidden', consultStep !== 1);
+      if (saveBtn) {
+        saveBtn.classList.toggle('hidden', consultStep !== 2);
+        saveBtn.classList.toggle('inline-flex', consultStep === 2);
+      }
     }
 
     stepTabs.forEach((tab) => {
@@ -966,11 +1771,13 @@
       applyConsultStep(consultStep + 1);
     });
     addRxBtn?.addEventListener('click', openRxPad);
+    editRxBtn?.addEventListener('click', openRxPad);
     document.getElementById('consult_rx_done')?.addEventListener('click', closeRxPad);
     rxModal?.addEventListener('click', (event) => {
       if (event.target === rxModal) closeRxPad();
     });
 
+    initClinicalNotesEditor();
     initData();
     applyConsultStep(1);
     const urlTab = new URLSearchParams(location.search).get('tab');

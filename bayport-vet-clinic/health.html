@@ -6,7 +6,7 @@
   <title>System Health - Bayport</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/bayport-design.css?v=20261105c">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
 </head>
 <body class="min-h-screen flex flex-col" style="background-color: var(--bp-bg);">
   <header id="bpAppHeader"></header>
@@ -71,6 +71,12 @@
     }
 
     function backupLabel(backup) {
+      if (backup && backup.providerManaged) {
+        return {
+          value: "Host-managed (Supabase)",
+          hint: esc(backup.message || "App dumps are not used on Postgres."),
+        };
+      }
       if (!backup || !backup.found || !backup.fileValid) {
         return {
           value: "No successful backup found.",
@@ -122,11 +128,20 @@
         const emailTone = !data.email || !data.email.configured ? "amber" : data.email.verified ? "green" : "amber";
         const storageTone =
           data.storage && data.storage.available !== false && Number(data.storage.freeBytes) >= 0 ? "green" : "red";
-        const backupTone = data.backup && data.backup.ok ? "green" : data.backup && data.backup.found ? "amber" : "red";
+        const backupTone = data.backup && data.backup.providerManaged
+          ? "green"
+          : data.backup && data.backup.ok
+            ? "green"
+            : data.backup && data.backup.found
+              ? "amber"
+              : "red";
+        const emailExtra = data.email && data.email.provider
+          ? (email.hint ? email.hint + " · " : "") + "provider " + data.email.provider
+          : email.hint;
         box.innerHTML = [
           row("Application Version", esc(data.version || "unknown"), "", "gray"),
           row("Database Connection", esc(dbStatus), "", dbOk ? "green" : "red"),
-          row("Email Service", esc(email.value), email.hint, emailTone),
+          row("Email Service", esc(email.value), emailExtra, emailTone),
           row("Available Storage", storage.value, storage.hint, storageTone),
           row("Last Successful Backup", backup.value, backup.hint, backupTone),
           row("Last System Check", esc(data.checkedAtDisplay || data.checkedAt || "—"), "", "gray"),

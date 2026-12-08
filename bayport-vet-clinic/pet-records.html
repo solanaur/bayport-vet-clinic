@@ -5,11 +5,10 @@
   <title>Pet profiles - Bayport</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/bayport-design.css?v=20261105c">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
   <style>
     body{font-family:Inter,system-ui,sans-serif}
-    .shadow-soft{box-shadow:0 1px 3px rgba(16,24,40,.07)}
-    .shadow-card{box-shadow:0 1px 3px rgba(16,24,40,.07)}
+    .shadow-soft,.shadow-card{box-shadow:none}
     :root{--soft-teal:#0F5CC0;--bp-primary:#0F5CC0}
     .pet-card-actions > summary{list-style:none}
     .pet-card-actions > summary::-webkit-details-marker{display:none}
@@ -37,7 +36,7 @@
               <svg class="bp-search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
               </svg>
-              <input id="petSearch" class="bp-search-input" type="search" placeholder="Search name, owner, breed, species…" autocomplete="off">
+              <input id="petSearch" class="bp-search-input" type="search" placeholder="Search Pet ID, name, owner…" autocomplete="off">
             </div>
             <button id="printAllBtn" onclick="printAllPets()" class="bp-btn-secondary px-4 py-2.5 text-sm font-medium flex items-center gap-2">
               <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -54,65 +53,59 @@
           </div>
         </div>
 
-        <!-- Filters (collapsible to reduce clutter) -->
-        <details id="petFiltersPanel" class="mb-4 rounded-xl border border-gray-200 bg-gray-50/80 group">
-          <summary class="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-gray-800 flex items-center justify-between gap-2 hover:bg-gray-100/80 rounded-xl [&::-webkit-details-marker]:hidden">
-            <span class="flex items-center gap-2">
+        <div class="mb-3 flex flex-wrap items-center gap-2">
+          <details id="petFiltersPanel" class="relative">
+            <summary class="list-none cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-[var(--bp-border)] bg-white px-3 py-1.5 text-sm font-medium text-[var(--bp-text)] hover:bg-[var(--bp-bg)] [&::-webkit-details-marker]:hidden">
               <svg class="w-4 h-4 text-[var(--soft-teal)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
               Filters
-            </span>
-            <span class="text-xs font-normal text-gray-500">Species · Age · Last visit · Attention</span>
-          </summary>
-          <div class="border-t border-gray-200 px-4 pb-4 pt-2 space-y-3">
-            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-              <span class="font-semibold text-gray-700">Species</span>
-              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="species-canine" class="rounded border-gray-300 species-cb"> Canine</label>
-              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="species-feline" class="rounded border-gray-300 species-cb"> Feline</label>
-              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="species-other" class="rounded border-gray-300 species-cb"> Other</label>
+            </summary>
+            <div class="absolute left-0 top-full z-20 mt-1 w-[min(100vw-2rem,28rem)] rounded-xl border border-[var(--bp-border)] bg-white p-3 shadow-none space-y-3">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                <span class="font-semibold text-gray-700">Species</span>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="species-canine" class="rounded border-gray-300 species-cb"> Canine</label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="species-feline" class="rounded border-gray-300 species-cb"> Feline</label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="species-other" class="rounded border-gray-300 species-cb"> Other</label>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                <label class="block">Age
+                  <select id="filter-age" class="mt-1 w-full border border-[var(--bp-border)] rounded-lg px-2.5 py-1.5 bg-white">
+                    <option value="all">Any age</option>
+                    <option value="0-1">0–1 years</option>
+                    <option value="1-7">1–7 years</option>
+                    <option value="7+">7+ years</option>
+                    <option value="unknown">Age not set</option>
+                  </select>
+                </label>
+                <label class="block">Last visit
+                  <select id="filter-lastvisit" class="mt-1 w-full border border-[var(--bp-border)] rounded-lg px-2.5 py-1.5 bg-white">
+                    <option value="all">Any</option>
+                    <option value="30d">Within 30 days</option>
+                    <option value="90d">Within 90 days</option>
+                    <option value="1y">Within 1 year</option>
+                    <option value="older">Over 1 year ago</option>
+                    <option value="never">No visits recorded</option>
+                  </select>
+                </label>
+                <label class="block sm:col-span-2">Attention
+                  <select id="filter-status" class="mt-1 w-full border border-[var(--bp-border)] rounded-lg px-2.5 py-1.5 bg-white">
+                    <option value="all">All pets</option>
+                    <option value="attention">Needs attention (any badge)</option>
+                    <option value="vacc">Vaccination due</option>
+                    <option value="appt">Appointment soon</option>
+                    <option value="follow">Follow-up suggested</option>
+                  </select>
+                </label>
+              </div>
+              <button type="button" id="clearFiltersBtn" class="text-sm font-medium text-[var(--soft-teal)] hover:underline">Clear filters</button>
             </div>
-            <div class="flex flex-wrap items-end gap-4 text-sm">
-              <label class="block">Age
-                <select id="filter-age" class="mt-1 border-2 border-gray-200 rounded-lg px-3 py-2 bg-white min-w-[9rem]">
-                  <option value="all">Any age</option>
-                  <option value="0-1">0–1 years</option>
-                  <option value="1-7">1–7 years</option>
-                  <option value="7+">7+ years</option>
-                  <option value="unknown">Age not set</option>
-                </select>
-              </label>
-              <label class="block">Last visit
-                <select id="filter-lastvisit" class="mt-1 border-2 border-gray-200 rounded-lg px-3 py-2 bg-white min-w-[11rem]">
-                  <option value="all">Any</option>
-                  <option value="30d">Within 30 days</option>
-                  <option value="90d">Within 90 days</option>
-                  <option value="1y">Within 1 year</option>
-                  <option value="older">Over 1 year ago</option>
-                  <option value="never">No visits recorded</option>
-                </select>
-              </label>
-              <label class="block">Attention
-                <select id="filter-status" class="mt-1 border-2 border-gray-200 rounded-lg px-3 py-2 bg-white min-w-[12rem]">
-                  <option value="all">All pets</option>
-                  <option value="attention">Needs attention (any badge)</option>
-                  <option value="vacc">Vaccination due</option>
-                  <option value="appt">Appointment soon</option>
-                  <option value="follow">Follow-up suggested</option>
-                </select>
-              </label>
-              <button type="button" id="clearFiltersBtn" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-white">Clear filters</button>
-            </div>
-          </div>
-        </details>
-
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <p id="petCountLabel" class="text-sm text-gray-600"></p>
-          <div class="flex items-center gap-2">
-            <span class="text-sm font-medium text-gray-700">View</span>
-            <button type="button" onclick="setViewMode('grid')" id="view-grid" class="px-3 py-2 rounded-lg border-2 border-[var(--soft-teal)] bg-[var(--soft-teal)] text-white font-medium transition-all duration-200 shadow-sm" title="Compact grid">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+          </details>
+          <p id="petCountLabel" class="text-sm text-[var(--bp-text-secondary)] flex-1 min-w-0"></p>
+          <div class="flex items-center gap-1 ml-auto">
+            <button type="button" onclick="setViewMode('grid')" id="view-grid" class="p-1.5 rounded-lg border border-[var(--soft-teal)] bg-[var(--soft-teal)] text-white" title="Compact grid">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
             </button>
-            <button type="button" onclick="setViewMode('list')" id="view-list" class="px-3 py-2 rounded-lg border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-50 hover:border-gray-400 transition-all duration-200" title="List">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            <button type="button" onclick="setViewMode('list')" id="view-list" class="p-1.5 rounded-lg border border-[var(--bp-border)] text-gray-700 hover:bg-gray-50" title="List">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
           </div>
         </div>
@@ -134,7 +127,7 @@
   <script src="assets/deploy-env.js"></script>
 <script>window.USE_API=true;</script>
   <script src="assets/api.js"></script>
-  <script src="assets/app.js?v=20261105c"></script>
+  <script src="assets/app.js?v=20261208a"></script>
   <script src="assets/app-header.js?v=20261105c"></script>
   <script src="assets/medical-history.js"></script>
   <script>
@@ -233,18 +226,19 @@
       return { age, ageDisplay };
     }
 
-    function ageFieldHtml(editing) {
+    function ageFieldHtml(editing, { compact = false } = {}) {
       const parsed = parseAgeForForm(editing);
+      const pad = compact ? 'p-2' : 'p-3';
       return `<label class="text-sm font-medium text-gray-700">Age
         <div class="flex gap-2 mt-1">
-          <input id="f_ageValue" type="number" min="0" step="0.1" placeholder="e.g. 10" value="${parsed.value}" class="flex-1 border-2 border-gray-300 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all">
-          <select id="f_ageUnit" class="border-2 border-gray-300 rounded-lg p-3 bg-white min-w-[7rem] focus:border-[var(--soft-teal)] outline-none">
+          <input id="f_ageValue" type="number" min="0" step="0.1" placeholder="e.g. 10" value="${parsed.value}" class="flex-1 border-2 border-gray-300 rounded-lg ${pad} focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all">
+          <select id="f_ageUnit" class="border-2 border-gray-300 rounded-lg ${pad} bg-white min-w-[7rem] focus:border-[var(--soft-teal)] outline-none">
             <option value="months" ${parsed.unit === "months" ? "selected" : ""}>Months</option>
             <option value="years" ${parsed.unit === "years" ? "selected" : ""}>Years</option>
             <option value="weeks" ${parsed.unit === "weeks" ? "selected" : ""}>Weeks</option>
           </select>
         </div>
-        <span class="text-xs text-gray-500 mt-1 block">Use months for young pets (e.g. 10 months). Leave blank if unknown.</span>
+        ${compact ? '' : '<span class="text-xs text-gray-500 mt-1 block">Use months for young pets (e.g. 10 months). Leave blank if unknown.</span>'}
       </label>`;
     }
 
@@ -297,13 +291,19 @@
       const consultRow = fo
         ? ""
         : `<a href="consultations.html?petId=${p.id}" class="block w-full px-3 py-2 text-left text-gray-700 hover:bg-[var(--soft-teal)]/10">Start consultation</a>`;
-      const wrapCls = layout === 'list' ? 'pet-card-actions relative shrink-0 z-20' : 'pet-card-actions relative z-20 mt-auto border-t border-gray-100';
-      const sumCls =
-        layout === 'list'
-          ? 'list-none cursor-pointer rounded-md border border-gray-200 bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-gray-600 hover:bg-gray-50'
-          : 'list-none cursor-pointer w-full py-2 px-2 text-left text-xs font-semibold text-[var(--soft-teal)] hover:bg-gray-50 flex items-center justify-between gap-2';
-      const panelCls = layout === 'list' ? 'absolute right-0 mt-1 w-48' : 'absolute left-0 right-0 top-full mt-0.5';
-      return `<details class="${wrapCls}" onclick="event.stopPropagation()"><summary class="${sumCls}">${layout === 'list' ? 'Menu' : '<span>Actions</span><span class="text-[10px] font-normal text-gray-400">▼</span>'}</summary><div class="${panelCls} rounded-lg border border-gray-200 bg-white py-1 shadow-xl text-xs z-30"><a href="pet-profile.html?id=${p.id}" class="block w-full px-3 py-2.5 text-left font-semibold text-gray-900 hover:bg-gray-50 border-b border-gray-100">View profile</a>${consultRow}<hr class="my-0.5 border-gray-100"><button type="button" class="block w-full text-left px-3 py-2 text-gray-600 hover:bg-gray-50" onclick="openForm(${p.id})">Edit record</button><button type="button" class="block w-full text-left px-3 py-2 text-gray-600 hover:bg-gray-50" onclick="printPetProfile(${p.id})">Print PDF</button><button type="button" class="block w-full text-left px-3 py-2 text-red-600 hover:bg-red-50" onclick="delPet(${p.id})">Delete</button></div></details>`;
+      const isCard = layout === 'card';
+      const isDot = layout === 'list' || isCard;
+      const wrapCls = isDot
+        ? 'pet-card-actions relative shrink-0 z-30'
+        : 'pet-card-actions relative z-20 mt-auto border-t border-gray-100';
+      const sumCls = isDot
+        ? 'list-none cursor-pointer rounded-lg border border-[var(--bp-border)] bg-white px-2.5 py-1.5 text-xs font-medium text-[var(--bp-text-secondary)] hover:bg-[var(--bp-bg)] hover:text-[var(--bp-text)]'
+        : 'list-none cursor-pointer w-full py-2 px-2 text-left text-xs font-semibold text-[var(--soft-teal)] hover:bg-gray-50 flex items-center justify-between gap-2';
+      // Panel sits outside the photo overflow clip so it can paint over the card body.
+      const panelCls = isDot
+        ? 'absolute right-0 top-full mt-1 w-48 z-[80]'
+        : 'absolute left-0 right-0 top-full mt-0.5 z-[80]';
+      return `<details class="${wrapCls}" onclick="event.stopPropagation()"><summary class="${sumCls}">${isDot ? '⋯' : '<span>Actions</span><span class="text-[10px] font-normal text-gray-400">▼</span>'}</summary><div class="${panelCls} rounded-lg border border-gray-200 bg-white py-1 shadow-xl text-xs"><a href="pet-profile.html?id=${p.id}" class="block w-full px-3 py-2.5 text-left font-semibold text-gray-900 hover:bg-gray-50 border-b border-gray-100">View profile</a>${consultRow}<hr class="my-0.5 border-gray-100"><button type="button" class="block w-full text-left px-3 py-2 text-gray-600 hover:bg-gray-50" onclick="openForm(${p.id})">Edit record</button><button type="button" class="block w-full text-left px-3 py-2 text-gray-600 hover:bg-gray-50" onclick="printPetProfile(${p.id})">Print PDF</button><button type="button" class="block w-full text-left px-3 py-2 text-red-600 hover:bg-red-50" onclick="delPet(${p.id})">Delete</button></div></details>`;
     }
 
     function speciesMatchesMulti(p) {
@@ -351,12 +351,14 @@
       const gridBtn = document.getElementById('view-grid');
       const listBtn = document.getElementById('view-list');
       if (gridBtn && listBtn) {
+        const on = 'p-1.5 rounded-lg border border-[var(--soft-teal)] bg-[var(--soft-teal)] text-white';
+        const off = 'p-1.5 rounded-lg border border-[var(--bp-border)] text-gray-700 hover:bg-gray-50';
         if (mode === 'grid') {
-          gridBtn.className = 'px-3 py-2 rounded-lg border-2 border-[var(--soft-teal)] bg-[var(--soft-teal)] text-white font-medium transition-all duration-200 shadow-sm';
-          listBtn.className = 'px-3 py-2 rounded-lg border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-50 hover:border-gray-400 transition-all duration-200';
+          gridBtn.className = on;
+          listBtn.className = off;
         } else {
-          listBtn.className = 'px-3 py-2 rounded-lg border-2 border-[var(--soft-teal)] bg-[var(--soft-teal)] text-white font-medium transition-all duration-200 shadow-sm';
-          gridBtn.className = 'px-3 py-2 rounded-lg border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-50 hover:border-gray-400 transition-all duration-200';
+          listBtn.className = on;
+          gridBtn.className = off;
         }
       }
       render();
@@ -365,63 +367,48 @@
     function renderCompactCard(p) {
       const photoBlock =
         typeof renderPetPhotoHtml === 'function'
-          ? renderPetPhotoHtml(p.photo, 'relative h-24 w-full shrink-0', 'object-cover w-full h-full')
-          : `<div class="relative h-24 w-full shrink-0 bg-slate-200"></div>`;
-      const breed = p.breed ? String(p.breed) : '';
+          ? renderPetPhotoHtml(p.photo, 'relative h-28 w-full shrink-0', 'object-cover w-full h-full')
+          : `<div class="relative h-28 w-full shrink-0 bg-slate-200"></div>`;
+      const breed = p.breed ? String(p.breed) : (p.species || '');
       const owner = p._ownerName || p.owner || '';
       const nm = p.name || 'Unnamed';
-      const ageDisp = typeof window.formatPetAge === "function" ? window.formatPetAge(p) || "—" : p.age != null && String(p.age).trim() !== "" ? String(p.age) : "—";
-      const speciesChip = p.species
-        ? `<span class="bp-chip bp-chip--teal">${String(p.species).replace(/</g, '&lt;')}</span>`
-        : '';
-      const vaccDue = (p._badges || []).some((b) => b.lbl === 'Vaccination due');
-      const vaccChip = vaccDue ? `<span class="bp-chip bp-chip--amber">Vacc due</span>` : '';
-      const lastVisit = p._lastVisit
-        ? `<div class="bp-pet-meta-line"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>Last visit ${String(p._lastVisit).slice(0, 10)}</div>`
-        : `<div class="bp-pet-meta-line"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>No visits recorded</div>`;
+      const ageDisp = typeof window.formatPetAge === "function" ? window.formatPetAge(p) || "" : p.age != null && String(p.age).trim() !== "" ? String(p.age) : "";
+      const metaBits = [breed, ageDisp].filter(Boolean).join(' · ');
       return `
-<div class="bp-pet-card relative flex h-full min-h-[180px] flex-col overflow-visible group cursor-pointer" title="Open pet profile" onclick="viewPet(${p.id})">
-  <div class="relative h-24 shrink-0 w-full overflow-hidden rounded-t-[7px]">
-    ${photoBlock}
-    ${badgesHtml(p._badges)}
+<div class="bp-pet-card relative flex h-full flex-col overflow-visible group cursor-pointer" title="Open pet profile" onclick="viewPet(${p.id})">
+  <div class="relative h-28 shrink-0 w-full rounded-t-[7px]">
+    <div class="absolute inset-0 overflow-hidden rounded-t-[7px]">
+      ${photoBlock}
+      ${badgesHtml(p._badges)}
+    </div>
+    <div class="absolute bottom-1.5 right-1.5 z-30" onclick="event.stopPropagation()">${cardCareMenuHtml(p, 'card')}</div>
   </div>
-  <div class="flex flex-1 flex-col px-3 pt-2.5 pb-1 min-h-0">
-    <h4 class="truncate text-sm font-semibold text-[#101828]">${nm}</h4>
-    ${owner ? `<p class="truncate text-xs text-[#667085] mt-0.5">${owner}</p>` : '<p class="text-xs text-[#98a2b3] mt-0.5">No owner</p>'}
-    ${breed ? `<p class="truncate text-xs text-[#667085]">${breed}</p>` : ''}
-    <div class="bp-pet-meta">${speciesChip}${vaccChip}</div>
-    <p class="text-[11px] text-[#667085] mt-1"><span class="text-[#98a2b3]">Age</span> ${ageDisp}</p>
-    ${lastVisit}
+  <div class="flex flex-1 flex-col px-3 py-2.5 min-h-0">
+    <h4 class="truncate text-sm font-semibold text-[var(--bp-text)] leading-snug">${nm}</h4>
+    ${p.petCode ? `<p class="truncate text-xs font-medium text-[var(--bp-blue-700,#1D5FA7)] mt-0.5 leading-snug" title="Unique Pet ID">${p.petCode}</p>` : ''}
+    <p class="truncate text-sm text-[var(--bp-text-secondary)] mt-0.5 leading-snug">${owner || 'No owner'}</p>
+    ${metaBits ? `<p class="truncate text-sm text-[var(--bp-text-muted)] mt-1 leading-snug">${metaBits}</p>` : ''}
   </div>
-  ${cardCareMenuHtml(p, 'grid')}
 </div>`;
     }
 
     function renderListRow(p) {
       const photoBlock =
         typeof renderPetPhotoHtml === 'function'
-          ? renderPetPhotoHtml(p.photo, 'relative h-11 w-11 shrink-0 rounded-md overflow-hidden', 'object-cover w-full h-full')
-          : `<div class="relative h-11 w-11 shrink-0 rounded-md bg-[var(--soft-teal)]"></div>`;
-      const ageDisp = typeof window.formatPetAge === "function" ? window.formatPetAge(p) || "—" : p.age != null && String(p.age).trim() !== "" ? `${p.age}` : "—";
-      const breedDisp = p.breed ? String(p.breed) : '—';
-      const vacc = typeof resolvePetLastVaccination === 'function' ? resolvePetLastVaccination(p) : null;
-      const vaccDisp = vacc && (vacc.place || vacc.vet)
-        ? `${vacc.place || '—'}${vacc.vet ? ' · ' + vacc.vet : ''}`
-        : (vacc?.date || '—');
+          ? renderPetPhotoHtml(p.photo, 'relative h-10 w-10 shrink-0 rounded-lg overflow-hidden', 'object-cover w-full h-full')
+          : `<div class="relative h-10 w-10 shrink-0 rounded-lg bg-[var(--soft-teal)]"></div>`;
       return `
-<div class="flex items-center gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2.5 hover:border-[var(--soft-teal)]/40 cursor-pointer" title="Open pet profile" onclick="viewPet(${p.id})">
-  <div class="relative h-11 w-11 shrink-0">
+<div class="flex items-center gap-3 rounded-xl border border-[var(--bp-border)] bg-white px-3 py-2.5 hover:border-[var(--soft-teal)]/35 hover:bg-[var(--bp-blue-50)]/40 cursor-pointer transition-colors" title="Open pet profile" onclick="viewPet(${p.id})">
+  <div class="relative shrink-0">
     ${photoBlock}
     ${p._badges && p._badges.length ? `<span class="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" title="Needs attention"></span>` : ''}
   </div>
-  <div class="min-w-0 flex-1 grid grid-cols-12 gap-2 items-center text-sm">
-    <div class="col-span-12 sm:col-span-2 font-semibold text-gray-900 truncate">${p.name || 'Unnamed'}</div>
-    <div class="col-span-6 sm:col-span-2 text-xs text-gray-600 truncate">${p._ownerName || '—'}</div>
-    <div class="col-span-6 sm:col-span-2 text-xs text-gray-600 truncate">${breedDisp}</div>
-    <div class="col-span-4 sm:col-span-1 text-xs text-gray-500">${ageDisp}</div>
-    <div class="col-span-12 sm:col-span-3 text-[11px] text-gray-500 truncate" title="${String(vaccDisp).replace(/"/g, '&quot;')}">${vaccDisp}</div>
-    <div class="col-span-12 sm:col-span-2 flex justify-end">${cardCareMenuHtml(p, 'list')}</div>
+  <div class="min-w-0 flex-1">
+    <div class="text-sm font-semibold text-[var(--bp-text)] truncate leading-snug">${p.name || 'Unnamed'}</div>
+    <div class="text-xs font-medium text-[var(--bp-blue-700,#1D5FA7)] truncate mt-0.5 leading-snug">${p.petCode || ''}</div>
+    <div class="text-sm text-[var(--bp-text-secondary)] truncate mt-0.5 leading-snug">${p._ownerName || '—'}</div>
   </div>
+  <div class="shrink-0">${cardCareMenuHtml(p, 'list')}</div>
 </div>`;
     }
 
@@ -471,7 +458,8 @@
 
         if (term) {
           rowsData = rowsData.filter((p) => {
-            const blob = [p.name, p.breed, p.species, p._ownerName, String(p.age || '')].join(' ').toLowerCase();
+            const ageLabel = typeof window.formatPetAge === 'function' ? window.formatPetAge(p) : '';
+            const blob = [p.petCode, p.name, p.breed, p.species, p._ownerName, ageLabel, String(p.age || ''), String(p.ageDisplay || '')].join(' ').toLowerCase();
             return blob.includes(term);
           });
         }
@@ -615,137 +603,13 @@
           ? renderPetPhotoHtml(editing?.photo, 'w-full h-full', 'object-cover w-full h-full')
           : `<div class="w-full h-full bg-[var(--soft-teal)]" aria-hidden="true"></div>`;
 
-      modalRoot.innerHTML=`
-        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50" onclick="if(event.target===this) closeModal()">
-          <div class="bg-white rounded-2xl w-full max-w-4xl p-6 lg:p-8 flex flex-col max-h-[90vh] shadow-2xl">
-            <div class="flex items-center justify-between mb-6">
-              <h3 class="text-2xl font-semibold text-gray-800">${editing?'Edit':'Add'} Pet</h3>
-              <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 transition-colors">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                </svg>
-              </button>
-            </div>
-            <div class="flex-1 overflow-y-auto pr-2">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              ${field('name','Pet Name',editing?.name)}
-              ${selectField('species','Species',editing?.species||'',['','Canine','Feline'])}
-              <label class="text-sm font-medium text-gray-700">Breed
-                <select id="f_breed" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all" ${editing?.species?'' : 'disabled'}></select>
-              </label>
-              <label id="wrap_breedOther" class="text-sm font-medium text-gray-700 hidden">Breed (Others)
-                <input id="f_breedOther" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all" placeholder="Enter breed">
-              </label>
-              ${selectField('gender','Gender',editing?.gender||'Female',['Female','Male'])}
-              ${ageFieldHtml(editing)}
-              ${field('microchip','Microchip ID', editing?.microchip || '')}
-              <p class="text-xs text-gray-500 -mt-2 md:col-span-2">Type the microchip number manually. USB barcode scanners paste here like a keyboard (no special setup).</p>
-              ${field('color','Color',editing?.color || '')}
-              <label class="text-sm font-medium text-gray-700">Weight (kg)
-                <input id="f_weight" type="text" inputmode="decimal" autocomplete="off" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all" placeholder="e.g. 12.5" value="${weightKgDisplay(editing?.weight)}">
-                <span class="text-xs text-gray-500 mt-1 block">Numbers only; weight is always stored in kilograms.</span>
-              </label>
-              ${field('dateOfBirth','Date of birth', dobVal, 'date')}
-              <div class="md:col-span-2 border-2 border-gray-200 rounded-lg p-4 bg-gray-50/50">
-                <div class="flex items-center justify-between mb-3">
-                  <div class="text-sm font-medium text-gray-700">Owner</div>
-                  <select id="ownerMode" class="border-2 border-gray-300 rounded-lg p-2 text-sm focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all">
-                    <option value="create" ${editing?.ownerId ? '' : 'selected'}>Create new</option>
-                    <option value="select" ${editing?.ownerId ? 'selected' : ''}>Select existing</option>
-                  </select>
-                </div>
-                <div id="ownerSelect" class="${editing?.ownerId ? '' : 'hidden'}">
-                  <input id="f_ownerSearch" class="w-full border-2 border-gray-300 rounded-lg p-2.5 mb-2 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all" placeholder="Search name or phone">
-                  <div id="ownerResults" class="max-h-32 overflow-auto border-2 border-gray-200 rounded-lg"></div>
-                </div>
-                <div id="ownerCreate" class="grid grid-cols-1 md:grid-cols-2 gap-3 ${editing?.ownerId ? 'hidden' : ''}">
-                  ${field('ownerName','Full Name','')}
-                  ${field('ownerPhone','Phone','')}
-                  ${field('ownerEmail','Email','', 'email')}
-                  <label class="text-sm font-medium text-gray-700 md:col-span-2">Address<input id="f_ownerAddress" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all"></label>
-                </div>
-              </div>
-              <label class="text-sm font-medium text-gray-700 md:col-span-2">Home Address
-                <input id="f_address" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 bg-gray-50 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all" value="${editing?.address??''}" readonly>
-                <span class="text-xs text-gray-500 mt-1 block">Auto-copied from owner information</span>
-              </label>
-              <div class="col-span-1 md:col-span-2">
-                <div class="text-sm font-medium text-gray-700 mb-2">Photo</div>
-                <div class="flex flex-wrap items-start gap-4">
-                  <div id="photoPreview" class="relative w-32 h-32 shrink-0 rounded-xl border-2 border-gray-200 overflow-hidden shadow-sm">
-                    ${initialPhotoSlot}
-                  </div>
-                  <div class="flex min-w-0 flex-1 flex-col gap-2">
-                    <input id="photoInput" type="file" accept="image/*" class="hidden">
-                    <div class="flex flex-wrap gap-2">
-                      <button type="button" id="photoChooseBtn" class="px-3 py-2 rounded-lg border-2 border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50">Choose from files</button>
-                      <button type="button" id="photoWebcamBtn" class="px-3 py-2 rounded-lg border-2 border-[var(--soft-teal)] text-sm font-semibold text-[var(--soft-teal)] hover:bg-blue-50">Use webcam</button>
-                    </div>
-                    <p class="text-xs text-gray-500">Upload a file or capture with your camera.</p>
-                  </div>
-                </div>
-              </div>
+      const isEdit = !!editing;
+      const inp = isEdit ? 'p-3' : 'px-3 py-2';
+      const fieldCls = `w-full border border-[var(--bp-border)] bg-white mt-1 rounded-lg ${inp} text-sm text-[var(--bp-text)] placeholder:text-[var(--bp-text-muted)] focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/15 outline-none transition-all`;
+      function field(id,label,val='',type='text'){return `<label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)]">${label}<input id="f_${id}" type="${type}" value="${val??''}" class="${fieldCls}"></label>`;}
+      function selectField(id,label,selected,options){const opts=options.map(o=>`<option ${o===selected?'selected':''}>${o}</option>`).join('');return `<label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)]">${label}<select id="f_${id}" class="${fieldCls}">${opts}</select></label>`;}
 
-              <div class="md:col-span-2 border-2 border-sky-100 rounded-xl p-4 bg-sky-50/40 mt-2">
-                <h4 class="text-sm font-semibold text-[var(--soft-teal)] uppercase tracking-wide mb-1">Health profile &amp; last vaccination</h4>
-                <p class="text-xs text-gray-500 mb-4">Capture allergies, medications, and the most recent vaccination while talking with the owner.</p>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <label class="text-sm font-medium text-gray-700">Last vaccination date
-                    <input id="f_lastVaccDate" type="date" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all" value="${lastVaccVal}">
-                  </label>
-                  <label class="text-sm font-medium text-gray-700">Place vaccinated
-                    <input id="f_lastVaccPlace" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all" value="${escFormVal(editing?.lastVaccinationPlace || '')}" placeholder="Clinic name">
-                  </label>
-                  <label class="text-sm font-medium text-gray-700">Veterinarian
-                    <input id="f_lastVaccVet" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all" value="${escFormVal(editing?.lastVaccinationVet || '')}" placeholder="Dr. name">
-                  </label>
-                  <label class="text-sm font-medium text-gray-700 md:col-span-2">Known allergies
-                    <input id="f_allergies" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all" value="${escFormVal(editing?.allergies || '')}" placeholder="e.g. chicken, penicillin">
-                  </label>
-                  <label class="text-sm font-medium text-gray-700">Chronic conditions
-                    <input id="f_chronic" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all" value="${escFormVal(editing?.chronicConditions || '')}">
-                  </label>
-                  <label class="text-sm font-medium text-gray-700 md:col-span-3">Long-term medications
-                    <textarea id="f_meds" rows="2" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all" placeholder="Current medications or preventatives">${escFormVal(editing?.knownMedications || '')}</textarea>
-                  </label>
-                </div>
-              </div>
-
-              <div class="md:col-span-2 border-2 border-gray-200 rounded-xl p-4 bg-white mt-2">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div>
-                    <h4 class="text-sm font-semibold text-gray-800">Medical history records</h4>
-                    <p class="text-xs text-gray-500 mt-0.5">Add vaccination history, clinical notes, diagnostics, and external clinic documents.</p>
-                  </div>
-                  ${editing?.id ? `<button type="button" id="pfAddRecordBtn" class="text-xs font-semibold rounded-md border border-[var(--soft-teal)] text-[var(--soft-teal)] px-3 py-1.5 hover:bg-[var(--soft-teal)] hover:text-white">+ Add record</button>` : ''}
-                </div>
-                <div id="pfMedQuickAdd" class="${editing?.id ? 'hidden' : ''} border border-dashed border-gray-300 rounded-lg p-4 mb-3 bg-gray-50/50">
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <label class="text-sm text-gray-600 md:col-span-2">Record type
-                      <select id="pf_mr_type" class="w-full border border-gray-300 rounded-lg p-2.5 mt-1 text-sm">
-                        <option value="VACCINATION">Vaccination history</option>
-                        <option value="CLINICAL_NOTE">Clinical notes</option>
-                        <option value="DIAGNOSTIC">Diagnostic &amp; test results</option>
-                        <option value="MEDICATION">Medications &amp; preventatives</option>
-                        <option value="SURGERY">Surgical history</option>
-                        <option value="EXTERNAL_DOCUMENT">External clinic document</option>
-                      </select>
-                    </label>
-                    <label class="text-sm text-gray-600">Date<input id="pf_mr_date" type="date" class="w-full border border-gray-300 rounded-lg p-2.5 mt-1 text-sm"></label>
-                    <label class="text-sm text-gray-600">Title<input id="pf_mr_title" class="w-full border border-gray-300 rounded-lg p-2.5 mt-1 text-sm" placeholder="e.g. Rabies booster"></label>
-                    <label class="text-sm text-gray-600">Source clinic<input id="pf_mr_clinic" class="w-full border border-gray-300 rounded-lg p-2.5 mt-1 text-sm" placeholder="External clinic"></label>
-                    <label class="text-sm text-gray-600">Veterinarian<input id="pf_mr_vet" class="w-full border border-gray-300 rounded-lg p-2.5 mt-1 text-sm"></label>
-                    <label class="text-sm text-gray-600 pf-vacc-only">Vaccine type<input id="pf_mr_vaccine" class="w-full border border-gray-300 rounded-lg p-2.5 mt-1 text-sm" placeholder="Rabies, 5-in-1"></label>
-                    <label class="text-sm text-gray-600 pf-vacc-only">Next due date<input id="pf_mr_nextdue" type="date" class="w-full border border-gray-300 rounded-lg p-2.5 mt-1 text-sm"></label>
-                    <label class="text-sm text-gray-600 md:col-span-2">Notes<textarea id="pf_mr_notes" rows="2" class="w-full border border-gray-300 rounded-lg p-2.5 mt-1 text-sm" placeholder="Details from owner or external records"></textarea></label>
-                  </div>
-                  <button type="button" id="pfAddPendingBtn" class="mt-3 text-sm font-semibold text-[var(--soft-teal)] hover:underline">+ Add to medical history list</button>
-                </div>
-                <div id="pfMedPendingList" class="space-y-2 mb-3"></div>
-                <div id="pfMedExistingList" class="space-y-4 text-sm"></div>
-              </div>
-            </div>
-            </div>
+      const webcamOverlay = `
             <div id="webcamCaptureRoot" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4" aria-hidden="true">
               <div class="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="webcamTitle">
                 <div class="mb-3 flex items-center justify-between gap-2">
@@ -756,20 +620,211 @@
                 <canvas id="webcamCanvas" class="hidden"></canvas>
                 <p id="webcamErr" class="mt-2 hidden text-sm text-red-600"></p>
                 <div class="mt-4 flex flex-wrap justify-end gap-2">
-                  <button type="button" id="webcamCancelBtn" class="px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50">Cancel</button>
-                  <button type="button" id="webcamSnapBtn" class="px-4 py-2 rounded-lg bg-[var(--soft-teal)] text-sm font-semibold text-white hover:brightness-95">Capture</button>
+                  <button type="button" id="webcamCancelBtn" class="bp-btn-secondary">Cancel</button>
+                  <button type="button" id="webcamSnapBtn" class="bp-btn-primary">Capture</button>
+                </div>
+              </div>
+            </div>`;
+
+      const ageParsed = parseAgeForForm(editing);
+      const addPetForm = `
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 z-50" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl w-full max-w-[720px] overflow-hidden border border-[var(--bp-border)]">
+            <div class="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-[var(--bp-border)] bg-gradient-to-r from-[var(--bp-blue-50)] to-white">
+              <div>
+                <h3 class="text-xl font-semibold text-[var(--bp-text)] tracking-tight">Add Pet</h3>
+              </div>
+              <button type="button" onclick="closeModal()" class="rounded-lg p-2 text-[var(--bp-text-muted)] hover:bg-white hover:text-[var(--bp-text)] transition-colors" aria-label="Close">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+              </button>
+            </div>
+
+            <div class="px-6 py-5">
+              <div class="grid grid-cols-1 sm:grid-cols-[132px_minmax(0,1fr)] gap-5">
+                <div class="flex sm:flex-col gap-3 items-center sm:items-stretch">
+                  <div id="photoPreview" class="relative w-24 h-24 sm:w-full sm:aspect-square shrink-0 rounded-2xl border border-[var(--bp-border)] overflow-hidden bg-[var(--bp-blue-50)] shadow-sm">
+                    ${initialPhotoSlot}
+                  </div>
+                  <div class="flex flex-col gap-2 w-full min-w-0">
+                    <input id="photoInput" type="file" accept="image/*" class="hidden">
+                    <button type="button" id="photoChooseBtn" class="w-full px-2.5 py-2 rounded-lg border border-[var(--bp-border)] text-xs font-semibold text-[var(--bp-text)] hover:bg-[var(--bp-bg)]">Upload</button>
+                    <button type="button" id="photoWebcamBtn" class="w-full px-2.5 py-2 rounded-lg border border-[var(--soft-teal)] text-xs font-semibold text-[var(--soft-teal)] hover:bg-[var(--bp-blue-50)]">Webcam</button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-3 min-w-0">
+                  ${field('name','Pet Name',editing?.name)}
+                  ${selectField('species','Species',editing?.species||'',['','Canine','Feline'])}
+                  <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)]">Breed
+                    <select id="f_breed" class="${fieldCls}" ${editing?.species?'' : 'disabled'}></select>
+                  </label>
+                  <label id="wrap_breedOther" class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)] hidden">Breed (Others)
+                    <input id="f_breedOther" class="${fieldCls}" placeholder="Enter breed">
+                  </label>
+                  ${selectField('gender','Gender',editing?.gender||'Female',['Female','Male'])}
+                  <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)]">Age
+                    <div class="flex gap-1.5 mt-1">
+                      <input id="f_ageValue" type="number" min="0" step="0.1" placeholder="10" value="${ageParsed.value}" class="${fieldCls} !mt-0 min-w-0 flex-1">
+                      <select id="f_ageUnit" class="${fieldCls} !mt-0 w-[5.75rem] shrink-0 px-2">
+                        <option value="months" ${ageParsed.unit === 'months' ? 'selected' : ''}>Mo</option>
+                        <option value="years" ${ageParsed.unit === 'years' ? 'selected' : ''}>Yr</option>
+                        <option value="weeks" ${ageParsed.unit === 'weeks' ? 'selected' : ''}>Wk</option>
+                      </select>
+                    </div>
+                  </label>
+                  ${field('color','Color',editing?.color || '')}
+                  <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)]">Weight (kg)
+                    <input id="f_weight" type="text" inputmode="decimal" autocomplete="off" class="${fieldCls}" placeholder="e.g. 12.5" value="${weightKgDisplay(editing?.weight)}">
+                  </label>
+                  ${field('dateOfBirth','Date of birth', dobVal, 'date')}
+                </div>
+              </div>
+
+              <div class="mt-5 rounded-xl border border-[var(--bp-border)] bg-[var(--bp-bg)]/70 p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div class="text-sm font-semibold text-[var(--bp-text)]">Owner</div>
+                  <div class="inline-flex rounded-lg border border-[var(--bp-border)] bg-white p-0.5 text-xs font-semibold">
+                    <button type="button" data-owner-mode="create" class="owner-mode-btn px-3 py-1.5 rounded-md ${editing?.ownerId ? 'text-[var(--bp-text-secondary)]' : 'bg-[var(--soft-teal)] text-white'}">New</button>
+                    <button type="button" data-owner-mode="select" class="owner-mode-btn px-3 py-1.5 rounded-md ${editing?.ownerId ? 'bg-[var(--soft-teal)] text-white' : 'text-[var(--bp-text-secondary)]'}">Existing</button>
+                  </div>
+                  <select id="ownerMode" class="hidden">
+                    <option value="create" ${editing?.ownerId ? '' : 'selected'}>Create new</option>
+                    <option value="select" ${editing?.ownerId ? 'selected' : ''}>Select existing</option>
+                  </select>
+                </div>
+                <div id="ownerSelect" class="${editing?.ownerId ? '' : 'hidden'}">
+                  <input id="f_ownerSearch" class="${fieldCls}" placeholder="Search name or phone">
+                  <div id="ownerResults" class="mt-2 max-h-24 overflow-auto rounded-lg border border-[var(--bp-border)] bg-white"></div>
+                </div>
+                <div id="ownerCreate" class="grid grid-cols-1 sm:grid-cols-2 gap-3 ${editing?.ownerId ? 'hidden' : ''}">
+                  ${field('ownerName','Full Name','')}
+                  ${field('ownerPhone','Phone','')}
+                  ${field('ownerEmail','Email','', 'email')}
+                  <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)] sm:col-span-2">Address
+                    <input id="f_ownerAddress" class="${fieldCls}">
+                  </label>
                 </div>
               </div>
             </div>
-            <div class="mt-6 flex justify-end gap-3 border-t pt-4">
-              <button class="px-5 py-2.5 border-2 border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-50 hover:border-gray-400 transition-all duration-200" onclick="closeModal()">Cancel</button>
-              <button class="px-6 py-2.5 rounded-lg bg-gradient-to-r from-[var(--soft-teal)] to-[#158a8a] text-white font-semibold hover:from-[#158a8a] hover:to-[var(--soft-teal)] shadow-md hover:shadow-lg transition-all duration-200" onclick="savePet(${editing?.id||''})">Save</button>
+
+            ${webcamOverlay}
+            <div class="flex justify-end gap-2 px-6 py-4 border-t border-[var(--bp-border)] bg-[var(--bp-bg)]/40">
+              <button type="button" class="bp-btn-secondary" onclick="closeModal()">Cancel</button>
+              <button type="button" class="bp-btn-primary" onclick="savePet()">Save pet</button>
             </div>
           </div>
         </div>`;
 
-      function field(id,label,val='',type='text'){return `<label class="text-sm font-medium text-gray-700">${label}<input id="f_${id}" type="${type}" value="${val??''}" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all"></label>`;}
-      function selectField(id,label,selected,options){const opts=options.map(o=>`<option ${o===selected?'selected':''}>${o}</option>`).join('');return `<label class="text-sm font-medium text-gray-700">${label}<select id="f_${id}" class="w-full border-2 border-gray-300 mt-1 rounded-lg p-3 focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all">${opts}</select></label>`;}
+      const editPetForm = `
+        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl w-full max-w-4xl p-6 lg:p-8 max-h-[90vh] flex flex-col shadow-2xl">
+            <div class="flex items-center justify-between mb-6">
+              <h3 class="text-2xl font-semibold text-gray-800">Edit Pet</h3>
+              <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+              </button>
+            </div>
+            <div class="flex-1 overflow-y-auto pr-2">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${field('name','Pet Name',editing?.name)}
+              ${selectField('species','Species',editing?.species||'',['','Canine','Feline'])}
+              <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)]">Breed
+                <select id="f_breed" class="${fieldCls}" ${editing?.species?'' : 'disabled'}></select>
+              </label>
+              <label id="wrap_breedOther" class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)] hidden">Breed (Others)
+                <input id="f_breedOther" class="${fieldCls}" placeholder="Enter breed">
+              </label>
+              ${selectField('gender','Gender',editing?.gender||'Female',['Female','Male'])}
+              ${ageFieldHtml(editing)}
+              ${field('color','Color',editing?.color || '')}
+              <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)]">Weight (kg)
+                <input id="f_weight" type="text" inputmode="decimal" autocomplete="off" class="${fieldCls}" placeholder="e.g. 12.5" value="${weightKgDisplay(editing?.weight)}">
+                <span class="text-xs text-gray-500 mt-1 block normal-case tracking-normal font-normal">Numbers only; weight is always stored in kilograms.</span>
+              </label>
+              ${field('dateOfBirth','Date of birth', dobVal, 'date')}
+              <div class="md:col-span-2 border border-[var(--bp-border)] rounded-xl p-4 bg-[var(--bp-bg)]/60">
+                <div class="flex items-center justify-between mb-3">
+                  <div class="text-sm font-semibold text-gray-800">Owner</div>
+                  <select id="ownerMode" class="border border-[var(--bp-border)] rounded-lg p-2 text-sm focus:border-[var(--soft-teal)] focus:ring-2 focus:ring-[var(--soft-teal)]/20 outline-none transition-all">
+                    <option value="create" ${editing?.ownerId ? '' : 'selected'}>Create new</option>
+                    <option value="select" ${editing?.ownerId ? 'selected' : ''}>Select existing</option>
+                  </select>
+                </div>
+                <div id="ownerSelect" class="${editing?.ownerId ? '' : 'hidden'}">
+                  <input id="f_ownerSearch" class="${fieldCls}" placeholder="Search name or phone">
+                  <div id="ownerResults" class="mt-2 max-h-32 overflow-auto border border-[var(--bp-border)] rounded-lg bg-white"></div>
+                </div>
+                <div id="ownerCreate" class="grid grid-cols-1 md:grid-cols-2 gap-3 ${editing?.ownerId ? 'hidden' : ''}">
+                  ${field('ownerName','Full Name','')}
+                  ${field('ownerPhone','Phone','')}
+                  ${field('ownerEmail','Email','', 'email')}
+                  <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)] md:col-span-2">Address<input id="f_ownerAddress" class="${fieldCls}"></label>
+                </div>
+              </div>
+              <div class="col-span-1 md:col-span-2">
+                <div class="text-sm font-semibold text-gray-800 mb-2">Photo</div>
+                <div class="flex flex-wrap items-start gap-4">
+                  <div id="photoPreview" class="relative w-32 h-32 shrink-0 rounded-xl border border-[var(--bp-border)] overflow-hidden shadow-sm">
+                    ${initialPhotoSlot}
+                  </div>
+                  <div class="flex min-w-0 flex-1 flex-col gap-2">
+                    <input id="photoInput" type="file" accept="image/*" class="hidden">
+                    <div class="flex flex-wrap gap-2">
+                      <button type="button" id="photoChooseBtn" class="bp-btn-secondary">Choose from files</button>
+                      <button type="button" id="photoWebcamBtn" class="bp-btn-primary">Use webcam</button>
+                    </div>
+                    <p class="text-xs text-gray-500">Upload a file or capture with your camera.</p>
+                  </div>
+                </div>
+              </div>
+              <div class="md:col-span-2 border border-sky-100 rounded-xl p-4 bg-sky-50/40 mt-2">
+                <h4 class="text-sm font-semibold text-[var(--soft-teal)] uppercase tracking-wide mb-1">Health profile &amp; last vaccination</h4>
+                <p class="text-xs text-gray-500 mb-4">Capture allergies, medications, and the most recent vaccination while talking with the owner.</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)]">Last vaccination date
+                    <input id="f_lastVaccDate" type="date" class="${fieldCls}" value="${lastVaccVal}">
+                  </label>
+                  <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)]">Place vaccinated
+                    <input id="f_lastVaccPlace" class="${fieldCls}" value="${escFormVal(editing?.lastVaccinationPlace || '')}" placeholder="Clinic name">
+                  </label>
+                  <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)]">Veterinarian
+                    <input id="f_lastVaccVet" class="${fieldCls}" value="${escFormVal(editing?.lastVaccinationVet || '')}" placeholder="Dr. name">
+                  </label>
+                  <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)] md:col-span-2">Known allergies
+                    <input id="f_allergies" class="${fieldCls}" value="${escFormVal(editing?.allergies || '')}" placeholder="e.g. chicken, penicillin">
+                  </label>
+                  <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)]">Chronic conditions
+                    <input id="f_chronic" class="${fieldCls}" value="${escFormVal(editing?.chronicConditions || '')}">
+                  </label>
+                  <label class="block text-xs font-semibold uppercase tracking-wide text-[var(--bp-text-secondary)] md:col-span-3">Long-term medications
+                    <textarea id="f_meds" rows="2" class="${fieldCls}" placeholder="Current medications or preventatives">${escFormVal(editing?.knownMedications || '')}</textarea>
+                  </label>
+                </div>
+              </div>
+
+              <div class="md:col-span-2 border border-[var(--bp-border)] rounded-xl p-4 bg-white mt-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h4 class="text-sm font-semibold text-gray-800">Medical history records</h4>
+                    <p class="text-xs text-gray-500 mt-0.5">Add vaccination history, clinical notes, diagnostics, and external clinic documents.</p>
+                  </div>
+                  <button type="button" id="pfAddRecordBtn" class="text-xs font-semibold rounded-md border border-[var(--soft-teal)] text-[var(--soft-teal)] px-3 py-1.5 hover:bg-[var(--soft-teal)] hover:text-white">+ Add record</button>
+                </div>
+                <div id="pfMedExistingList" class="space-y-4 text-sm"></div>
+              </div>
+            </div>
+            </div>
+            ${webcamOverlay}
+            <div class="mt-6 pt-4 flex justify-end gap-3 border-t">
+              <button class="bp-btn-secondary" onclick="closeModal()">Cancel</button>
+              <button class="bp-btn-primary" onclick="savePet(${editing?.id||''})">Save</button>
+            </div>
+          </div>
+        </div>`;
+
+      modalRoot.innerHTML = isEdit ? editPetForm : addPetForm;
       function gv(k){return document.getElementById('f_'+k).value;}
 
       let previewObjectUrl = null;
@@ -893,12 +948,10 @@
         );
       });
 
-      const addressInput = document.getElementById('f_address');
       const ownerAddressInput = document.getElementById('f_ownerAddress');
+      let petHomeAddress = editing?.address || '';
       function setHomeAddress(val){
-        if(addressInput){
-          addressInput.value = val || '';
-        }
+        petHomeAddress = val || '';
       }
 
       // keyboard save/cancel
@@ -916,6 +969,19 @@
           e.target.value = v;
         });
       }
+
+      const dobInp = document.getElementById('f_dateOfBirth');
+      const ageValueInp = document.getElementById('f_ageValue');
+      const ageUnitInp = document.getElementById('f_ageUnit');
+      const fillAgeFromDob = () => {
+        if (!dobInp || !ageValueInp || !ageUnitInp) return;
+        if (typeof window.bayportAgeFromDob !== 'function') return;
+        const computed = window.bayportAgeFromDob(dobInp.value);
+        if (!computed) return;
+        ageValueInp.value = computed.value;
+        ageUnitInp.value = computed.unit;
+      };
+      dobInp?.addEventListener('change', fillAgeFromDob);
 
       // Species → Breed dependent dropdown
       const speciesEl = document.getElementById('f_species');
@@ -961,15 +1027,26 @@
         });
       }
 
-      ownerMode.addEventListener('change',()=>{
-        const m = ownerMode.value;
-        ownerSelect.classList.toggle('hidden', m!=='select');
-        ownerCreate.classList.toggle('hidden', m!=='create');
+      function applyOwnerMode(m){
+        if (!ownerMode) return;
+        ownerMode.value = m;
+        ownerSelect?.classList.toggle('hidden', m!=='select');
+        ownerCreate?.classList.toggle('hidden', m!=='create');
+        document.querySelectorAll('.owner-mode-btn').forEach((btn) => {
+          const active = btn.getAttribute('data-owner-mode') === m;
+          btn.classList.toggle('bg-[var(--soft-teal)]', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('text-[var(--bp-text-secondary)]', !active);
+        });
         if(m==='create'){
           setHomeAddress(ownerAddressInput?.value||'');
         } else {
           syncSelectedOwnerDetails();
         }
+      }
+      ownerMode?.addEventListener('change',()=> applyOwnerMode(ownerMode.value));
+      document.querySelectorAll('.owner-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => applyOwnerMode(btn.getAttribute('data-owner-mode') || 'create'));
       });
       // Prefill search results
       (async function initOwnerSection(){
@@ -1068,65 +1145,6 @@
       };
       ownerSearch.addEventListener('input', renderOwnerSearch);
 
-      const pendingMedRecords = [];
-      const pfMrDate = document.getElementById('pf_mr_date');
-      if (pfMrDate && !pfMrDate.value) pfMrDate.value = new Date().toISOString().slice(0, 10);
-
-      function togglePfVaccFields() {
-        const isVacc = document.getElementById('pf_mr_type')?.value === 'VACCINATION';
-        document.querySelectorAll('.pf-vacc-only').forEach((el) => {
-          el.classList.toggle('hidden', !isVacc);
-        });
-      }
-      document.getElementById('pf_mr_type')?.addEventListener('change', togglePfVaccFields);
-      togglePfVaccFields();
-
-      function renderPendingMedList() {
-        const el = document.getElementById('pfMedPendingList');
-        if (!el) return;
-        if (!pendingMedRecords.length) {
-          el.innerHTML = '';
-          return;
-        }
-        const labels = (typeof MedicalHistory !== 'undefined' && MedicalHistory.TYPE_LABEL) ? MedicalHistory.TYPE_LABEL : {};
-        el.innerHTML = pendingMedRecords.map((r, i) => `
-          <div class="flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm">
-            <span><strong>${labels[r.recordType] || r.recordType}</strong> — ${r.title || 'Untitled'}${r.recordDate ? ' · ' + r.recordDate : ''}</span>
-            <button type="button" class="text-red-600 text-xs font-semibold hover:underline" data-pending-idx="${i}">Remove</button>
-          </div>`).join('');
-        el.querySelectorAll('[data-pending-idx]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            pendingMedRecords.splice(Number(btn.dataset.pendingIdx), 1);
-            renderPendingMedList();
-          });
-        });
-      }
-
-      document.getElementById('pfAddPendingBtn')?.addEventListener('click', () => {
-        const recordType = document.getElementById('pf_mr_type')?.value || 'CLINICAL_NOTE';
-        const title = (document.getElementById('pf_mr_title')?.value || '').trim();
-        if (!title) { alert('Please enter a title for the medical record'); return; }
-        const payload = {
-          recordType,
-          recordDate: document.getElementById('pf_mr_date')?.value || null,
-          title,
-          sourceClinic: (document.getElementById('pf_mr_clinic')?.value || '').trim(),
-          veterinarian: (document.getElementById('pf_mr_vet')?.value || '').trim(),
-          description: (document.getElementById('pf_mr_notes')?.value || '').trim(),
-          externalRecord: true,
-        };
-        if (recordType === 'VACCINATION') {
-          payload.vaccineType = (document.getElementById('pf_mr_vaccine')?.value || '').trim();
-          payload.nextDueDate = document.getElementById('pf_mr_nextdue')?.value || null;
-        }
-        pendingMedRecords.push(payload);
-        renderPendingMedList();
-        document.getElementById('pf_mr_title').value = '';
-        document.getElementById('pf_mr_notes').value = '';
-        document.getElementById('pf_mr_vaccine').value = '';
-        document.getElementById('pf_mr_nextdue').value = '';
-      });
-
       async function refreshPetFormMedHistory(petId) {
         const wrap = document.getElementById('pfMedExistingList');
         if (!wrap || !petId || typeof MedicalHistory === 'undefined') return;
@@ -1212,25 +1230,37 @@
           color:cap(gv('color')),
           weight:(gv('weight')||'').trim(),
           dateOfBirth: readPetDobSave(),
-          microchip: (gv('microchip') || '').trim() || null,
+          microchip: prevPet?.microchip ?? null,
           owner:ownerName,
-          address:cap(addressInput?.value||''),
+          address:cap(petHomeAddress || ''),
           photo: window.USE_API ? (prevPet?.photo ?? null) : currentPhoto,
           ownerId,
-          allergies: (document.getElementById('f_allergies')?.value || '').trim(),
-          chronicConditions: (document.getElementById('f_chronic')?.value || '').trim(),
-          knownMedications: (document.getElementById('f_meds')?.value || '').trim(),
-          lastVaccinationDate: (document.getElementById('f_lastVaccDate')?.value || '').trim() || null,
-          lastVaccinationPlace: cap(document.getElementById('f_lastVaccPlace')?.value || ''),
-          lastVaccinationVet: cap(document.getElementById('f_lastVaccVet')?.value || ''),
+          allergies: (document.getElementById('f_allergies')?.value ?? prevPet?.allergies ?? '').trim(),
+          chronicConditions: (document.getElementById('f_chronic')?.value ?? prevPet?.chronicConditions ?? '').trim(),
+          knownMedications: (document.getElementById('f_meds')?.value ?? prevPet?.knownMedications ?? '').trim(),
+          lastVaccinationDate: (() => {
+            const el = document.getElementById('f_lastVaccDate');
+            if (el) return (el.value || '').trim() || null;
+            return prevPet?.lastVaccinationDate || null;
+          })(),
+          lastVaccinationPlace: (() => {
+            const el = document.getElementById('f_lastVaccPlace');
+            return cap(el ? el.value : (prevPet?.lastVaccinationPlace || ''));
+          })(),
+          lastVaccinationVet: (() => {
+            const el = document.getElementById('f_lastVaccVet');
+            return cap(el ? el.value : (prevPet?.lastVaccinationVet || ''));
+          })(),
         };
         let savedPetId = editId;
         try {
+          let createdPet = null;
           if (editId) {
             await repoUpdatePet({ ...base, id: Number(editId), procedures: prevPet?.procedures || [] }, window.USE_API ? lastRawFile : currentPhoto);
           } else {
-            const created = await repoAddPet({ ...base, procedures: [] }, window.USE_API ? lastRawFile : currentPhoto);
-            savedPetId = created?.id ?? savedPetId;
+            createdPet = await repoAddPet({ ...base, procedures: [] }, window.USE_API ? lastRawFile : currentPhoto);
+            savedPetId = createdPet?.id ?? savedPetId;
+            window.__lastCreatedPetCode = createdPet?.petCode || null;
           }
         } catch (e) {
           console.error(e);
@@ -1239,18 +1269,13 @@
           else alert(msg);
           return;
         }
-        if (savedPetId && pendingMedRecords.length && window.USE_API && Api.medicalRecords) {
-          for (const rec of pendingMedRecords) {
-            try {
-              await Api.medicalRecords.create(savedPetId, rec);
-            } catch (medErr) {
-              console.warn('Medical record save failed:', medErr);
-            }
-          }
-        }
         closeModal();
         if (typeof window.showToast === 'function') {
-          window.showToast(editId ? 'Profile updated successfully' : `Pet saved (ID ${savedPetId}) — synced to database`);
+          const code = window.__lastCreatedPetCode;
+          window.__lastCreatedPetCode = null;
+          window.showToast(editId
+            ? 'Profile updated successfully'
+            : (code ? `Pet registered — Pet ID ${code}` : `Pet saved — synced to database`));
         }
         render();
         if (savedPetId) viewPet(savedPetId);

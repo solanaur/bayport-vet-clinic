@@ -8,7 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/bayport-design.css?v=20261105c">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
   <link rel="stylesheet" href="assets/admin-dashboard.css">
   <style>:root{--soft-teal:#2563EB;--bp-blue:#2563EB;--bp-primary:#2563EB}</style>
 </head>
@@ -235,12 +235,6 @@
               </div>
               <p class="adm-kpi-trend" id="foTrendReminders">Upcoming</p>
             </div>
-          </div>
-          <div class="adm-quick-links">
-            <a href="appointments.html" class="adm-quick-link"><i data-lucide="calendar-plus"></i> Appointments</a>
-            <a href="billing.html" class="adm-quick-link"><i data-lucide="credit-card"></i> Billing &amp; POS</a>
-            <a href="inventory.html" class="adm-quick-link"><i data-lucide="package"></i> Inventory</a>
-            <a href="reminders.html" class="adm-quick-link"><i data-lucide="bell"></i> Reminders</a>
           </div>
           <div class="adm-grid-2">
             <section class="adm-card">
@@ -608,7 +602,9 @@
       const parts = [];
       if (pet.breed) parts.push(String(pet.breed).trim());
       if (pet.species) parts.push(String(pet.species).trim());
-      if (pet.age != null && pet.age !== "") parts.push(`${pet.age} yr`);
+      const ageLabel = typeof window.formatPetAge === "function" ? window.formatPetAge(pet) : "";
+      if (ageLabel) parts.push(ageLabel);
+      else if (pet.age != null && pet.age !== "" && Number(pet.age) > 0) parts.push(`${pet.age} yr`);
       return parts.join(" · ");
     }
 

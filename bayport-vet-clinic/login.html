@@ -5,7 +5,74 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Sign In - Bayport Veterinary Clinic</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/auth-pages.css?v=20261105a">
+  <link rel="stylesheet" href="assets/auth-pages.css?v=20261208f">
+  <style>
+    /* Flex field: icon + text share one border; icon cannot cover the text */
+    .auth-login-page .auth-input-wrap {
+      display: flex !important;
+      align-items: center !important;
+      gap: 10px !important;
+      min-height: 48px !important;
+      padding: 0 14px !important;
+      border: 1px solid #D0D7E2 !important;
+      border-radius: 10px !important;
+      background: #fff !important;
+      box-shadow: none !important;
+    }
+    .auth-login-page .auth-input-wrap:focus-within {
+      border-color: #1763B5 !important;
+      box-shadow: 0 0 0 3px rgba(23, 99, 181, 0.14) !important;
+    }
+    .auth-login-page .auth-input-wrap svg.auth-input-icon {
+      position: static !important;
+      left: auto !important;
+      top: auto !important;
+      transform: none !important;
+      flex: 0 0 18px !important;
+      width: 18px !important;
+      height: 18px !important;
+      color: #687586 !important;
+    }
+    .auth-login-page .auth-input-wrap input {
+      flex: 1 1 auto !important;
+      width: auto !important;
+      min-width: 0 !important;
+      height: 46px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      outline: none !important;
+      -webkit-appearance: none !important;
+      appearance: none !important;
+      font-size: 0.9375rem !important;
+      color: #263445 !important;
+    }
+    .auth-login-page .auth-input-wrap input:focus {
+      border: 0 !important;
+      box-shadow: none !important;
+      outline: none !important;
+    }
+    .auth-login-page .auth-input-wrap input:-webkit-autofill,
+    .auth-login-page .auth-input-wrap input:-webkit-autofill:focus {
+      -webkit-text-fill-color: #263445 !important;
+      box-shadow: 0 0 0 1000px #fff inset !important;
+      -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+    }
+    .auth-login-page .auth-toggle-pw {
+      position: static !important;
+      right: auto !important;
+      top: auto !important;
+      transform: none !important;
+      flex: 0 0 32px !important;
+      width: 32px !important;
+      height: 32px !important;
+    }
+  </style>
 </head>
 <body class="auth-body auth-login-page">
   <div class="auth-login-split">

@@ -8,7 +8,9 @@ import com.bayport.entity.Consultation;
 import com.bayport.entity.Pet;
 import com.bayport.entity.Procedure;
 import com.bayport.repository.ConsultationRepository;
+import com.bayport.repository.OwnerRepository;
 import com.bayport.repository.PetRepository;
+import com.bayport.repository.PrescriptionRepository;
 import com.bayport.repository.ProcedureRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,9 +40,15 @@ class ConsultationServiceTest {
     @Mock
     private PetRepository petRepository;
     @Mock
+    private OwnerRepository ownerRepository;
+    @Mock
+    private PrescriptionRepository prescriptionRepository;
+    @Mock
     private BayportService bayportService;
     @Mock
     private BillingService billingService;
+    @Mock
+    private PdfService pdfService;
     @InjectMocks
     private ConsultationService consultationService;
 

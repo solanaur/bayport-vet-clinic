@@ -6,23 +6,22 @@
   <title>Reminders - Bayport</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/bayport-design.css?v=20261105c">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
   <style>
     :root { --soft-teal: #0F5CC0; --bp-primary: #0F5CC0; }
     .reminders-page-header {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: 1rem 1.25rem;
-      min-height: 40px;
+      gap: 0.75rem 1rem;
     }
-    .reminders-page-header .bp-page-title {
-      line-height: 1;
-      min-height: 40px;
-      display: flex;
-      align-items: center;
-      margin: 0;
+    .reminders-page-header .bp-page-title { margin: 0; }
+    .reminders-page-desc {
+      margin: 0.25rem 0 0;
+      font-size: 13px;
+      color: var(--bp-text-secondary);
     }
     .reminders-page-actions {
       display: flex;
@@ -30,14 +29,121 @@
       align-items: center;
       gap: 0.5rem;
     }
-    .reminders-card {
+    .reminders-page-actions .bp-btn-secondary,
+    .reminders-page-actions .bp-btn-primary,
+    .reminders-page-actions a.bp-btn-secondary {
+      height: 36px;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .reminders-summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+    @media (max-width: 900px) {
+      .reminders-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .reminders-summary { grid-template-columns: 1fr; }
+    }
+    .reminders-summary-card {
+      background: #fff;
+      border: 1px solid var(--bp-border);
+      border-radius: 10px;
+      padding: 0.875rem 1rem;
       display: flex;
       flex-direction: column;
-      min-height: 320px;
-      height: 100%;
+      gap: 0.2rem;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
-    .reminders-card-body {
-      flex: 1;
+    .reminders-summary-card:hover {
+      border-color: #bfdbfe;
+    }
+    .reminders-summary-card.is-active {
+      border-color: #0F5CC0;
+      box-shadow: 0 0 0 1px rgba(15, 92, 192, 0.2);
+    }
+    .reminders-summary-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--bp-text-secondary);
+    }
+    .reminders-summary-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--bp-text);
+      letter-spacing: -0.02em;
+    }
+    .reminders-summary-card--pending .reminders-summary-value { color: #b45309; }
+    .reminders-summary-card--sent .reminders-summary-value { color: #047857; }
+    .reminders-summary-card--overdue .reminders-summary-value { color: #b91c1c; }
+    .rem-action-menu { position: relative; display: inline-flex; }
+    .rem-action-menu-panel {
+      display: none;
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      z-index: 40;
+      min-width: 220px;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+      padding: 0.35rem;
+    }
+    .rem-action-menu-panel.is-open { display: block; }
+    .rem-action-menu-panel button {
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      padding: 0.65rem 0.75rem;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #111827;
+      cursor: pointer;
+    }
+    .rem-action-menu-panel button:hover { background: #f3f8ff; }
+    .rem-action-menu-panel button.hidden { display: none; }
+    .rem-schedule-warn {
+      margin-top: 0.5rem;
+      font-size: 12px;
+      color: #b91c1c;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 0.5rem 0.65rem;
+    }
+    .rem-schedule-warn[hidden] { display: none; }
+    .bp-badge--overdue {
+      background: #fef2f2;
+      color: #b91c1c;
+    }
+    .reminders-columns {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (min-width: 1024px) {
+      .reminders-columns { grid-template-columns: 1fr 1fr; }
+    }
+    .reminders-card {
+      background: #fff;
+      border: 1px solid var(--bp-border);
+      border-radius: 10px;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
     }
@@ -46,55 +152,403 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      min-height: 48px;
-      padding: 0 1.25rem;
+      padding: 0.75rem 1rem;
       border-bottom: 1px solid var(--bp-border);
+      background: #fff;
+    }
+    .reminders-card-head-title {
       font-size: 14px;
       font-weight: 600;
       color: var(--bp-text);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
     }
-    .bp-panel-tint-blue .reminders-card-head { border-bottom-color: #dbeafe; background: rgba(243, 248, 255, 0.8); }
-    .bp-panel-tint-yellow .reminders-card-head { border-bottom-color: #fde68a; background: rgba(255, 251, 235, 0.85); }
-    .reminders-card-head-title { line-height: 1.25; }
+    .reminders-card-head-accent {
+      width: 3px;
+      height: 14px;
+      border-radius: 2px;
+      background: var(--bp-primary);
+      flex-shrink: 0;
+    }
+    .reminders-card-head-accent--general { background: #d97706; }
     .reminders-card-head-count {
-      font-size: 13px;
-      font-weight: 400;
-      line-height: 1.25;
+      font-size: 12px;
+      font-weight: 500;
       color: var(--bp-text-secondary);
       white-space: nowrap;
     }
+    .reminders-card-body {
+      display: flex;
+      flex-direction: column;
+    }
     .reminder-row {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: 1rem;
-      padding: 1rem 1.25rem;
-      border-bottom: 1px solid rgba(229, 231, 235, 0.9);
+      gap: 0.75rem 1rem;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid #f3f4f6;
     }
-    .bp-panel-tint-blue .reminder-row { border-bottom-color: #dbeafe; }
-    .bp-panel-tint-yellow .reminder-row { border-bottom-color: #fde68a; }
     .reminder-row:last-child { border-bottom: none; }
-    .reminder-row-actions {
+    .reminder-row-main {
       display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      flex-shrink: 0;
-    }
-    .reminder-row-actions button {
-      height: 32px;
-      padding: 0 12px;
-      font-size: 12px;
-      font-weight: 500;
-      border-radius: 8px;
-      white-space: nowrap;
-    }
-    .reminders-empty {
+      align-items: flex-start;
+      gap: 0.75rem;
+      min-width: 0;
       flex: 1;
+    }
+    .reminder-thumb {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #e5e7eb;
+      border: 1px solid #e5e7eb;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 2rem 1.25rem;
-      min-height: 200px;
+      color: #4b5563;
+      font-size: 12px;
+      font-weight: 600;
+      pointer-events: none;
+      cursor: default;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    .reminder-thumb:hover,
+    .reminder-thumb:focus,
+    .reminder-thumb:focus-within {
+      outline: none !important;
+      box-shadow: none !important;
+      border-color: #e5e7eb;
+    }
+    .reminder-thumb img,
+    .reminder-thumb [data-pet-photo-wrap],
+    .reminder-thumb [data-pet-photo-fallback] {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+      cursor: default;
+      outline: none !important;
+      box-shadow: none !important;
+      border: 0 !important;
+    }
+    .reminder-thumb [data-pet-photo-wrap] {
+      background: #e5e7eb !important;
+    }
+    .reminder-thumb [data-pet-photo-fallback] {
+      background: #e5e7eb !important;
+    }
+    .reminder-row-copy { min-width: 0; flex: 1; }
+    .reminder-row-title-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.4rem 0.5rem;
+    }
+    .reminder-row-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--bp-text);
+      line-height: 1.35;
+    }
+    .reminder-row-desc {
+      margin-top: 0.2rem;
+      font-size: 12px;
+      color: var(--bp-text-secondary);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .reminder-row-meta {
+      margin-top: 0.35rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.75rem;
+      font-size: 11px;
+      color: #9ca3af;
+    }
+    .reminder-row-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+    .reminder-row-actions button {
+      height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 7px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .reminder-btn-view {
+      border: 1px solid #e5e7eb;
+      background: #fff;
+      color: #374151;
+    }
+    .reminder-btn-view:hover { background: #f9fafb; }
+    .reminder-btn-send {
+      border: 1px solid #0F5CC0;
+      background: #fff;
+      color: #0F5CC0;
+    }
+    .reminder-btn-send:hover { background: #f3f8ff; }
+    .reminder-btn-delete {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #b42318;
+    }
+    .reminder-btn-delete:hover { background: #fef2f2; }
+    .bp-badge--scheduled {
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .bp-badge--failed {
+      background: var(--bp-red-100, #fee2e2);
+      color: var(--bp-red-700, #b91c1c);
+    }
+    .reminders-empty {
+      padding: 1.25rem 1rem;
+      text-align: center;
+    }
+    .reminders-empty p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--bp-text-secondary);
+    }
+    .rem-modal-shell {
+      background: #fff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 36rem;
+      max-height: min(90vh, 760px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid #e5e7eb;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.16);
+    }
+    .rem-modal-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid #e5e7eb;
+      flex-shrink: 0;
+    }
+    .rem-modal-header h3 {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: #111827;
+    }
+    .rem-modal-header p {
+      margin: 0.25rem 0 0;
+      font-size: 12px;
+      color: #6b7280;
+    }
+    .rem-modal-body {
+      padding: 1rem 1.25rem 1.25rem;
+      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+    }
+    .rem-modal-footer {
+      padding: 0.875rem 1.25rem;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    .rem-section + .rem-section {
+      margin-top: 1.15rem;
+      padding-top: 1.15rem;
+      border-top: 1px solid #f3f4f6;
+    }
+    .rem-section-title {
+      margin: 0 0 0.75rem;
+      font-size: 13px;
+      font-weight: 600;
+      color: #0F5CC0;
+      letter-spacing: 0.01em;
+    }
+    .rem-field {
+      display: block;
+      margin-bottom: 0.75rem;
+    }
+    .rem-field:last-child { margin-bottom: 0; }
+    .rem-field > span {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: #4b5563;
+      margin-bottom: 0.35rem;
+    }
+    .rem-field input,
+    .rem-field select,
+    .rem-field textarea {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 0.65rem 0.75rem;
+      font-size: 14px;
+      color: #111827;
+      background: #fff;
+    }
+    .rem-field input:focus,
+    .rem-field select:focus,
+    .rem-field textarea:focus {
+      outline: none;
+      border-color: #0F5CC0;
+      box-shadow: 0 0 0 3px rgba(15, 92, 192, 0.12);
+    }
+    .rem-pet-search {
+      position: relative;
+    }
+    .rem-pet-search input {
+      width: 100%;
+    }
+    .rem-field input.rem-readonly,
+    .rem-field input[readonly] {
+      background: #f3f4f6;
+      color: #374151;
+      cursor: default;
+    }
+    .rem-field input.is-custom-notify {
+      background: #fff;
+      color: #111827;
+      cursor: text;
+    }
+    .rem-readonly-display {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 0.65rem 0.75rem;
+      font-size: 14px;
+      color: #374151;
+      background: #f3f4f6;
+      min-height: 2.6rem;
+      box-sizing: border-box;
+    }
+    .rem-field .flatpickr-input,
+    .rem-field .flatpickr-input.form-control,
+    .rem-field input.flatpickr-input {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 0.65rem 0.75rem;
+      font-size: 14px;
+      color: #111827;
+      background: #fff;
+      cursor: pointer;
+    }
+    .rem-field .flatpickr-input:focus {
+      outline: none;
+      border-color: #0F5CC0;
+      box-shadow: 0 0 0 3px rgba(15, 92, 192, 0.12);
+    }
+    .flatpickr-calendar {
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+      font-family: Inter, system-ui, sans-serif;
+      z-index: 400 !important;
+    }
+    .flatpickr-months .flatpickr-month {
+      background: #fff;
+      color: #111827;
+      border-radius: 12px 12px 0 0;
+    }
+    .flatpickr-current-month .flatpickr-monthDropdown-months,
+    .flatpickr-current-month input.cur-year {
+      font-weight: 600;
+      color: #111827;
+      border-radius: 6px;
+    }
+    .flatpickr-current-month .flatpickr-monthDropdown-months:hover,
+    .flatpickr-current-month input.cur-year:hover {
+      background: #f3f8ff;
+    }
+    .flatpickr-weekdays {
+      background: #fff;
+    }
+    .flatpickr-day.selected,
+    .flatpickr-day.startRange,
+    .flatpickr-day.endRange,
+    .flatpickr-day.selected:hover {
+      background: #0F5CC0;
+      border-color: #0F5CC0;
+    }
+    .flatpickr-day.today {
+      border-color: #0F5CC0;
+    }
+    .flatpickr-day:hover {
+      background: #f3f8ff;
+    }
+    .rem-date-clear {
+      margin-top: 0.35rem;
+      border: 0;
+      background: transparent;
+      color: #0F5CC0;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 0;
+      cursor: pointer;
+    }
+    .rem-date-clear:hover { text-decoration: underline; }
+    .rem-pet-results {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      z-index: 20;
+      max-height: 220px;
+      overflow-y: auto;
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+    }
+    .rem-pet-results.is-open { display: block; }
+    .rem-pet-option {
+      width: 100%;
+      text-align: left;
+      padding: 0.65rem 0.75rem;
+      border: 0;
+      background: #fff;
+      cursor: pointer;
+      font-size: 13px;
+      color: #111827;
+    }
+    .rem-pet-option:hover,
+    .rem-pet-option.is-active {
+      background: #f3f8ff;
+    }
+    .rem-pet-option small {
+      display: block;
+      color: #6b7280;
+      margin-top: 0.15rem;
+      font-size: 12px;
+    }
+    .rem-pet-empty {
+      padding: 0.75rem;
+      font-size: 13px;
+      color: #6b7280;
+    }
+    .reminder-row-type {
+      margin-top: 0.15rem;
+      font-size: 12px;
+      font-weight: 500;
+      color: #4b5563;
     }
   </style>
 </head>
@@ -108,21 +562,53 @@
   </aside>
 
   <main class="flex-1 p-5 lg:p-8 min-w-0 overflow-y-auto">
-    <div class="w-full space-y-6">
+    <div class="w-full space-y-5">
       <div class="reminders-page-header">
-        <h1 class="bp-page-title">Reminders</h1>
+        <div>
+          <h1 class="bp-page-title">Reminders</h1>
+          <p class="reminders-page-desc">Manage pet and clinic reminders.</p>
+        </div>
         <div class="reminders-page-actions">
-          <a href="reminders-calendar.html" class="bp-btn-secondary text-sm !h-9 !px-3">Calendar view</a>
-          <button id="dispatchDueBtn" class="bp-btn-secondary text-sm !h-9 !px-3 hidden">Send due reminders now</button>
-          <button id="addPetReminderBtn" class="bp-btn-secondary text-sm !h-9 !px-3">+ Pet Reminder</button>
-          <button id="addGeneralReminderBtn" class="bp-btn-primary text-sm !h-9 !px-3">+ General Reminder</button>
-          <button id="smsAnnouncementBtn" type="button" class="bp-btn-secondary text-sm !h-9 !px-3">SMS announcement</button>
+          <a href="reminders-calendar.html" class="bp-btn-secondary">Calendar View</a>
+          <div class="rem-action-menu" id="createReminderMenu">
+            <button id="createReminderBtn" type="button" class="bp-btn-primary">+ Create Reminder</button>
+            <div class="rem-action-menu-panel" id="createReminderPanel" role="menu">
+              <button type="button" id="addPetReminderBtn" role="menuitem">Pet Reminder</button>
+              <button type="button" id="addGeneralReminderBtn" role="menuitem">General Reminder</button>
+            </div>
+          </div>
+          <div class="rem-action-menu" id="moreActionsMenu">
+            <button id="moreActionsBtn" type="button" class="bp-btn-secondary">More Actions</button>
+            <div class="rem-action-menu-panel" id="moreActionsPanel" role="menu">
+              <button type="button" id="dispatchDueBtn" class="hidden" role="menuitem">Send Due Reminders Now</button>
+              <button type="button" id="smsAnnouncementBtn" role="menuitem">SMS Announcement</button>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div id="emailStatusBanner" class="hidden" aria-hidden="true"></div>
+      <div class="reminders-summary" aria-label="Reminder summary">
+        <button type="button" class="reminders-summary-card" data-status-filter="ALL" id="summaryCardTotal">
+          <span class="reminders-summary-label">Total Reminders</span>
+          <span class="reminders-summary-value" id="summaryTotal">0</span>
+        </button>
+        <button type="button" class="reminders-summary-card reminders-summary-card--pending" data-status-filter="PENDING" id="summaryCardPending">
+          <span class="reminders-summary-label">Pending</span>
+          <span class="reminders-summary-value" id="summaryPending">0</span>
+        </button>
+        <button type="button" class="reminders-summary-card reminders-summary-card--overdue" data-status-filter="OVERDUE" id="summaryCardOverdue">
+          <span class="reminders-summary-label">Overdue</span>
+          <span class="reminders-summary-value" id="summaryOverdue">0</span>
+        </button>
+        <button type="button" class="reminders-summary-card reminders-summary-card--sent" data-status-filter="SENT" id="summaryCardSent">
+          <span class="reminders-summary-label">Sent</span>
+          <span class="reminders-summary-value" id="summarySent">0</span>
+        </button>
+      </div>
 
-      <section id="smsAnnouncementPanel" class="hidden rounded-lg border bg-white p-4">
+      <div id="emailStatusBanner" class="hidden rounded-[10px] border px-4 py-3 text-sm" aria-hidden="true"></div>
+
+      <section id="smsAnnouncementPanel" class="hidden rounded-[10px] border border-[var(--bp-border)] bg-white p-4">
         <h2 class="text-sm font-semibold mb-1">Clinic SMS announcement</h2>
         <p id="smsAnnouncementStatus" class="text-xs text-gray-500 mb-3">Checking SMS setup…</p>
         <textarea id="smsAnnouncementText" class="w-full border border-gray-300 rounded-md p-3 text-sm" rows="3" maxlength="480" placeholder="Message to pet owners with a mobile number"></textarea>
@@ -131,18 +617,18 @@
         </div>
       </section>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-        <section class="reminders-card rounded-lg border bp-panel-tint-blue overflow-hidden">
+      <div class="reminders-columns">
+        <section class="reminders-card">
           <div class="reminders-card-head">
-            <span class="reminders-card-head-title">Per Pet Reminders</span>
+            <span class="reminders-card-head-title"><span class="reminders-card-head-accent" aria-hidden="true"></span>Per Pet Reminders</span>
             <span class="reminders-card-head-count" id="petReminderCount"></span>
           </div>
           <div class="reminders-card-body" id="petRemindersSection"></div>
         </section>
 
-        <section class="reminders-card rounded-lg border bp-panel-tint-yellow overflow-hidden">
+        <section class="reminders-card">
           <div class="reminders-card-head">
-            <span class="reminders-card-head-title">General Reminders</span>
+            <span class="reminders-card-head-title"><span class="reminders-card-head-accent reminders-card-head-accent--general" aria-hidden="true"></span>General Reminders</span>
             <span class="reminders-card-head-count" id="generalReminderCount"></span>
           </div>
           <div class="reminders-card-body" id="generalRemindersSection"></div>
@@ -157,6 +643,7 @@
 <script src="assets/deploy-env.js"></script>
 <script>window.USE_API=true;</script>
 <script src="assets/api.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <script src="assets/app.js?v=20261105c"></script>
 <script src="assets/app-header.js?v=20261105c"></script>
 <script src="assets/reminder-templates.js"></script>
@@ -169,15 +656,59 @@
   renderSidebar(document.getElementById('sidebarNav'), getRole(), 'reminders.html');
 
   const modalRoot = document.getElementById("modalRoot");
-  window.closeModal = () => modalRoot.innerHTML = "";
+  let reminderDatePickers = [];
+  function destroyReminderDatePickers() {
+    reminderDatePickers.forEach((fp) => {
+      try { fp.destroy(); } catch (_) {}
+    });
+    reminderDatePickers = [];
+  }
+  window.closeModal = () => {
+    destroyReminderDatePickers();
+    modalRoot.innerHTML = "";
+  };
 
   const petSection = document.getElementById('petRemindersSection');
   const generalSection = document.getElementById('generalRemindersSection');
   const petCountLabel = document.getElementById('petReminderCount');
   const generalCountLabel = document.getElementById('generalReminderCount');
+  const summaryTotal = document.getElementById('summaryTotal');
+  const summaryPending = document.getElementById('summaryPending');
+  const summaryOverdue = document.getElementById('summaryOverdue');
+  const summarySent = document.getElementById('summarySent');
+  const petsById = new Map();
 
-  document.getElementById('addPetReminderBtn').addEventListener('click', ()=>openReminderModal('PET'));
-  document.getElementById('addGeneralReminderBtn').addEventListener('click', ()=>openReminderModal('GENERAL'));
+  (function wireActionMenus() {
+    const createBtn = document.getElementById('createReminderBtn');
+    const createPanel = document.getElementById('createReminderPanel');
+    const moreBtn = document.getElementById('moreActionsBtn');
+    const morePanel = document.getElementById('moreActionsPanel');
+    function closeMenus() {
+      createPanel?.classList.remove('is-open');
+      morePanel?.classList.remove('is-open');
+    }
+    createBtn?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      morePanel?.classList.remove('is-open');
+      createPanel?.classList.toggle('is-open');
+    });
+    moreBtn?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      createPanel?.classList.remove('is-open');
+      morePanel?.classList.toggle('is-open');
+    });
+    document.addEventListener('click', () => closeMenus());
+    createPanel?.addEventListener('click', (ev) => ev.stopPropagation());
+    morePanel?.addEventListener('click', (ev) => ev.stopPropagation());
+    document.getElementById('addPetReminderBtn')?.addEventListener('click', () => {
+      closeMenus();
+      openReminderModal('PET');
+    });
+    document.getElementById('addGeneralReminderBtn')?.addEventListener('click', () => {
+      closeMenus();
+      openReminderModal('GENERAL');
+    });
+  })();
 
   (function wireSmsAnnouncement() {
     const panel = document.getElementById('smsAnnouncementPanel');
@@ -235,14 +766,29 @@
   const dispatchDueBtn = document.getElementById('dispatchDueBtn');
 
   function isDemoEmailMode() {
-    return localStorage.getItem('bayport_reminders_demo') !== '0';
+    // Opt-in only — never pretend email succeeded when delivery fails.
+    return localStorage.getItem('bayport_reminders_demo') === '1';
   }
+
+  let statusFilter = 'ALL';
 
   function markReminderSentLocally(reminderId) {
     const r = remindersData.find((x) => x.id === reminderId);
     if (!r) return;
     r.sent = true;
+    r.failed = false;
+    r.status = 'Sent';
+    r.lastError = null;
     r.sentAt = new Date().toISOString();
+  }
+
+  function markReminderFailedLocally(reminderId, error) {
+    const r = remindersData.find((x) => x.id === reminderId);
+    if (!r) return;
+    r.sent = false;
+    r.failed = true;
+    r.status = 'Failed';
+    r.lastError = error || 'Sending failed';
   }
 
   function showEmailSentConfirmation(opts) {
@@ -289,13 +835,40 @@
       dispatchDueBtn.disabled = false;
       dispatchDueBtn.title = 'Send all due pet reminders now';
     }
+    if (!emailStatusBanner) return;
+    try {
+      const status = await Api.email.status();
+      const configured = !!status.configured;
+      const detail = status.detail || status.status || '';
+      emailStatusBanner.classList.remove('hidden');
+      emailStatusBanner.setAttribute('aria-hidden', 'false');
+      if (configured) {
+        emailStatusBanner.className =
+          'rounded-[10px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900';
+        emailStatusBanner.textContent =
+          'Email ready (' + (status.provider || status.status || 'configured') + '). '
+          + (detail || 'OTP, reminders, and password-reset mail can send.');
+      } else {
+        emailStatusBanner.className =
+          'rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950';
+        emailStatusBanner.textContent =
+          detail ||
+          'Email is not configured. Set SPRING_MAIL_PASSWORD (Gmail App Password) in data/mail.env and restart the app.';
+      }
+    } catch (err) {
+      emailStatusBanner.classList.remove('hidden');
+      emailStatusBanner.setAttribute('aria-hidden', 'false');
+      emailStatusBanner.className =
+        'rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950';
+      emailStatusBanner.textContent = 'Could not check email setup. Confirm the backend is running.';
+    }
   }
 
   function dueRemindersForDispatch() {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIsoDate();
     return remindersData.filter((r) => {
       if ((r.type || 'PET').toUpperCase() !== 'PET') return false;
-      if (r.sent) return false;
+      if (reminderStatus(r) === 'Sent') return false;
       if (!r.date) return false;
       return String(r.date).slice(0, 10) <= today;
     });
@@ -303,16 +876,37 @@
 
   function showDispatchResult(result, demo = false) {
     const sent = result.sentCount || 0;
+    const failed = result.failedCount || 0;
+    const skipped = result.skippedCount || 0;
+    const summary = result.message
+      || `Sent ${sent}, failed ${failed}, skipped ${skipped}.`;
+    if (!demo && sent === 0 && (failed > 0 || skipped > 0 || result.mailConfigured === false)) {
+      alert(summary);
+      return;
+    }
     showEmailSentConfirmation({
       batchCount: sent,
       demo,
       subject: demo ? 'Due pet reminders' : undefined,
       recipientLabel: demo ? 'Pet owners with due reminders' : `${sent} recipient${sent === 1 ? '' : 's'}`,
-      preview: demo && sent > 0 ? `Successfully processed ${sent} due reminder${sent === 1 ? '' : 's'}.` : undefined,
+      preview: demo
+        ? `Successfully processed ${sent} due reminder${sent === 1 ? '' : 's'}.`
+        : summary,
     });
   }
 
   dispatchDueBtn.addEventListener('click', async () => {
+    const due = dueRemindersForDispatch();
+    const count = due.length;
+    if (count === 0) {
+      alert('There are no due Pending or Failed pet reminders to send.');
+      return;
+    }
+    const ok = await window.bayportConfirm(
+      `Send ${count} due pet reminder${count === 1 ? '' : 's'} now? Future-dated reminders will be skipped.`
+    );
+    if (!ok) return;
+
     dispatchDueBtn.disabled = true;
     dispatchDueBtn.textContent = 'Sending…';
     try {
@@ -321,7 +915,6 @@
       await refreshReminders();
     } catch (err) {
       if (isDemoEmailMode()) {
-        const due = dueRemindersForDispatch();
         due.forEach((r) => markReminderSentLocally(r.id));
         renderReminderSections();
         showDispatchResult({ sentCount: due.length }, true);
@@ -330,7 +923,7 @@
       }
     } finally {
       dispatchDueBtn.disabled = false;
-      dispatchDueBtn.textContent = 'Send due reminders now';
+      dispatchDueBtn.textContent = 'Send Due Reminders Now';
     }
   });
 
@@ -340,27 +933,269 @@
   let templateCache = {};
   let petsCache = [];
 
+  function formatIsoLocal(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function todayIsoDate() {
+    return formatIsoLocal(new Date());
+  }
+
+  function normalizeIsoDate(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const mdY = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (mdY) {
+      return `${mdY[3]}-${mdY[1].padStart(2, '0')}-${mdY[2].padStart(2, '0')}`;
+    }
+    return '';
+  }
+
+  function parseIsoDateLocal(iso) {
+    const s = normalizeIsoDate(iso);
+    if (!s) return null;
+    const parts = s.split('-').map(Number);
+    if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+
+  /** Read YYYY-MM-DD from a flatpickr-bound input (never trust alt display text alone). */
+  function readIsoFromInput(el) {
+    if (!el) return '';
+    const fp = el._flatpickr;
+    if (fp && Array.isArray(fp.selectedDates) && fp.selectedDates.length) {
+      return formatIsoLocal(fp.selectedDates[0]);
+    }
+    return normalizeIsoDate(el.value);
+  }
+
+  /** Parse advance dropdown values. Empty string must NOT become 0 (Number('') === 0). */
+  function parseAdvanceDays(raw) {
+    if (raw == null) return null;
+    const text = String(raw).trim();
+    if (!text || text === 'custom') return null;
+    if (!/^\d+$/.test(text)) return null;
+    const days = Number(text);
+    if (!Number.isFinite(days) || days < 0 || days > 365) return null;
+    return days;
+  }
+
+  function reminderStatus(r) {
+    if (!r) return 'Pending';
+    if (r.sent === true || r.status === 'Sent') return 'Sent';
+    if (r.failed === true || r.status === 'Failed' || String(r.status || '').toUpperCase() === 'FAILED') {
+      return 'Failed';
+    }
+    const notify = String(r.date || '').slice(0, 10);
+    if (notify && notify < todayIsoDate()) return 'Overdue';
+    return 'Pending';
+  }
+
+  function statusBadgeHtml(status) {
+    const map = {
+      Pending: 'bp-badge bp-badge--pending',
+      Sent: 'bp-badge bp-badge--completed',
+      Failed: 'bp-badge bp-badge--failed',
+      Overdue: 'bp-badge bp-badge--overdue',
+    };
+    const cls = map[status] || 'bp-badge bp-badge--muted';
+    return `<span class="${cls}">${status}</span>`;
+  }
+
+  function matchesStatusFilter(r) {
+    if (statusFilter === 'ALL') return true;
+    const status = reminderStatus(r);
+    if (statusFilter === 'SENT') return status === 'Sent';
+    if (statusFilter === 'OVERDUE') return status === 'Overdue';
+    if (statusFilter === 'PENDING') return status === 'Pending' || status === 'Failed';
+    return status.toUpperCase() === statusFilter;
+  }
+
+  function setStatusFilter(next) {
+    statusFilter = next || 'ALL';
+    document.querySelectorAll('.reminders-summary-card[data-status-filter]').forEach((card) => {
+      card.classList.toggle('is-active', card.getAttribute('data-status-filter') === statusFilter);
+    });
+    renderReminderSections();
+  }
+
+  function formatDueDate(dateVal) {
+    if (!dateVal) return 'No due date';
+    const parsed = parseIsoDateLocal(dateVal);
+    if (!parsed) return String(dateVal);
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getDate()).padStart(2, '0');
+    const y = parsed.getFullYear();
+    return `${m}/${d}/${y}`;
+  }
+
+  function mountReminderDatePicker(input, { defaultDate, onChange, allowClear = false } = {}) {
+    if (!input || typeof window.flatpickr !== 'function') return null;
+    const initial = defaultDate || input.value || undefined;
+    const fp = window.flatpickr(input, {
+      altInput: true,
+      altFormat: 'm/d/Y',
+      dateFormat: 'Y-m-d',
+      allowInput: false,
+      disableMobile: true,
+      monthSelectorType: 'dropdown',
+      clickOpens: true,
+      defaultDate: initial || undefined,
+      onChange(selectedDates, dateStr) {
+        // Keep the original input on YYYY-MM-DD for save/calculation (altInput is display-only).
+        if (dateStr) input.value = dateStr;
+        else input.value = '';
+        if (typeof onChange === 'function') onChange(dateStr || '', selectedDates);
+      },
+      onReady(_, __, instance) {
+        if (instance.selectedDates.length) {
+          input.value = formatIsoLocal(instance.selectedDates[0]);
+        }
+      },
+    });
+    if (fp?.altInput) {
+      fp.altInput.setAttribute('placeholder', 'MM/DD/YYYY');
+      fp.altInput.setAttribute('autocomplete', 'off');
+      fp.altInput.readOnly = true;
+      fp.altInput.classList.add('rem-date-picker-input');
+    }
+    if (allowClear && input.parentElement) {
+      let clearBtn = input.parentElement.querySelector('.rem-date-clear');
+      if (!clearBtn) {
+        clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'rem-date-clear';
+        clearBtn.textContent = 'Clear';
+        input.parentElement.appendChild(clearBtn);
+      }
+      clearBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        fp.clear();
+        if (typeof onChange === 'function') onChange('', []);
+      });
+    }
+    reminderDatePickers.push(fp);
+    return fp;
+  }
+
+  function formatSentDate(sentAt) {
+    if (!sentAt) return '';
+    try {
+      return new Date(sentAt).toLocaleString();
+    } catch (_) {
+      return String(sentAt);
+    }
+  }
+
+  function reminderDescription(r) {
+    const raw = cleanDisplayText(replacePlaceholders(r.message || '', r));
+    if (!raw) return 'No description';
+    const lines = raw.split('\n').map((line) => line.trim()).filter(Boolean);
+    const bodyLines = lines.filter((line) => !/^Subject:/i.test(line) && !/^Hello\b/i.test(line));
+    const text = (bodyLines.join(' ') || lines.join(' ')).replace(/\s+/g, ' ').trim();
+    return text || 'No description';
+  }
+
+  function reminderTitle(r) {
+    if (!r) return 'REMINDER';
+    if (r.title && String(r.title).trim()) {
+      return getTemplateTitle(cleanDisplayText(r.title));
+    }
+    const subject = extractSubject(r.message || '');
+    const cleaned = cleanDisplayText(replacePlaceholders(subject, r));
+    return getTemplateTitle(cleaned);
+  }
+
+  function isMissedAppointmentTemplate(template) {
+    if (!template) return false;
+    const blob = `${template.subject || ''} ${template.name || ''} ${template.body || template.template || ''}`.toUpperCase();
+    return blob.includes('MISSED APPOINTMENT') || blob.includes('WAS MISSED');
+  }
+
+  function templateDisplayTitle(template) {
+    if (!template) return 'REMINDER';
+    return getTemplateTitle(template.subject || template.name || 'REMINDER');
+  }
+
+  function petForReminder(r) {
+    if (!r || r.petId == null) return null;
+    return petsById.get(Number(r.petId)) || null;
+  }
+
+  function petThumbHtml(pet, fallbackName) {
+    const name = (pet?.name || fallbackName || 'Pet').trim() || 'Pet';
+    const initial = name.charAt(0).toUpperCase();
+    if (pet?.photo && typeof window.renderPetPhotoHtml === 'function') {
+      const photo = window.renderPetPhotoHtml(pet.photo, 'w-full h-full', 'object-cover w-full h-full');
+      if (photo) return `<div class="reminder-thumb" title="${escAttr(name)}">${photo}</div>`;
+    }
+    return `<div class="reminder-thumb" title="${escAttr(name)}" aria-hidden="true">${initial}</div>`;
+  }
+
+  function escAttr(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;');
+  }
+
+  function updateSummaryCounts(list) {
+    const total = list.length;
+    let pending = 0;
+    let overdue = 0;
+    let sent = 0;
+    list.forEach((r) => {
+      const status = reminderStatus(r);
+      if (status === 'Sent') sent += 1;
+      else if (status === 'Overdue') overdue += 1;
+      else pending += 1; // Pending + Failed
+    });
+    if (summaryTotal) summaryTotal.textContent = String(total);
+    if (summaryPending) summaryPending.textContent = String(pending);
+    if (summaryOverdue) summaryOverdue.textContent = String(overdue);
+    if (summarySent) summarySent.textContent = String(sent);
+  }
+
   async function refreshReminders(){
     try{
-      remindersData = await Api.reminders.list();
+      const [reminders, pets] = await Promise.all([
+        Api.reminders.list(),
+        getPets(),
+      ]);
+      remindersData = Array.isArray(reminders) ? reminders : [];
+      petsById.clear();
+      (pets || []).forEach((pet) => {
+        if (pet && pet.id != null) petsById.set(Number(pet.id), pet);
+      });
       renderReminderSections();
     }catch(err){
       console.error(err);
-      petSection.innerHTML = `<div class="text-sm text-red-600">Failed to load reminders from the server. Please try again.</div>`;
+      petSection.innerHTML = `<div class="reminders-empty"><p class="text-sm text-red-600">Failed to load reminders from the server. Please try again.</p></div>`;
     }
   }
 
   function renderReminderSections(){
-    const petReminders = remindersData.filter(r => (r.type||'PET').toUpperCase()==='PET');
-    const generalReminders = remindersData.filter(r => (r.type||'PET').toUpperCase()==='GENERAL');
-    petCountLabel.textContent = `${petReminders.length} reminder${petReminders.length===1?'':'s'}`;
-    generalCountLabel.textContent = `${generalReminders.length} reminder${generalReminders.length===1?'':'s'}`;
+    updateSummaryCounts(remindersData);
+    const petReminders = remindersData.filter(r => (r.type||'PET').toUpperCase()==='PET' && matchesStatusFilter(r));
+    const generalReminders = remindersData.filter(r => (r.type||'PET').toUpperCase()==='GENERAL' && matchesStatusFilter(r));
+    const petTotal = remindersData.filter(r => (r.type||'PET').toUpperCase()==='PET').length;
+    const generalTotal = remindersData.filter(r => (r.type||'PET').toUpperCase()==='GENERAL').length;
+    petCountLabel.textContent = statusFilter === 'ALL'
+      ? `${petTotal} reminder${petTotal===1?'':'s'}`
+      : `${petReminders.length} of ${petTotal}`;
+    generalCountLabel.textContent = statusFilter === 'ALL'
+      ? `${generalTotal} reminder${generalTotal===1?'':'s'}`
+      : `${generalReminders.length} of ${generalTotal}`;
     petSection.innerHTML = petReminders.length
-      ? petReminders.map((r) => renderReminderRow(r)).join('')
-      : `<div class="reminders-empty">${typeof bpEmptyState === 'function' ? bpEmptyState('No pet-specific reminders yet.', 'document') : '<p class="text-sm text-[#6B7280]">No pet-specific reminders yet.</p>'}</div>`;
+      ? petReminders.map((r) => renderPetReminderRow(r)).join('')
+      : `<div class="reminders-empty"><p>${statusFilter === 'ALL' ? 'No pet-specific reminders yet.' : 'No pet reminders match this filter.'}</p></div>`;
     generalSection.innerHTML = generalReminders.length
-      ? generalReminders.map((r) => renderReminderRow(r)).join('')
-      : `<div class="reminders-empty">${typeof bpEmptyState === 'function' ? bpEmptyState('No general reminders yet.', 'document') : '<p class="text-sm text-[#6B7280]">No general reminders yet.</p>'}</div>`;
+      ? generalReminders.map((r) => renderGeneralReminderRow(r)).join('')
+      : `<div class="reminders-empty"><p>${statusFilter === 'ALL' ? 'No general reminders yet.' : 'No general reminders match this filter.'}</p></div>`;
   }
 
   function cleanDisplayText(text) {
@@ -379,6 +1214,7 @@
     if (cleaned.includes('VACCINATION') || cleaned.includes('VACCINE')) return 'VACCINATION';
     if (cleaned.includes('FOLLOW-UP') || cleaned.includes('FOLLOW UP')) return 'FOLLOW UP SCHEDULE';
     if (cleaned.includes('MISSED APPOINTMENT')) return 'MISSED APPOINTMENT';
+    if (cleaned.includes('APPOINTMENT REMINDER')) return 'APPOINTMENT REMINDER';
     if (cleaned.includes('ANNUAL CHECKUP')) return 'ANNUAL CHECKUP';
     if (cleaned.includes('DEWORMING')) return 'DEWORMING';
     if (cleaned.includes('POST-SURGERY') || cleaned.includes('SURGERY')) return 'POST-SURGERY CARE';
@@ -413,19 +1249,23 @@
     // Don't use first line if it's just a greeting like "HELLO," or "HELLO NAME,"
     // Instead, detect keywords in the message to determine the type
     const msgUpper = message.toUpperCase();
-    if (msgUpper.includes('VACCINATION') || msgUpper.includes('VACCINE')) return 'VACCINATION';
+    // Only treat as missed when the message clearly describes a missed visit.
+    if (msgUpper.includes('MISSED APPOINTMENT') || msgUpper.includes('WAS MISSED') || msgUpper.includes('APPOINTMENT WAS MISSED')) {
+      return 'MISSED APPOINTMENT';
+    }
+    if (msgUpper.includes('VACCINATION') || msgUpper.includes('VACCINE') || msgUpper.includes('VACCINE BOOSTER')) return 'VACCINATION';
     if (msgUpper.includes('FOLLOW-UP') || msgUpper.includes('FOLLOW UP')) return 'FOLLOW UP SCHEDULE';
-    if (msgUpper.includes('MISSED APPOINTMENT')) return 'MISSED APPOINTMENT';
-    if (msgUpper.includes('ANNUAL') || msgUpper.includes('WELLNESS CHECKUP')) return 'ANNUAL CHECKUP';
+    if (msgUpper.includes('ANNUAL') || msgUpper.includes('WELLNESS CHECKUP') || msgUpper.includes('ANNUAL CHECKUP')) return 'ANNUAL CHECKUP';
     if (msgUpper.includes('DEWORMING')) return 'DEWORMING';
-    if (msgUpper.includes('POST-SURGERY') || msgUpper.includes('SURGERY') || msgUpper.includes('AFTER SURGERY')) return 'POST-SURGERY CARE';
+    if (msgUpper.includes('POST-SURGERY') || msgUpper.includes('AFTER SURGERY')) return 'POST-SURGERY CARE';
     if (msgUpper.includes('LAB TEST') || msgUpper.includes('TEST RESULTS') || msgUpper.includes('LABORATORY')) return 'LAB TEST RESULTS';
     if (msgUpper.includes('DENTAL')) return 'DENTAL CLEANING';
     if (msgUpper.includes('GROOMING')) return 'GROOMING';
     if (msgUpper.includes('BOARDING')) return 'BOARDING RESERVATION';
     if (msgUpper.includes('PRESCRIPTION')) return 'PRESCRIPTION PICKUP';
-    if (msgUpper.includes('APPOINTMENT')) return 'APPOINTMENT REMINDER';
-    // If no keywords found, return generic reminder (don't show message content)
+    if (msgUpper.includes('APPOINTMENT') || msgUpper.includes('SCHEDULED VISIT') || msgUpper.includes('CHECK-UP') || msgUpper.includes('CHECKUP')) {
+      return 'APPOINTMENT REMINDER';
+    }
     return 'REMINDER';
   }
 
@@ -433,212 +1273,742 @@
     return (owner?.fullName || pet?.owner || "").trim() || "Owner";
   }
 
+  function contentDateOf(reminder) {
+    if (!reminder) return '';
+    if (reminder.serviceDate) return reminder.serviceDate;
+    // Legacy PET fallback only — general announcements must not use the notification date as the event date.
+    if ((reminder.type || 'PET').toUpperCase() === 'PET') return reminder.date || '';
+    return '';
+  }
+
   function replacePlaceholders(text, reminder) {
     if (!text) return text;
+    const rawDate = contentDateOf(reminder);
+    const contentDate = rawDate ? formatDueDate(rawDate) : 'Date TBD';
     let result = text;
     result = result.replace(/\{\{petName\}\}/g, reminder.petName || 'Pet');
     result = result.replace(/\{\{ownerName\}\}/g, reminder.ownerName || 'Owner');
-    result = result.replace(/\{\{date\}\}/g, reminder.date || 'Date TBD');
-    result = result.replace(/\{\{followUpDate\}\}/g, reminder.date || 'Date TBD');
-    result = result.replace(/\{\{dateStart\}\}/g, reminder.date || 'Date TBD');
-    result = result.replace(/\{\{dateEnd\}\}/g, reminder.date || 'Date TBD');
+    result = result.replace(/\{\{date\}\}/g, contentDate);
+    result = result.replace(/\{\{followUpDate\}\}/g, contentDate);
+    result = result.replace(/\{\{dateStart\}\}/g, contentDate);
+    result = result.replace(/\{\{dateEnd\}\}/g, contentDate);
     return result;
   }
 
-  function renderReminderRow(r){
-    const due = r.date ? new Date(r.date).toLocaleDateString() : 'No date';
-    const sentInfo = r.sentAt ? `Sent ${new Date(r.sentAt).toLocaleString()}` : 'Not emailed yet';
-    const badge = r.sent
-      ? `<span class="bp-badge bp-badge--completed">Sent</span>`
-      : `<span class="bp-badge bp-badge--pending">Pending</span>`;
-    const targetLabel = replacePlaceholders(r.petName || r.ownerName || (r.type==='GENERAL' ? 'General List' : 'Unassigned'), r);
-    const subject = extractSubject(r.message || '');
-    const cleanSubject = cleanDisplayText(replacePlaceholders(subject, r));
-    const displaySubject = getTemplateTitle(cleanSubject);
+  function reminderHasAssignedContent(reminder) {
+    const message = cleanDisplayText(reminder?.message || '').trim();
+    const title = String(reminder?.title || '').trim();
+    return !!(message || title);
+  }
+
+  function matchReminderTemplate(reminder, templates) {
+    const list = Array.isArray(templates) ? templates : [];
+    if (!list.length || !reminder) return null;
+    const titleKey = getTemplateTitle(reminder.title || extractSubject(reminder.message || '') || '');
+    const byTitle = list.find((t) => getTemplateTitle(t.subject || t.name || '') === titleKey);
+    if (byTitle) return byTitle;
+    const message = String(reminder.message || '');
+    return list.find((t) => {
+      const raw = String(t.body || t.template || '').trim();
+      if (raw.length < 24) return false;
+      const snippet = raw.replace(/\{\{[^}]+\}\}/g, '').trim().slice(0, 48);
+      const msgNorm = message.replace(/\{\{[^}]+\}\}/g, '').trim();
+      return snippet && msgNorm.includes(snippet);
+    }) || null;
+  }
+
+  async function buildReminderEmailDraft(reminder) {
+    const isGeneral = (reminder.type || 'PET').toUpperCase() === 'GENERAL';
+    // Source of truth: saved reminder message + title (not a regenerated template).
+    const body = cleanDisplayText(replacePlaceholders(reminder.message || '', reminder)).trim();
+    let subject = '';
+    if (reminder.title && String(reminder.title).trim()) {
+      subject = cleanDisplayText(replacePlaceholders(reminder.title, reminder)).trim();
+      // Prefer a readable email subject from the matched template subject when title is a short label.
+      const templates = await getTemplates(reminder.type || 'PET');
+      const matched = matchReminderTemplate(reminder, templates);
+      if (matched?.subject) {
+        subject = cleanDisplayText(replacePlaceholders(matched.subject, reminder)).trim() || subject;
+      }
+    } else {
+      const templates = await getTemplates(reminder.type || 'PET');
+      const matched = matchReminderTemplate(reminder, templates);
+      if (matched?.subject) {
+        subject = cleanDisplayText(replacePlaceholders(matched.subject, reminder)).trim();
+      }
+    }
+    if (!subject) subject = isGeneral ? 'Bayport Announcement' : 'Pet Reminder';
+    return {
+      subject,
+      body,
+      templateLabel: reminderHasAssignedContent(reminder) ? reminderTitle(reminder) : 'None assigned',
+      matched: reminderHasAssignedContent(reminder),
+    };
+  }
+
+  function shiftIsoDate(iso, days) {
+    const base = parseIsoDateLocal(iso || todayIsoDate());
+    if (!base) return '';
+    base.setDate(base.getDate() + Number(days || 0));
+    return formatIsoLocal(base);
+  }
+
+  /** Pure calendar arithmetic: notification_date = service_date - advance_days. No silent clamps. */
+  function applyAdvanceDays(serviceIso, daysAhead) {
+    const service = normalizeIsoDate(serviceIso);
+    const days = parseAdvanceDays(daysAhead);
+    if (!service || days == null) return '';
+    return shiftIsoDate(service, -days);
+  }
+
+  function reminderActionButtons(r) {
+    const status = reminderStatus(r);
+    const sendLabel = status === 'Failed' ? 'Retry' : (status === 'Sent' ? 'Resend' : 'Send');
+    return `
+      <div class="reminder-row-actions">
+        <button type="button" class="reminder-btn-view" onclick="viewReminderMessage(${r.id})">View</button>
+        <button type="button" class="reminder-btn-send" onclick="openSendEmailModal(${r.id})">${sendLabel}</button>
+        <button type="button" class="reminder-btn-delete" onclick="deleteReminder(${r.id})">Delete</button>
+      </div>`;
+  }
+
+  function renderPetReminderRow(r) {
+    const pet = petForReminder(r);
+    const petName = replacePlaceholders(pet?.name || r.petName || 'Unassigned pet', r);
+    const status = reminderStatus(r);
+    const visit = formatDueDate(contentDateOf(r));
+    const notify = formatDueDate(r.date);
+    const titleHint = reminderTitle(r);
     return `
       <div class="reminder-row">
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="font-semibold text-[#111827] truncate">${targetLabel}</span>
-            ${badge}
+        <div class="reminder-row-main">
+          ${petThumbHtml(pet, petName)}
+          <div class="reminder-row-copy">
+            <div class="reminder-row-title-line">
+              <span class="reminder-row-title">${escAttr(petName)}</span>
+              ${statusBadgeHtml(status)}
+            </div>
+            ${(pet?.petCode || r.petCode) ? `<div class="reminder-row-type" style="color:#1D5FA7;font-weight:600;">${escAttr(pet?.petCode || r.petCode)}</div>` : ''}
+            <div class="reminder-row-type">${escAttr(titleHint)}</div>
+            <div class="reminder-row-meta">
+              <span>Visit: ${escAttr(visit)}</span>
+              <span>Notify: ${escAttr(notify)}</span>
+            </div>
           </div>
-          <p class="mt-1 text-xs text-[#6B7280] leading-snug">${due} · ${sentInfo}</p>
-          <p class="mt-0.5 text-xs font-medium text-[#374151] uppercase tracking-wide leading-snug">${displaySubject}</p>
         </div>
-        <div class="reminder-row-actions">
-          <button type="button" class="border border-[#E5E7EB] bg-white text-[#374151] hover:bg-[#F9FAFB]"
-                  onclick="viewReminderMessage(${r.id})">View</button>
-          <button type="button" class="border border-[#0F5CC0] text-[#0F5CC0] bg-white hover:bg-[#F3F8FF]"
-                  onclick="openSendEmailModal(${r.id})">Send</button>
-          <button type="button" class="border border-transparent text-[#B42318] hover:bg-[#FEF2F2]"
-                  onclick="deleteReminder(${r.id})">Delete</button>
+        ${reminderActionButtons(r)}
+      </div>`;
+  }
+
+  function renderGeneralReminderRow(r) {
+    const status = reminderStatus(r);
+    const title = (r.title && String(r.title).trim()) || reminderTitle(r);
+    const notify = formatDueDate(r.date);
+    return `
+      <div class="reminder-row">
+        <div class="reminder-row-main">
+          <div class="reminder-row-copy">
+            <div class="reminder-row-title-line">
+              <span class="reminder-row-title">${escAttr(title)}</span>
+              ${statusBadgeHtml(status)}
+            </div>
+            <div class="reminder-row-meta">
+              <span>Notify: ${escAttr(notify)}</span>
+            </div>
+          </div>
         </div>
+        ${reminderActionButtons(r)}
       </div>`;
   }
 
 
-  async function openReminderModal(type){
+  async function openReminderModal(type, editId){
     const isPet = type === 'PET';
+    const editing = editId != null ? remindersData.find((x) => x.id === editId) : null;
+    if (editId != null && !editing) {
+      alert('Reminder not found.');
+      return;
+    }
+    if (editing && reminderStatus(editing) === 'Sent') {
+      alert('Sent reminders are historical and cannot be edited.');
+      return;
+    }
     const templates = await getTemplates(type);
     const pets = isPet ? await getPets() : [];
-    modalRoot.innerHTML = `
-      <div class="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl w-full max-w-xl p-6">
-          <h3 class="text-xl font-semibold mb-4">Create ${isPet?'Pet':'General'} Reminder</h3>
-          <div class="grid grid-cols-1 gap-4">
-            ${isPet ? `
-              <label class="text-sm text-gray-600">Pet
-                <select id="reminderPet" class="w-full border border-gray-300 rounded-md p-3 mt-1">
-                  <option value="">-- Select Pet --</option>
-                  ${pets.map(p=>`<option value="${p.id}">${p.name} (${p.owner||'No owner'})</option>`).join('')}
-                </select>
-              </label>` : `
-              <div class="text-sm text-gray-600">
-                Recipients
-                <div class="mt-1 text-xs text-gray-500 border border-dashed rounded-md p-3 bg-gray-50">
-                  This general reminder will be emailed automatically to <b>all pet owners</b> with an email address on file.
-                </div>
-              </div>`}
-            <label class="text-sm text-gray-600">Send Date
-              <input type="date" id="reminderDate" class="w-full border border-gray-300 rounded-md p-3 mt-1" value="${new Date().toISOString().slice(0,10)}">
-            </label>
-            <label class="text-sm text-gray-600">Template
-              <select id="reminderTemplate" class="w-full border border-gray-300 rounded-md p-3 mt-1">
-                <option value="">-- Select template --</option>
-                ${templates.map(t=>`<option value="${t.id}">${getTemplateTitle(t.subject || t.name || 'Template')}</option>`).join('')}
-              </select>
-            </label>
-            <label class="text-sm text-gray-600">Message
-              <textarea id="reminderMessage" rows="4" class="w-full border border-gray-300 rounded-md p-3 mt-1" placeholder="Message to send"></textarea>
-            </label>
+    const minDate = todayIsoDate();
+    const sendValue = editing?.date ? String(editing.date).slice(0, 10) : minDate;
+    const eventValue = editing?.serviceDate ? String(editing.serviceDate).slice(0, 10) : '';
+    const serviceValue = isPet
+      ? (eventValue || (editing?.date ? String(editing.date).slice(0, 10) : minDate))
+      : eventValue;
+    const messageValue = editing ? cleanDisplayText(editing.message || '') : '';
+    const titleValue = editing?.title || '';
+    const selectedPetId = editing?.petId != null ? String(editing.petId) : '';
+    const selectedPet = selectedPetId ? pets.find((p) => String(p.id) === selectedPetId) : null;
+    const selectedPetLabel = selectedPet
+      ? `${selectedPet.name || 'Pet'} — ${(selectedPet.owner || 'No owner').trim() || 'No owner'}`
+      : '';
+
+    function daysBetweenIso(laterIso, earlierIso) {
+      const later = parseIsoDateLocal(laterIso);
+      const earlier = parseIsoDateLocal(earlierIso);
+      if (!later || !earlier) return null;
+      return Math.round((later - earlier) / 86400000);
+    }
+
+    let initialAdvance = '3';
+    if (isPet && editing && serviceValue && sendValue) {
+      const gap = daysBetweenIso(serviceValue, sendValue);
+      initialAdvance = [0, 1, 2, 3, 5, 7].includes(gap) ? String(gap) : '3';
+    }
+
+    let generalInitialAdvance = eventValue ? '3' : 'custom';
+    if (!isPet && editing && eventValue && sendValue) {
+      const gap = daysBetweenIso(eventValue, sendValue);
+      generalInitialAdvance = [0, 1, 2, 3, 5, 7].includes(gap) ? String(gap) : 'custom';
+    } else if (!isPet && editing && !eventValue) {
+      generalInitialAdvance = 'custom';
+    }
+
+    let matchedGeneralTemplateId = '';
+    if (!isPet && templates.length) {
+      const titleKey = getTemplateTitle(titleValue || '');
+      const match = templates.find((t) => getTemplateTitle(t.subject || t.name || '') === titleKey)
+        || templates.find((t) => messageValue && (t.body || t.template || '') && messageValue.includes(String(t.body || t.template || '').slice(0, 40)));
+      if (match) matchedGeneralTemplateId = String(match.id);
+      else if (editing && templates[0]) matchedGeneralTemplateId = String(templates[0].id);
+    }
+
+    const matchedGeneralTemplate = matchedGeneralTemplateId
+      ? templates.find((t) => String(t.id) === matchedGeneralTemplateId)
+      : null;
+    const generalTitleDisplay = matchedGeneralTemplate
+      ? getTemplateTitle(matchedGeneralTemplate.subject || matchedGeneralTemplate.name || titleValue || '')
+      : (titleValue || 'Select a template');
+
+    const petForm = `
+      <section class="rem-section">
+        <label class="rem-field"><span>Pet</span>
+          <div class="rem-pet-search">
+            <input type="text" id="reminderPetSearch" autocomplete="off" placeholder="Search by pet or owner name" value="${escAttr(selectedPetLabel)}">
+            <input type="hidden" id="reminderPet" value="${escAttr(selectedPetId)}">
+            <div class="rem-pet-results" id="reminderPetResults"></div>
           </div>
-          <div class="mt-6 flex justify-end gap-3">
-            <button class="px-4 py-2 border rounded-md" onclick="closeModal()">Cancel</button>
-            <button class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white" onclick="saveReminder('${type}')">Save</button>
+        </label>
+        <label class="rem-field"><span>Scheduled Check-up / Service Date</span>
+          <input type="text" id="reminderServiceDate" class="rem-date-picker-input" value="${escAttr(serviceValue)}" placeholder="MM/DD/YYYY" autocomplete="off" readonly>
+        </label>
+        <label class="rem-field"><span>Advance Notification</span>
+          <select id="reminderAdvanceDays">
+            <option value="0" ${initialAdvance==='0'?'selected':''}>On the same day</option>
+            <option value="1" ${initialAdvance==='1'?'selected':''}>1 day before</option>
+            <option value="2" ${initialAdvance==='2'?'selected':''}>2 days before</option>
+            <option value="3" ${initialAdvance==='3'?'selected':''}>3 days before</option>
+            <option value="5" ${initialAdvance==='5'?'selected':''}>5 days before</option>
+            <option value="7" ${initialAdvance==='7'?'selected':''}>7 days before</option>
+          </select>
+        </label>
+        <label class="rem-field"><span>Calculated Notification Date</span>
+          <input type="hidden" id="reminderDate" value="${escAttr(sendValue)}">
+          <div id="reminderNotifyDisplay" class="rem-readonly-display">${escAttr(sendValue ? formatDueDate(sendValue) : '—')}</div>
+        </label>
+        <div id="reminderScheduleWarn" class="rem-schedule-warn" hidden></div>
+        <label class="rem-field"><span>Template</span>
+          <select id="reminderTemplate">
+            <option value="">-- Select template --</option>
+            ${templates.map(t=>`<option value="${t.id}" ${editing && titleValue && getTemplateTitle(titleValue)===getTemplateTitle(t.subject||t.name||'')?'selected':''}>${escAttr(templateDisplayTitle(t))}</option>`).join('')}
+          </select>
+        </label>
+        <input type="hidden" id="reminderTitle" value="${escAttr(titleValue || '')}">
+        <label class="rem-field"><span>Message</span>
+          <textarea id="reminderMessage" rows="5" placeholder="Reminder message">${escAttr(messageValue)}</textarea>
+        </label>
+      </section>`;
+
+    const generalForm = `
+      <section class="rem-section">
+        <label class="rem-field"><span>Template</span>
+          <select id="reminderTemplate">
+            <option value="">-- Select template --</option>
+            ${templates.map(t=>`<option value="${t.id}" ${String(t.id)===matchedGeneralTemplateId?'selected':''}>${escAttr(getTemplateTitle(t.subject || t.name || 'Template'))}</option>`).join('')}
+          </select>
+        </label>
+        <label class="rem-field"><span>Reminder Title</span>
+          <input id="reminderTitle" class="rem-readonly" maxlength="255" value="${escAttr(generalTitleDisplay)}" readonly tabindex="-1">
+        </label>
+        <label class="rem-field"><span>Event / Effective Date <span style="font-weight:400;color:#9ca3af">(optional)</span></span>
+          <input type="text" id="reminderEventDate" class="rem-date-picker-input" value="${escAttr(eventValue)}" placeholder="MM/DD/YYYY" autocomplete="off" readonly>
+        </label>
+        <label class="rem-field"><span>Advance Notification</span>
+          <select id="reminderGeneralAdvance">
+            <option value="0" ${generalInitialAdvance==='0'?'selected':''}>On the same day</option>
+            <option value="1" ${generalInitialAdvance==='1'?'selected':''}>1 day before</option>
+            <option value="2" ${generalInitialAdvance==='2'?'selected':''}>2 days before</option>
+            <option value="3" ${generalInitialAdvance==='3'?'selected':''}>3 days before</option>
+            <option value="5" ${generalInitialAdvance==='5'?'selected':''}>5 days before</option>
+            <option value="7" ${generalInitialAdvance==='7'?'selected':''}>7 days before</option>
+            <option value="custom" ${generalInitialAdvance==='custom'?'selected':''}>Custom date</option>
+          </select>
+        </label>
+        <label class="rem-field"><span id="reminderNotifyLabel">${(generalInitialAdvance==='custom' || !eventValue) ? 'Notification Date' : 'Calculated Notification Date'}</span>
+          <input type="hidden" id="reminderDate" value="${escAttr(sendValue)}">
+          <div id="reminderNotifyDisplay" class="rem-readonly-display" ${(generalInitialAdvance==='custom' || !eventValue) ? 'hidden' : ''}>${escAttr(sendValue ? formatDueDate(sendValue) : '—')}</div>
+          <input type="text" id="reminderDateCustom" class="rem-date-picker-input is-custom-notify" value="${escAttr(sendValue)}" placeholder="MM/DD/YYYY" autocomplete="off" readonly ${(generalInitialAdvance==='custom' || !eventValue) ? '' : 'hidden'}>
+        </label>
+        <div id="reminderScheduleWarn" class="rem-schedule-warn" hidden></div>
+        <label class="rem-field"><span>Message</span>
+          <textarea id="reminderMessage" rows="5" placeholder="Announcement message">${escAttr(messageValue)}</textarea>
+        </label>
+      </section>`;
+
+    modalRoot.innerHTML = `
+      <div class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-[200]">
+        <div class="rem-modal-shell" role="dialog" aria-modal="true">
+          <div class="rem-modal-header">
+            <h3>${editing ? 'Edit' : 'Create'} ${isPet ? 'Pet' : 'General'} Reminder</h3>
+          </div>
+          <div class="rem-modal-body">
+            ${isPet ? petForm : generalForm}
+          </div>
+          <div class="rem-modal-footer">
+            <button type="button" class="px-4 py-2 border rounded-md text-sm" onclick="closeModal()">Cancel</button>
+            <button type="button" id="reminderSaveBtn" class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white text-sm font-medium">${editing ? 'Update Reminder' : 'Save Reminder'}</button>
           </div>
         </div>
       </div>`;
 
     const templateSelect = document.getElementById('reminderTemplate');
     const messageInput = document.getElementById('reminderMessage');
-    const petSelect = document.getElementById('reminderPet');
-    templateSelect?.addEventListener('change', async ()=>{
-      const selected = templates.find(t=>String(t.id)===templateSelect.value);
-      if(selected){
-        let body = selected.body || selected.template || '';
-        if(isPet && petSelect && petSelect.value){
-          try{
-            const pet = await repoGetPet(Number(petSelect.value));
-            const owner = pet?.ownerId ? await repoGetOwner(pet.ownerId) : null;
-            const ownerLabel = ownerDisplayName(pet, owner);
-            body = body.replace(/\{\{petName\}\}/g, pet?.name || 'Pet');
-            body = body.replace(/\{\{ownerName\}\}/g, ownerLabel);
-            const dateVal = document.getElementById('reminderDate').value;
-            body = body.replace(/\{\{date\}\}/g, dateVal || '{{date}}');
-            body = body.replace(/\{\{followUpDate\}\}/g, dateVal || '{{followUpDate}}');
-            body = body.replace(/\{\{dateStart\}\}/g, dateVal || '{{dateStart}}');
-            body = body.replace(/\{\{dateEnd\}\}/g, dateVal || '{{dateEnd}}');
-          }catch(err){
-            console.warn('Could not prefill placeholders:', err);
-          }
-        }
-        messageInput.value = body;
+    const titleInput = document.getElementById('reminderTitle');
+    const petHidden = document.getElementById('reminderPet');
+    const petSearch = document.getElementById('reminderPetSearch');
+    const petResults = document.getElementById('reminderPetResults');
+    const serviceDateInput = document.getElementById('reminderServiceDate');
+    const eventDateInput = document.getElementById('reminderEventDate');
+    const sendDateInput = document.getElementById('reminderDate');
+    const advanceSelect = document.getElementById('reminderAdvanceDays');
+    const generalAdvanceSelect = document.getElementById('reminderGeneralAdvance');
+    const notifyLabel = document.getElementById('reminderNotifyLabel');
+    const notifyDisplay = document.getElementById('reminderNotifyDisplay');
+    const customDateInput = document.getElementById('reminderDateCustom');
+    const scheduleWarn = document.getElementById('reminderScheduleWarn');
+    const saveBtn = document.getElementById('reminderSaveBtn');
+
+    let lastAutoMessage = messageValue || '';
+    let messageManuallyEdited = !!editing && !!messageValue;
+    let lastTemplateValue = templateSelect?.value || '';
+    let saving = false;
+
+    function applyTemplateTitle(selected) {
+      if (!titleInput || !selected) return;
+      titleInput.value = templateDisplayTitle(selected);
+    }
+
+    function setNotifyDateValue(iso) {
+      const value = iso ? String(iso).slice(0, 10) : '';
+      if (sendDateInput) sendDateInput.value = value;
+      if (customDateInput && !customDateInput.hidden) customDateInput.value = value;
+      if (notifyDisplay && !notifyDisplay.hidden) {
+        notifyDisplay.textContent = value ? formatDueDate(value) : '—';
       }
-    });
-    if(isPet && petSelect){
-      petSelect.addEventListener('change', async ()=>{
-        if(templateSelect && templateSelect.value){
-          const selected = templates.find(t=>String(t.id)===templateSelect.value);
-          if(selected){
-            let body = selected.body || selected.template || '';
-            try{
-              const pet = await repoGetPet(Number(petSelect.value));
-              const owner = pet?.ownerId ? await repoGetOwner(pet.ownerId) : null;
-              const ownerLabel = ownerDisplayName(pet, owner);
-              body = body.replace(/\{\{petName\}\}/g, pet?.name || 'Pet');
-              body = body.replace(/\{\{ownerName\}\}/g, ownerLabel);
-              const dateVal = document.getElementById('reminderDate').value;
-              body = body.replace(/\{\{date\}\}/g, dateVal || '{{date}}');
-              body = body.replace(/\{\{followUpDate\}\}/g, dateVal || '{{followUpDate}}');
-              body = body.replace(/\{\{dateStart\}\}/g, dateVal || '{{dateStart}}');
-              body = body.replace(/\{\{dateEnd\}\}/g, dateVal || '{{dateEnd}}');
-              messageInput.value = body;
-            }catch(err){
-              console.warn('Could not prefill placeholders:', err);
-            }
+    }
+
+    function setNotifyMode(custom) {
+      if (notifyLabel) {
+        notifyLabel.textContent = custom ? 'Notification Date' : 'Calculated Notification Date';
+      }
+      if (notifyDisplay) notifyDisplay.hidden = !!custom;
+      if (customDateInput) {
+        customDateInput.hidden = !custom;
+        const alt = customDateInput._flatpickr?.altInput;
+        if (alt) alt.hidden = !custom;
+        if (custom && sendDateInput?.value) {
+          if (customDateInput._flatpickr) {
+            customDateInput._flatpickr.setDate(sendDateInput.value, false, 'Y-m-d');
+          } else {
+            customDateInput.value = sendDateInput.value;
           }
         }
-      });
-      document.getElementById('reminderDate')?.addEventListener('change', async ()=>{
-        if(templateSelect && templateSelect.value && petSelect && petSelect.value){
-          const selected = templates.find(t=>String(t.id)===templateSelect.value);
-          if(selected){
-            let body = selected.body || selected.template || '';
-            try{
-              const pet = await repoGetPet(Number(petSelect.value));
-              const owner = pet?.ownerId ? await repoGetOwner(pet.ownerId) : null;
-              const ownerLabel = ownerDisplayName(pet, owner);
-              body = body.replace(/\{\{petName\}\}/g, pet?.name || 'Pet');
-              body = body.replace(/\{\{ownerName\}\}/g, ownerLabel);
-              const dateVal = document.getElementById('reminderDate').value;
-              body = body.replace(/\{\{date\}\}/g, dateVal || '{{date}}');
-              body = body.replace(/\{\{followUpDate\}\}/g, dateVal || '{{followUpDate}}');
-              body = body.replace(/\{\{dateStart\}\}/g, dateVal || '{{dateStart}}');
-              body = body.replace(/\{\{dateEnd\}\}/g, dateVal || '{{dateEnd}}');
-              messageInput.value = body;
-            }catch(err){
-              console.warn('Could not prefill placeholders:', err);
-            }
-          }
+      }
+    }
+
+    function updateScheduleWarn(anchorIso) {
+      if (!scheduleWarn || !sendDateInput) return;
+      const notify = sendDateInput.value;
+      if (!notify) {
+        scheduleWarn.hidden = true;
+        scheduleWarn.textContent = '';
+        return;
+      }
+      if (notify < todayIsoDate()) {
+        scheduleWarn.hidden = false;
+        scheduleWarn.textContent = anchorIso
+          ? `The calculated notification date (${formatDueDate(notify)}) is in the past. Adjust the ${isPet ? 'service date' : 'event date'} or advance notification before saving.`
+          : `The notification date (${formatDueDate(notify)}) is in the past. Choose a future date before saving.`;
+        return;
+      }
+      if (anchorIso && notify > anchorIso) {
+        scheduleWarn.hidden = false;
+        scheduleWarn.textContent = 'Notification date cannot be later than the scheduled date.';
+        return;
+      }
+      scheduleWarn.hidden = true;
+      scheduleWarn.textContent = '';
+    }
+
+    function syncSendFromAdvance() {
+      if (!isPet || !serviceDateInput || !advanceSelect) return;
+      const days = parseAdvanceDays(advanceSelect.value);
+      const serviceIso = readIsoFromInput(serviceDateInput);
+      if (!serviceIso || days == null) return;
+      const next = applyAdvanceDays(serviceIso, days);
+      setNotifyMode(false);
+      setNotifyDateValue(next);
+      updateScheduleWarn(serviceIso);
+    }
+
+    function syncGeneralNotifyFromAdvance() {
+      if (isPet || !generalAdvanceSelect) return;
+      const eventIso = readIsoFromInput(eventDateInput);
+      const mode = generalAdvanceSelect.value;
+      // No event date: allow an independent notification date.
+      if (!eventIso) {
+        if (mode !== 'custom') generalAdvanceSelect.value = 'custom';
+        setNotifyMode(true);
+        const customIso = readIsoFromInput(customDateInput) || normalizeIsoDate(sendDateInput?.value || '');
+        if (customIso) setNotifyDateValue(customIso);
+        updateScheduleWarn('');
+        return;
+      }
+      // Event date present: notification date is always calculated (never manual override).
+      let days = parseAdvanceDays(mode);
+      if (days == null) {
+        generalAdvanceSelect.value = '3';
+        days = 3;
+      }
+      const next = applyAdvanceDays(eventIso, days);
+      setNotifyMode(false);
+      setNotifyDateValue(next);
+      updateScheduleWarn(eventIso);
+    }
+
+    function messageContentDateRaw() {
+      if (isPet) return readIsoFromInput(serviceDateInput);
+      return readIsoFromInput(eventDateInput);
+    }
+
+    async function buildAutoMessage(force) {
+      const selected = templates.find(t => String(t.id) === (templateSelect?.value || ''));
+      if (!selected) return;
+      const contentDateRaw = messageContentDateRaw();
+      if (isMissedAppointmentTemplate(selected) && contentDateRaw && contentDateRaw >= todayIsoDate()) {
+        alert('Missed Appointment templates can only be used for overdue visits. Choose an upcoming-appointment template instead.');
+        if (templateSelect) templateSelect.value = lastTemplateValue || '';
+        return;
+      }
+      if (!force && messageManuallyEdited && messageInput?.value.trim() && messageInput.value !== lastAutoMessage) {
+        return;
+      }
+      let body = selected.body || selected.template || '';
+      const contentDate = contentDateRaw ? formatDueDate(contentDateRaw) : '';
+      const petId = petHidden?.value;
+      if (isPet && petId) {
+        try {
+          const pet = await repoGetPet(Number(petId));
+          const owner = pet?.ownerId ? await repoGetOwner(pet.ownerId) : null;
+          const ownerLabel = ownerDisplayName(pet, owner);
+          body = body.replace(/\{\{petName\}\}/g, pet?.name || 'Pet');
+          body = body.replace(/\{\{ownerName\}\}/g, ownerLabel);
+        } catch (err) {
+          console.warn('Could not prefill placeholders:', err);
         }
+      }
+      if (contentDate) {
+        body = body.replace(/\{\{date\}\}/g, contentDate);
+        body = body.replace(/\{\{followUpDate\}\}/g, contentDate);
+        body = body.replace(/\{\{dateStart\}\}/g, contentDate);
+        body = body.replace(/\{\{dateEnd\}\}/g, contentDate);
+      }
+      if (messageInput) messageInput.value = body;
+      lastAutoMessage = body;
+      messageManuallyEdited = false;
+      applyTemplateTitle(selected);
+    }
+
+    function renderPetResults(query) {
+      if (!petResults) return;
+      const q = String(query || '').trim().toLowerCase();
+      const matches = (pets || []).filter((p) => {
+        const name = String(p.name || '').toLowerCase();
+        const owner = String(p.owner || '').toLowerCase();
+        return !q || name.includes(q) || owner.includes(q);
+      }).slice(0, 40);
+      if (!matches.length) {
+        petResults.innerHTML = `<div class="rem-pet-empty">No matching pets</div>`;
+        petResults.classList.add('is-open');
+        return;
+      }
+      petResults.innerHTML = matches.map((p) => {
+        const label = `${p.name || 'Pet'} — ${(p.owner || 'No owner').trim() || 'No owner'}`;
+        const active = String(p.id) === String(petHidden?.value || '');
+        return `<button type="button" class="rem-pet-option ${active ? 'is-active' : ''}" data-pet-id="${p.id}" data-pet-label="${escAttr(label)}">
+          ${escAttr(p.name || 'Pet')}
+          <small>${escAttr((p.owner || 'No owner').trim() || 'No owner')}</small>
+        </button>`;
+      }).join('');
+      petResults.classList.add('is-open');
+      petResults.querySelectorAll('.rem-pet-option').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          if (petHidden) petHidden.value = btn.getAttribute('data-pet-id') || '';
+          if (petSearch) petSearch.value = btn.getAttribute('data-pet-label') || '';
+          petResults.classList.remove('is-open');
+          await buildAutoMessage(false);
+        });
       });
     }
+
+    templateSelect?.addEventListener('change', async () => {
+      const nextValue = templateSelect.value;
+      if (!nextValue) {
+        lastTemplateValue = '';
+        if (!isPet && titleInput) titleInput.value = 'Select a template';
+        return;
+      }
+      const hasManualMessage = messageManuallyEdited
+        && messageInput?.value.trim()
+        && messageInput.value !== lastAutoMessage;
+      if (hasManualMessage) {
+        const ok = await window.bayportConfirm('Replace the current message with the selected template?');
+        if (!ok) {
+          templateSelect.value = lastTemplateValue;
+          return;
+        }
+      }
+      const selected = templates.find(t => String(t.id) === nextValue);
+      applyTemplateTitle(selected);
+      lastTemplateValue = nextValue;
+      await buildAutoMessage(true);
+    });
+
+    messageInput?.addEventListener('input', () => {
+      messageManuallyEdited = messageInput.value !== lastAutoMessage;
+    });
+
+    if (isPet) {
+      mountReminderDatePicker(serviceDateInput, {
+        defaultDate: serviceValue,
+        onChange: async () => {
+          syncSendFromAdvance();
+          await buildAutoMessage(false);
+        },
+      });
+      syncSendFromAdvance();
+      advanceSelect?.addEventListener('change', () => {
+        syncSendFromAdvance();
+        buildAutoMessage(false);
+      });
+      petSearch?.addEventListener('focus', () => renderPetResults(petSearch.value));
+      petSearch?.addEventListener('input', () => {
+        if (petHidden) petHidden.value = '';
+        renderPetResults(petSearch.value);
+      });
+      const petSearchWrap = petSearch?.closest('.rem-pet-search');
+      document.addEventListener('mousedown', function onPetSearchOutside(ev) {
+        if (!modalRoot.contains(petSearchWrap)) {
+          document.removeEventListener('mousedown', onPetSearchOutside);
+          return;
+        }
+        if (!petResults || !petSearch) return;
+        if (petSearchWrap?.contains(ev.target)) return;
+        petResults.classList.remove('is-open');
+      });
+    } else {
+      mountReminderDatePicker(eventDateInput, {
+        defaultDate: eventValue || undefined,
+        allowClear: true,
+        onChange: async () => {
+          syncGeneralNotifyFromAdvance();
+          await buildAutoMessage(false);
+        },
+      });
+      const customPicker = mountReminderDatePicker(customDateInput, {
+        defaultDate: sendValue,
+        onChange: (dateStr) => {
+          const eventIso = eventDateInput?.value || '';
+          let next = dateStr || '';
+          if (eventIso && next && next > eventIso) {
+            alert('Notification date cannot be later than the event / effective date.');
+            next = eventIso;
+            customDateInput._flatpickr?.setDate(next, false, 'Y-m-d');
+          }
+          setNotifyDateValue(next);
+          updateScheduleWarn(eventIso);
+        },
+      });
+      if (customPicker?.altInput) {
+        customPicker.altInput.hidden = !!(generalInitialAdvance !== 'custom' && eventValue);
+      }
+      syncGeneralNotifyFromAdvance();
+      if (!editing && matchedGeneralTemplateId) {
+        const selected = templates.find((t) => String(t.id) === matchedGeneralTemplateId);
+        applyTemplateTitle(selected);
+        buildAutoMessage(true);
+      } else if (editing && matchedGeneralTemplateId && !messageValue) {
+        buildAutoMessage(true);
+      } else if (editing && matchedGeneralTemplateId) {
+        const selected = templates.find((t) => String(t.id) === matchedGeneralTemplateId);
+        applyTemplateTitle(selected);
+        lastAutoMessage = messageValue || '';
+      }
+      generalAdvanceSelect?.addEventListener('change', () => {
+        syncGeneralNotifyFromAdvance();
+      });
+    }
+
+    saveBtn?.addEventListener('click', async () => {
+      if (saving) return;
+      if (isPet) syncSendFromAdvance();
+      else syncGeneralNotifyFromAdvance();
+      saving = true;
+      saveBtn.disabled = true;
+      const original = saveBtn.textContent;
+      saveBtn.textContent = editing ? 'Updating…' : 'Saving…';
+      try {
+        await saveReminder(type, editing ? editing.id : null);
+      } finally {
+        saving = false;
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = original;
+        }
+      }
+    });
   }
 
-  async function saveReminder(type){
+  async function saveReminder(type, editId){
     const isPet = type === 'PET';
     const petId = isPet ? Number(document.getElementById('reminderPet').value) : null;
-    const date = document.getElementById('reminderDate').value;
+    const serviceDateEl = isPet
+      ? document.getElementById('reminderServiceDate')
+      : document.getElementById('reminderEventDate');
+    const advanceEl = isPet
+      ? document.getElementById('reminderAdvanceDays')
+      : document.getElementById('reminderGeneralAdvance');
+    const serviceDate = readIsoFromInput(serviceDateEl);
+    const advanceRaw = advanceEl ? String(advanceEl.value || '').trim() : '';
+    const advanceDays = parseAdvanceDays(advanceRaw);
     let message = document.getElementById('reminderMessage').value.trim();
-    const targetEmail = null; // general reminders broadcast; no manual recipient typing
+    const titleInput = document.getElementById('reminderTitle');
+    const templateSelect = document.getElementById('reminderTemplate');
+    const templates = await getTemplates(type);
+    const selectedTemplate = templates.find((t) => String(t.id) === String(templateSelect?.value || ''));
+    let title = titleInput ? titleInput.value.trim() : '';
+    if (selectedTemplate) {
+      title = templateDisplayTitle(selectedTemplate);
+      if (titleInput) titleInput.value = title;
+    }
+
+    // Calculate notification date BEFORE save. Never fall back to service date unless advance is 0.
+    let sendDate = '';
+    let payloadAdvanceDays = null;
+    if (isPet) {
+      if (advanceDays == null) {
+        alert('Please select an Advance Notification option.');
+        return;
+      }
+      payloadAdvanceDays = advanceDays;
+      sendDate = applyAdvanceDays(serviceDate, advanceDays);
+    } else if (serviceDate && advanceRaw !== 'custom') {
+      if (advanceDays == null) {
+        alert('Please select an Advance Notification option.');
+        return;
+      }
+      payloadAdvanceDays = advanceDays;
+      sendDate = applyAdvanceDays(serviceDate, advanceDays);
+    } else {
+      sendDate = normalizeIsoDate(document.getElementById('reminderDate')?.value || '')
+        || readIsoFromInput(document.getElementById('reminderDateCustom'));
+    }
+    const notifyHidden = document.getElementById('reminderDate');
+    if (notifyHidden && sendDate) notifyHidden.value = sendDate;
+    const notifyDisplay = document.getElementById('reminderNotifyDisplay');
+    if (notifyDisplay && sendDate && !notifyDisplay.hidden) {
+      notifyDisplay.textContent = formatDueDate(sendDate);
+    }
+
     if(isPet && !petId){ alert('Please select a pet.'); return; }
-    if(!date){ alert('Please select a date.'); return; }
+    if(!(templateSelect?.value || '')){ alert('Please select a template.'); return; }
+    if(!selectedTemplate){ alert('Please select a valid template.'); return; }
+    if(!title || title === 'Select a template'){ alert('Please select a template to generate the reminder title.'); return; }
+    if(isPet && !serviceDate){ alert('Please select the scheduled check-up / service date.'); return; }
+    if (isMissedAppointmentTemplate(selectedTemplate) && serviceDate && serviceDate >= todayIsoDate()) {
+      alert('Missed Appointment templates can only be used for overdue visits. Choose an upcoming-appointment template instead.');
+      return;
+    }
+    if(!sendDate){
+      alert(isPet || (serviceDate && advanceRaw !== 'custom')
+        ? 'Unable to calculate the notification date. Please check the service/event date and advance notification setting.'
+        : 'Please select a notification date.');
+      return;
+    }
+    if(sendDate < todayIsoDate()){
+      alert('The notification date is in the past. Adjust the schedule before saving — the system will not automatically change it.');
+      return;
+    }
+    if(serviceDate && sendDate > serviceDate){
+      alert('Notification date cannot be later than the scheduled service/event date.');
+      return;
+    }
     if(!message){ alert('Message is required.'); return; }
-    
-    // Replace placeholders with actual values before saving
+
+    // Rebuild from the selected template so the saved record matches the chosen reminder type.
+    let body = selectedTemplate.body || selectedTemplate.template || message;
+    const contentDate = serviceDate ? formatDueDate(serviceDate) : '';
+    let petName = 'Pet';
+    let ownerLabel = 'Owner';
     if(isPet && petId){
       try{
         const pet = await repoGetPet(petId);
         const owner = pet?.ownerId ? await repoGetOwner(pet.ownerId) : null;
-        const ownerLabel = ownerDisplayName(pet, owner);
-        message = message.replace(/\{\{petName\}\}/g, pet?.name || 'Pet');
-        message = message.replace(/\{\{ownerName\}\}/g, ownerLabel);
-        message = message.replace(/\{\{date\}\}/g, date || 'Date TBD');
-        message = message.replace(/\{\{followUpDate\}\}/g, date || 'Date TBD');
-        message = message.replace(/\{\{dateStart\}\}/g, date || 'Date TBD');
-        message = message.replace(/\{\{dateEnd\}\}/g, date || 'Date TBD');
+        petName = pet?.name || 'Pet';
+        ownerLabel = ownerDisplayName(pet, owner);
       }catch(err){
-        console.warn('Could not replace placeholders:', err);
+        console.warn('Could not load pet/owner for placeholders:', err);
       }
-    } else {
-      // For general reminders, replace date placeholders
-      message = message.replace(/\{\{date\}\}/g, date || 'Date TBD');
     }
-    
+    body = body
+      .replace(/\{\{petName\}\}/g, petName)
+      .replace(/\{\{ownerName\}\}/g, ownerLabel)
+      .replace(/\{\{date\}\}/g, contentDate || 'Date TBD')
+      .replace(/\{\{followUpDate\}\}/g, contentDate || 'Date TBD')
+      .replace(/\{\{dateStart\}\}/g, contentDate || 'Date TBD')
+      .replace(/\{\{dateEnd\}\}/g, contentDate || 'Date TBD');
+    message = body;
+
     try{
       let ownerId = null;
       if (isPet && petId) {
         const pet = await repoGetPet(petId);
         ownerId = pet?.ownerId || null;
       }
-      await Api.reminders.add({
+      const payload = {
         type,
         petId: isPet ? petId : null,
-        ownerId,
-        targetEmail,
+        ownerId: ownerId || null,
         message,
-        date
-      });
+        title,
+        date: String(sendDate).slice(0, 10),
+        serviceDate: serviceDate ? String(serviceDate).slice(0, 10) : null,
+      };
+      // Server recalculates date = serviceDate - advanceDays so persistence cannot keep a stale same-day value.
+      if (payloadAdvanceDays != null && serviceDate) {
+        payload.advanceDays = payloadAdvanceDays;
+      }
+      if (editId) {
+        await Api.reminders.update(editId, payload);
+      } else {
+        await Api.reminders.add(payload);
+      }
       closeModal();
       refreshReminders();
     }catch(err){
@@ -653,52 +2023,44 @@
       alert('Reminder not found.');
       return;
     }
-    const templates = await getTemplates(reminder.type || 'PET');
-    const defaultSubject = reminder.type === 'GENERAL' ? 'Bayport Announcement' : 'Pet Reminder';
     const isGeneralBroadcast = (reminder.type || 'PET').toUpperCase() === 'GENERAL' && !reminder.ownerId;
     const recipient = isGeneralBroadcast ? '' : (reminder.ownerEmail || reminder.targetEmail || '');
+    const hasContent = reminderHasAssignedContent(reminder);
+    const draft = await buildReminderEmailDraft(reminder);
     modalRoot.innerHTML = `
-      <div class="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl w-full max-w-xl p-6">
-          <h3 class="text-xl font-semibold mb-4">Send Reminder Email</h3>
-          <div class="space-y-4">
-            ${isGeneralBroadcast
-              ? `<div class="text-sm text-gray-600">To: <span class="font-medium">All pet owners with an email address on file</span></div>`
-              : `<div class="text-sm text-gray-600">To: ${recipient || '<em>enter email below</em>'}</div>
-            ${recipient ? '' : `
-              <label class="text-sm text-gray-600">Recipient Email
-                <input id="reminderEmailTo" type="email" class="w-full border border-gray-300 rounded-md p-3 mt-1" placeholder="owner@example.com">
-              </label>`}`}
-            <label class="text-sm text-gray-600">Template
-              <select id="reminderEmailTemplate" class="w-full border border-gray-300 rounded-md p-3 mt-1">
-                <option value="">-- Select template --</option>
-                ${templates.map(t=>`<option value="${t.id}">${getTemplateTitle(t.subject || 'Template')}</option>`).join('')}
-              </select>
-            </label>
-            <label class="text-sm text-gray-600">Subject
-              <input id="reminderEmailSubject" class="w-full border border-gray-300 rounded-md p-3 mt-1" value="${getTemplateTitle(extractSubject(reminder.message || '') || defaultSubject)}">
-            </label>
-            <label class="text-sm text-gray-600">Message Body
-              <textarea id="reminderEmailBody" rows="5" class="w-full border border-gray-300 rounded-md p-3 mt-1" placeholder="Full message content will appear here when you select a template">${cleanDisplayText(reminder.message||'')}</textarea>
-            </label>
+      <div class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-[200]">
+        <div class="rem-modal-shell" role="dialog" aria-modal="true">
+          <div class="rem-modal-header">
+            <h3>Send Reminder Email</h3>
           </div>
-          <div class="mt-6 flex justify-end gap-3">
-            <button class="px-4 py-2 border rounded-md" onclick="closeModal()">Cancel</button>
-            <button class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white" onclick="sendReminderEmail(${reminderId})">Send Email</button>
+          <div class="rem-modal-body">
+            <div class="space-y-3">
+              ${isGeneralBroadcast
+                ? `<div class="text-sm text-gray-600">To: <span class="font-medium text-gray-900">All pet owners with an email address on file</span></div>`
+                : `<div class="text-sm text-gray-600">To: <span class="font-medium text-gray-900">${escAttr(recipient || 'Enter email below')}</span></div>
+              ${recipient ? '' : `
+                <label class="rem-field"><span>Recipient Email</span>
+                  <input id="reminderEmailTo" type="email" placeholder="owner@example.com">
+                </label>`}`}
+              <div class="text-sm text-gray-600">Template: <span class="font-medium text-gray-900">${escAttr(draft.templateLabel)}</span></div>
+              ${hasContent ? '' : `
+                <div class="rem-schedule-warn" id="reminderEmailTemplateWarn">
+                  This reminder has no assigned template or message content. Create a new reminder with a template before sending.
+                </div>`}
+              <label class="rem-field"><span>Subject</span>
+                <input id="reminderEmailSubject" value="${escAttr(draft.subject)}" ${hasContent ? '' : 'disabled'}>
+              </label>
+              <label class="rem-field"><span>Message Body</span>
+                <textarea id="reminderEmailBody" rows="7" placeholder="Reminder message" ${hasContent ? '' : 'disabled'}>${escAttr(draft.body)}</textarea>
+              </label>
+            </div>
+          </div>
+          <div class="rem-modal-footer">
+            <button type="button" class="px-4 py-2 border rounded-md text-sm" onclick="closeModal()">Cancel</button>
+            <button type="button" id="reminderEmailSendBtn" class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white text-sm font-medium" onclick="sendReminderEmail(${reminderId})" ${hasContent ? '' : 'disabled'}>Send Email</button>
           </div>
         </div>
       </div>`;
-
-    const templateSelect = document.getElementById('reminderEmailTemplate');
-    const subjectInput = document.getElementById('reminderEmailSubject');
-    const bodyInput = document.getElementById('reminderEmailBody');
-    templateSelect?.addEventListener('change', ()=>{
-      const match = templates.find(t=>String(t.id)===templateSelect.value);
-      if(match){
-        bodyInput.value = match.body || match.template || '';
-        subjectInput.value = getTemplateTitle(match.subject || subjectInput.value);
-      }
-    });
   }
 
   async function sendReminderEmail(reminderId){
@@ -707,9 +2069,18 @@
       alert('Reminder not found.');
       return;
     }
-    const subject = document.getElementById('reminderEmailSubject').value || 'Bayport Reminder';
-    const body = document.getElementById('reminderEmailBody').value;
-    const templateSelect = document.getElementById('reminderEmailTemplate');
+    if (!reminderHasAssignedContent(reminder)) {
+      alert('This reminder has no assigned template or message content. Create a new reminder with a template before sending.');
+      return;
+    }
+    const subject = (document.getElementById('reminderEmailSubject')?.value || '').trim()
+      || reminder.title
+      || 'Bayport Reminder';
+    const body = (document.getElementById('reminderEmailBody')?.value || '').trim();
+    if (!body) {
+      alert('Message body is required.');
+      return;
+    }
     const manualRecipientInput = document.getElementById('reminderEmailTo');
     const isGeneralBroadcast = (reminder.type || 'PET').toUpperCase() === 'GENERAL' && !reminder.ownerId;
     const to = isGeneralBroadcast
@@ -719,18 +2090,19 @@
       alert('Recipient email is required.');
       return;
     }
-    const templates = templateCache[(reminder.type||'PET').toUpperCase()] || [];
-    const templateBody = (()=>{
-      const selectedId = templateSelect?.value;
-      if(!selectedId) return body;
-      const match = templates.find(t=>String(t.id)===selectedId);
-      return match?.body || match?.template || body;
-    })();
+    const confirmed = await window.bayportConfirm(
+      isGeneralBroadcast
+        ? 'Send this general reminder to all pet owners with an email on file?'
+        : `Send this reminder email to ${to}?`
+    );
+    if (!confirmed) return;
+
     const recipientLabel = isGeneralBroadcast
       ? 'All pet owners with an email on file'
       : (to || reminder.ownerName || 'Pet owner');
 
-    const sendBtn = document.querySelector('[onclick*="sendReminderEmail"]');
+    const sendBtn = document.getElementById('reminderEmailSendBtn')
+      || document.querySelector('[onclick*="sendReminderEmail"]');
     if (sendBtn) {
       sendBtn.disabled = true;
       sendBtn.textContent = 'Sending…';
@@ -738,13 +2110,18 @@
 
     let demo = false;
     try {
-      const payload = { template: templateBody, subject };
+      // Send the reminder's own content (editable draft), not a different system template.
+      const payload = { template: body, subject };
       if (!isGeneralBroadcast) payload.to = to;
       await Api.reminders.sendEmail(reminderId, payload);
+      markReminderSentLocally(reminderId);
     } catch (err) {
+      markReminderFailedLocally(reminderId, err.message || 'Sending failed');
+      renderReminderSections();
       if (!isDemoEmailMode()) {
         if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = 'Send Email'; }
         alert('Unable to send email: ' + (err.message || 'Unknown error'));
+        await refreshReminders();
         return;
       }
       demo = true;
@@ -756,7 +2133,7 @@
     showEmailSentConfirmation({
       recipientLabel,
       subject,
-      preview: templateBody || body,
+      preview: body,
       demo,
     });
 
@@ -776,22 +2153,58 @@
   function viewReminderMessage(id){
     const r = remindersData.find(x=>x.id===id);
     if(!r) return;
-    const title = replacePlaceholders(r.petName || r.ownerName || (r.type==='GENERAL' ? 'General Reminder' : 'Reminder'), r);
-    const subject = extractSubject(r.message);
-    const displaySubject = cleanDisplayText(replacePlaceholders(subject, r));
+    const isPet = (r.type || 'PET').toUpperCase() === 'PET';
+    const status = reminderStatus(r);
+    const petName = (r.petName || 'Unassigned pet').trim();
+    const ownerName = (r.ownerName || '—').trim();
+    const templateLabel = reminderTitle(r);
+    const heading = isPet ? petName : ((r.title && String(r.title).trim()) || templateLabel);
+    // Use the saved message as source of truth; only fill any leftover placeholders.
     const displayMessage = cleanDisplayText(replacePlaceholders(r.message || '', r));
+    const visitIso = contentDateOf(r);
+    const notifyIso = r.date ? String(r.date).slice(0, 10) : '';
+    const sendLabel = status === 'Failed' ? 'Retry' : (status === 'Sent' ? 'Resend' : 'Send');
     modalRoot.innerHTML = `
-      <div class="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl w-full max-w-lg p-6">
-          <h3 class="text-xl font-semibold mb-2">${title}</h3>
-          <p class="text-xs text-gray-500 mb-1">${r.date || 'No date selected'}</p>
-          <p class="text-sm font-medium text-gray-700 mb-4">${displaySubject}</p>
-          <div class="border rounded-md p-3 bg-gray-50 max-h-72 overflow-auto whitespace-pre-line text-sm text-gray-800">
-            ${displayMessage.replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+      <div class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-[200]">
+        <div class="rem-modal-shell" role="dialog" aria-modal="true">
+          <div class="rem-modal-header">
+            <div class="flex items-start justify-between gap-3">
+              <h3>${escAttr(heading)}</h3>
+              ${statusBadgeHtml(status)}
+            </div>
           </div>
-          <div class="mt-5 flex justify-end gap-3">
-            <button class="px-4 py-2 border rounded-md" onclick="closeModal()">Close</button>
-            <button class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white" onclick="openSendEmailModal(${r.id})">Send Email</button>
+          <div class="rem-modal-body">
+            <dl class="space-y-3 text-sm">
+              ${isPet ? `
+              <div>
+                <dt class="text-xs text-gray-500">Pet owner</dt>
+                <dd class="font-medium text-gray-900">${escAttr(ownerName)}</dd>
+              </div>` : ''}
+              <div>
+                <dt class="text-xs text-gray-500">${isPet ? 'Reminder type' : 'Template'}</dt>
+                <dd class="font-medium text-gray-900">${escAttr(templateLabel)}</dd>
+              </div>
+              ${visitIso ? `
+              <div>
+                <dt class="text-xs text-gray-500">${isPet ? 'Scheduled Visit' : 'Event / Effective Date'}</dt>
+                <dd class="font-medium text-gray-900">${escAttr(formatDueDate(visitIso))}</dd>
+              </div>` : ''}
+              <div>
+                <dt class="text-xs text-gray-500">Notification Date</dt>
+                <dd class="font-medium text-gray-900">${escAttr(formatDueDate(notifyIso))}</dd>
+              </div>
+              ${r.sentAt ? `<div><dt class="text-xs text-gray-500">Sent at</dt><dd class="font-medium text-gray-900">${escAttr(formatSentDate(r.sentAt))}</dd></div>` : ''}
+            </dl>
+            <div class="mt-4">
+              <p class="text-xs text-gray-500 mb-1">Message</p>
+              <div class="border rounded-md p-3 bg-gray-50 max-h-72 overflow-auto whitespace-pre-line text-sm text-gray-800">
+                ${escAttr(displayMessage)}
+              </div>
+            </div>
+          </div>
+          <div class="rem-modal-footer">
+            <button type="button" class="px-4 py-2 border rounded-md text-sm" onclick="closeModal()">Close</button>
+            <button type="button" class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white text-sm" onclick="openSendEmailModal(${r.id})">${sendLabel}</button>
           </div>
         </div>
       </div>`;
@@ -843,8 +2256,20 @@
   }
 
   window.openSendEmailModal = openSendEmailModal;
+  window.openReminderModal = openReminderModal;
+  window.saveReminder = saveReminder;
   window.deleteReminder = deleteReminder;
   window.viewReminderMessage = viewReminderMessage;
+
+  document.querySelectorAll('.reminders-summary-card[data-status-filter]').forEach((card) => {
+    card.addEventListener('click', () => {
+      const next = card.getAttribute('data-status-filter') || 'ALL';
+      setStatusFilter(statusFilter === next && next !== 'ALL' ? 'ALL' : next);
+    });
+  });
+  document.querySelectorAll('.reminders-summary-card[data-status-filter]').forEach((card) => {
+    card.classList.toggle('is-active', card.getAttribute('data-status-filter') === 'ALL');
+  });
 
   refreshReminders();
 </script>

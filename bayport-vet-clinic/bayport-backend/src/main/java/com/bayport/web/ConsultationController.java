@@ -2,10 +2,16 @@ package com.bayport.web;
 
 import com.bayport.dto.ConsultationCreateRequest;
 import com.bayport.dto.ConsultationSaveResponse;
+import com.bayport.entity.Consultation;
 import com.bayport.security.RecordAccessService;
 import com.bayport.service.ConsultationService;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,5 +40,29 @@ public class ConsultationController {
         }
         recordAccessService.requirePetAccess(request.getPetId());
         return consultationService.saveConsultation(request);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','FRONT_OFFICE','RECEPTIONIST','PHARMACIST','VET','VETERINARIAN','STAFF')")
+    public Consultation get(@PathVariable("id") long id) {
+        Consultation consultation = consultationService.getConsultation(id);
+        recordAccessService.requirePetAccess(consultation.getPetId());
+        return consultation;
+    }
+
+    @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN','FRONT_OFFICE','RECEPTIONIST','PHARMACIST','VET','VETERINARIAN','STAFF')")
+    public ResponseEntity<byte[]> downloadCaseSummaryPdf(@PathVariable("id") long id) {
+        Consultation consultation = consultationService.getConsultation(id);
+        recordAccessService.requirePetAccess(consultation.getPetId());
+        byte[] pdf = consultationService.buildCaseSummaryPdf(id);
+        String datePart = consultation.getConsultDate() != null
+                ? consultation.getConsultDate().toString()
+                : "consult";
+        String filename = "Case_Summary_" + id + "_" + datePart + ".pdf";
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .body(pdf);
     }
 }

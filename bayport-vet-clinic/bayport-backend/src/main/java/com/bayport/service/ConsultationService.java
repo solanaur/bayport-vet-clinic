@@ -5,11 +5,15 @@ import com.bayport.dto.ConsultationSaveResponse;
 import com.bayport.dto.ConsultationServiceRequest;
 import com.bayport.entity.BillingRecord;
 import com.bayport.entity.Consultation;
+import com.bayport.entity.Owner;
 import com.bayport.entity.Pet;
+import com.bayport.entity.Prescription;
 import com.bayport.entity.Procedure;
 import com.bayport.exception.ResourceNotFoundException;
 import com.bayport.repository.ConsultationRepository;
+import com.bayport.repository.OwnerRepository;
 import com.bayport.repository.PetRepository;
+import com.bayport.repository.PrescriptionRepository;
 import com.bayport.repository.ProcedureRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +22,11 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -27,19 +35,28 @@ public class ConsultationService {
     private final ConsultationRepository consultationRepository;
     private final ProcedureRepository procedureRepository;
     private final PetRepository petRepository;
+    private final OwnerRepository ownerRepository;
+    private final PrescriptionRepository prescriptionRepository;
     private final BayportService bayportService;
     private final BillingService billingService;
+    private final PdfService pdfService;
 
     public ConsultationService(ConsultationRepository consultationRepository,
                                ProcedureRepository procedureRepository,
                                PetRepository petRepository,
+                               OwnerRepository ownerRepository,
+                               PrescriptionRepository prescriptionRepository,
                                BayportService bayportService,
-                               BillingService billingService) {
+                               BillingService billingService,
+                               PdfService pdfService) {
         this.consultationRepository = consultationRepository;
         this.procedureRepository = procedureRepository;
         this.petRepository = petRepository;
+        this.ownerRepository = ownerRepository;
+        this.prescriptionRepository = prescriptionRepository;
         this.bayportService = bayportService;
         this.billingService = billingService;
+        this.pdfService = pdfService;
     }
 
     public ConsultationSaveResponse saveConsultation(ConsultationCreateRequest request) {
@@ -92,6 +109,59 @@ public class ConsultationService {
         response.setProcedures(procedures);
         response.setInvoice(invoice);
         return response;
+    }
+
+    @Transactional(readOnly = true)
+    public Consultation getConsultation(Long id) {
+        if (id == null) {
+            throw new IllegalArgumentException("Consultation id is required");
+        }
+        return consultationRepository.findById(id)
+                .filter(c -> !Boolean.TRUE.equals(c.getDeleted()))
+                .orElseThrow(() -> new ResourceNotFoundException("Consultation not found with id: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] buildCaseSummaryPdf(Long consultationId) {
+        Consultation consultation = getConsultation(consultationId);
+        Pet pet = petRepository.findById(consultation.getPetId())
+                .orElseThrow(() -> new ResourceNotFoundException("Pet not found with id: " + consultation.getPetId()));
+        Owner owner = null;
+        if (pet.getOwnerId() != null) {
+            owner = ownerRepository.findById(pet.getOwnerId()).orElse(null);
+        }
+        List<Procedure> procedures = procedureRepository.findByConsultationIdOrderByIdAsc(consultation.getId());
+        List<Prescription> prescriptions = findPrescriptionsForConsultation(consultation, procedures);
+        String license = bayportService.lookupPrescriberLicenseNo(consultation.getVet());
+        return pdfService.buildCaseSummaryPdf(consultation, pet, owner, procedures, prescriptions, license);
+    }
+
+    private List<Prescription> findPrescriptionsForConsultation(Consultation consultation, List<Procedure> procedures) {
+        Set<Long> procedureIds = procedures == null ? Set.of() : procedures.stream()
+                .map(Procedure::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(HashSet::new));
+        List<Prescription> byPet = prescriptionRepository.findByPetId(consultation.getPetId());
+        if (byPet == null || byPet.isEmpty()) {
+            return List.of();
+        }
+        List<Prescription> linked = byPet.stream()
+                .filter(rx -> rx.getConsultationProcedureId() != null
+                        && procedureIds.contains(rx.getConsultationProcedureId()))
+                .filter(rx -> !Boolean.TRUE.equals(rx.getDeleted()))
+                .toList();
+        if (!linked.isEmpty()) {
+            return linked;
+        }
+        // Fallback: same pet + consultation date (legacy rows without procedure linkage)
+        LocalDate consultDate = consultation.getConsultDate();
+        if (consultDate == null) {
+            return List.of();
+        }
+        return byPet.stream()
+                .filter(rx -> !Boolean.TRUE.equals(rx.getDeleted()))
+                .filter(rx -> consultDate.equals(rx.getDate()))
+                .toList();
     }
 
     private static LocalDate parseConsultDate(String raw) {

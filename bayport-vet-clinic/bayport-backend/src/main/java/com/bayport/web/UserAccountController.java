@@ -134,7 +134,8 @@ public class UserAccountController {
                         + ". Check Inbox and Spam for " + email.trim() + ".";
                 body.put("message", hint);
             } else {
-                body.put("message", "The verification email could not be sent. Configure email and try again.");
+                body.put("message",
+                        "The verification email could not be sent. On desktop, set SPRING_MAIL_PASSWORD (Gmail App Password) in data/mail.env and restart the app.");
             }
             return ResponseEntity.ok(body);
         } catch (ResponseStatusException rse) {
@@ -328,7 +329,7 @@ public class UserAccountController {
                         body.put("emailDelivered", sent.emailDelivered());
                         body.put("message", sent.emailDelivered()
                                 ? "A 6-digit code was emailed. Check Inbox and Spam."
-                                : "The verification email could not be sent. Configure email and try again.");
+                                : "The verification email could not be sent. On desktop, set SPRING_MAIL_PASSWORD (Gmail App Password) in data/mail.env and restart the app.");
                         return ResponseEntity.ok(body);
                     } catch (ResponseStatusException rse) {
                         return ResponseEntity.status(rse.getStatusCode())

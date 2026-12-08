@@ -1,402 +1,537 @@
-/* Matches printed Bayport Rx pad layout (same structure as PDF). */
+/* Bayport Rx pad — clinic paper preview + compact chrome. Template identity preserved. */
 .rx-pad-editor-wrap {
-  font-family: Helvetica, Arial, sans-serif;
-  color: #000;
+  font-family: Inter, Helvetica, Arial, sans-serif;
+  color: #202938;
 }
+
+/* —— Modal shell —— */
+.rx-pad-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0;
+  background: rgba(23, 59, 99, 0.5);
+  overflow: hidden;
+}
+
+.rx-pad-modal-shell {
+  width: min(920px, 100vw);
+  height: 100%;
+  max-height: 100vh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: #E8EEF4;
+  box-shadow: 0 0 0 1px rgba(23, 59, 99, 0.08);
+}
+
+.rx-pad-modal-shell > .rx-pad-editor-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* —— Compact toolbar (controls live with the document) —— */
 .rx-pad-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: 0.625rem 0.875rem;
+  background: #FFFFFF;
+  border-bottom: 1px solid #D7DEE7;
+  z-index: 2;
+}
+
+.rx-pad-toolbar-fields,
+.rx-pad-toolbar-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-  margin-bottom: 1rem;
-  padding: 0.75rem;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.5rem;
 }
-.rx-pad-toolbar select,
-.rx-pad-toolbar input[type="date"] {
-  border: 1px solid #cbd5e1;
-  border-radius: 0.375rem;
-  padding: 0.35rem 0.5rem;
-  font-size: 0.875rem;
+
+.rx-pad-toolbar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #475467;
 }
-.rx-pad-sheet {
-  max-width: 210mm;
-  margin: 0 auto;
-  padding: 18mm 20mm 22mm;
+
+.rx-pad-toolbar select {
+  border: 1px solid #D0D5DD;
+  border-radius: 6px;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.8125rem;
+  height: 34px;
+  color: #202938;
   background: #fff;
-  border: 1px solid #d1d5db;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  max-width: min(280px, 52vw);
+}
+
+.rx-pad-toolbar select:focus {
+  outline: none;
+  border-color: #155BBB;
+  box-shadow: 0 0 0 3px rgba(21, 91, 187, 0.12);
+}
+
+.rx-pad-toolbar [data-rx-add-line],
+.rx-pad-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 0.8rem;
+  font-size: 0.8125rem;
+  font-weight: 560;
+  border-radius: 7px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.rx-pad-toolbar [data-rx-add-line] {
+  color: #155BBB;
+  background: #FFFFFF;
+  border-color: #155BBB;
+}
+
+.rx-pad-toolbar [data-rx-add-line]:hover {
+  background: #EEF4FC;
+}
+
+.rx-pad-btn-save {
+  background: #0F766E;
+  color: #fff;
+  border-color: #0F766E;
+}
+
+.rx-pad-btn-save:hover {
+  filter: brightness(1.05);
+}
+
+.rx-pad-btn-print {
+  background: #155BBB;
+  color: #fff;
+  border-color: #155BBB;
+}
+
+.rx-pad-btn-print:hover {
+  background: #124ea3;
+}
+
+.rx-pad-btn-close {
+  background: #fff;
+  color: #344054;
+  border-color: #D0D5DD;
+}
+
+.rx-pad-btn-close:hover {
+  background: #F8FAFC;
+}
+
+/* —— Paper stage —— */
+.rx-pad-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem 0.75rem 1.5rem;
+  background:
+    linear-gradient(180deg, #DDE5EE 0%, #E8EEF4 40%, #E8EEF4 100%);
+}
+
+.rx-pad-stage-inline {
+  padding: 0.75rem 0 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.rx-pad-paper-frame {
+  width: min(794px, 100%); /* ~A4 @ 96dpi */
+  margin: 0 auto;
+}
+
+/* —— Clinic prescription paper (template) —— */
+.rx-pad-sheet {
+  width: 100%;
+  margin: 0 auto;
+  padding: 16mm 18mm 18mm;
+  background: #FFFFFF;
+  border: 1px solid #C9D3DF;
+  border-radius: 2px;
+  box-shadow:
+    0 1px 2px rgba(23, 59, 99, 0.06),
+    0 12px 28px rgba(23, 59, 99, 0.1);
   min-height: 260mm;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  color: #222222;
+  aspect-ratio: auto;
 }
+
 .rx-pad-meds-area {
   flex: 1 1 auto;
-  min-height: 100px;
+  min-height: 72px;
 }
+
 .rx-pad-header {
   display: flex;
-  gap: 12px;
+  gap: 14px;
   align-items: flex-start;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
+
 .rx-pad-logo {
   width: 82px;
   height: 82px;
   object-fit: contain;
   flex-shrink: 0;
 }
+
 .rx-pad-clinic-block h1 {
   font-size: 15pt;
   font-weight: 700;
   margin: 0 0 6px;
   letter-spacing: 0.02em;
   text-transform: uppercase;
+  color: #173B63;
 }
+
 .rx-pad-clinic-block p {
-  margin: 0 0 2px;
+  margin: 0 0 3px;
   font-size: 9.5pt;
-  line-height: 1.35;
+  line-height: 1.4;
+  color: #444444;
 }
+
 .rx-pad-rule {
   border: none;
-  border-top: 0.6pt solid #000;
-  margin: 8px 0 12px;
+  border-top: 1px solid #173B63;
+  margin: 10px 0 14px;
 }
+
 .rx-pad-field-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
-  margin-bottom: 8px;
+  gap: 10px 28px;
+  margin-bottom: 10px;
   font-size: 11pt;
+  color: #222222;
 }
+
 .rx-pad-field-row label {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 6px;
   flex: 1;
   min-width: 200px;
+  font-weight: 500;
+  color: #173B63;
 }
+
 .rx-pad-field-row label.rx-pad-date-field {
   flex: 0 1 220px;
   min-width: 160px;
 }
+
 .rx-pad-field {
   border: none;
-  border-bottom: 0.5pt solid #000;
+  border-bottom: 1px solid #98A2B3;
   background: transparent;
   font: inherit;
-  color: #000;
+  font-weight: 400;
+  color: #222222;
   flex: 1;
   min-width: 80px;
+  height: 28px;
   padding: 2px 4px 4px;
   outline: none;
 }
-.rx-pad-field:focus {
-  background: #fffef0;
+
+.rx-pad-field[readonly] {
+  color: #222222;
+  cursor: default;
 }
+
+.rx-pad-field:focus:not([readonly]) {
+  border-bottom-color: #155BBB;
+  background: #F8FBFF;
+}
+
 .rx-pad-rx-symbol {
-  font-size: 48pt;
+  font-size: 42pt;
   font-weight: 700;
   line-height: 1;
   margin: 12px 0 10px;
+  color: #173B63;
 }
+
 .rx-pad-med-block {
   position: relative;
   margin-bottom: 10px;
-  padding-right: 1.75rem;
+  padding: 4px 1.75rem 4px 0;
+  border-radius: 4px;
 }
+
+.rx-pad-med-block:hover {
+  background: #F8FAFC;
+}
+
 .rx-pad-med-remove {
   position: absolute;
-  top: 0;
+  top: 2px;
   right: 0;
   width: 1.5rem;
   height: 1.5rem;
   border: none;
   background: transparent;
-  color: #94a3b8;
+  color: #98A2B3;
   font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
   border-radius: 4px;
   padding: 0;
 }
+
 .rx-pad-med-remove:hover {
-  color: #dc2626;
-  background: #fef2f2;
+  color: #B42318;
+  background: #FEF3F2;
 }
+
 .rx-pad-med-block:only-child .rx-pad-med-remove {
   visibility: hidden;
   pointer-events: none;
 }
-.rx-pad-meds-hint {
-  font-size: 9pt;
-  color: #64748b;
-  margin: 0 0 8px 36px;
-}
+
 .rx-pad-med-row {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  padding-left: 36px;
-  margin-bottom: 4px;
+  gap: 8px;
+  padding-left: 32px;
+  margin-bottom: 6px;
 }
+
 .rx-pad-bullet {
   font-size: 11pt;
   width: 1.2em;
   flex-shrink: 0;
+  color: #173B63;
+  font-weight: 600;
 }
-.rx-pad-med-name {
-  flex: 1;
+
+.rx-pad-hash {
+  flex-shrink: 0;
+  font-size: 11pt;
+  color: #222222;
+}
+
+.rx-pad-med-name,
+.rx-pad-med-qty,
+.rx-pad-sig {
   border: none;
-  border-bottom: 0.5pt solid #cbd5e1;
+  border-bottom: 1px solid #98A2B3;
   background: transparent;
-  font: 11pt Helvetica, Arial, sans-serif;
-  color: #000;
+  font: 11pt Inter, Helvetica, Arial, sans-serif;
+  color: #222222;
+  height: 28px;
   padding: 2px 0;
   outline: none;
   pointer-events: auto;
   user-select: text;
   -webkit-user-select: text;
 }
-.rx-pad-med-name:focus {
-  background: #fffef0;
+
+.rx-pad-med-name {
+  flex: 1;
+  min-width: 0;
 }
+
 .rx-pad-med-qty {
-  width: 3.5em;
+  width: 2.75em;
   text-align: right;
-  border: none;
-  border-bottom: 0.5pt solid #cbd5e1;
-  background: transparent;
-  font: 11pt Helvetica, Arial, sans-serif;
-  color: #000;
-  outline: none;
-  pointer-events: auto;
-  user-select: text;
-  -webkit-user-select: text;
+  flex-shrink: 0;
 }
-.rx-pad-med-qty:focus {
-  background: #fffef0;
+
+.rx-pad-med-name:focus,
+.rx-pad-med-qty:focus,
+.rx-pad-sig:focus {
+  border-bottom-color: #155BBB;
+  background: #F8FBFF;
 }
-.rx-pad-med-qty::before {
-  content: "# ";
-}
+
 .rx-pad-sig-row {
   display: flex;
   align-items: baseline;
-  gap: 4px;
-  padding-left: 80px;
-  margin-bottom: 14px;
+  gap: 6px;
+  padding-left: 72px;
+  margin-bottom: 8px;
   font-size: 11pt;
+  color: #173B63;
+  font-weight: 500;
 }
+
 .rx-pad-sig-row span {
   flex-shrink: 0;
 }
+
 .rx-pad-sig {
   flex: 1;
-  border: none;
-  border-bottom: 0.5pt solid #cbd5e1;
-  background: transparent;
-  font: 11pt Helvetica, Arial, sans-serif;
-  color: #000;
-  padding: 2px 0;
-  outline: none;
-  pointer-events: auto;
-  user-select: text;
-  -webkit-user-select: text;
+  font-weight: 400;
+  color: #222222;
 }
-.rx-pad-sig:focus {
-  background: #fffef0;
-}
+
 .rx-pad-footer {
   margin-top: auto;
-  padding-top: 3rem;
+  padding-top: 1.75rem;
   font-size: 11pt;
 }
+
 .rx-pad-footer-row {
   display: grid;
   grid-template-columns: 1fr minmax(180px, 34%);
   align-items: end;
-  column-gap: 24px;
+  column-gap: 28px;
 }
+
 .rx-pad-page {
   text-align: center;
   font-size: 10pt;
   line-height: 1.2;
-  margin-top: 10px;
+  margin-top: 14px;
   white-space: nowrap;
-  color: #000;
+  color: #667085;
 }
+
 .rx-pad-footer-col {
   min-width: 0;
 }
+
 .rx-pad-followup label {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
+  font-weight: 500;
+  color: #173B63;
 }
+
 .rx-pad-followup .rx-pad-footer-field {
   flex: 1;
   min-width: 100px;
 }
+
 .rx-pad-signature {
   text-align: center;
 }
+
 .rx-pad-signature-line {
-  border-bottom: 0.5pt solid #000;
+  border-bottom: 1px solid #173B63;
   height: 1.35em;
-  margin: 0 0 4px;
+  margin: 0 0 6px;
 }
+
 .rx-pad-signature-label {
   font-size: 11pt;
   line-height: 1.2;
+  color: #173B63;
+  font-weight: 500;
 }
-.rx-pad-vet-name {
-  font-size: 11pt;
-  line-height: 1.2;
-  text-align: center;
-}
-.rx-pad-license {
-  font-size: 10pt;
-  line-height: 1.2;
-  text-align: center;
-  margin-top: 2px;
-}
-.rx-pad-license-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 4px;
-  margin-top: 6px;
-  font-size: 10pt;
-  line-height: 1.2;
-  text-align: center;
-}
-.rx-pad-license-label {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.rx-pad-license-input {
-  flex: 1;
-  min-width: 80px;
-  max-width: 160px;
-  text-align: center;
-  font-size: 10pt;
-  border-bottom: 0.5pt solid #000;
-}
-.rx-pad-vacc-row label {
-  align-items: baseline;
-}
-.rx-pad-vacc-text {
-  flex: 1;
-  font-size: 10pt;
-  color: #334155;
-  border-bottom: 0.5pt solid #000;
-  padding-bottom: 4px;
-}
-@media (max-width: 640px) {
-  .rx-pad-sheet {
-    padding: 12mm 10mm 16mm;
-    min-height: auto;
-  }
-  .rx-pad-header {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-  }
-  .rx-pad-logo {
-    width: 64px;
-    height: 64px;
-  }
-  .rx-pad-clinic-block h1 {
-    font-size: 13pt;
-  }
-  .rx-pad-rx-symbol {
-    font-size: 36pt;
-  }
-  .rx-pad-med-row {
-    padding-left: 12px;
-    flex-wrap: wrap;
-  }
-  .rx-pad-sig-row {
-    padding-left: 24px;
-  }
-  .rx-pad-footer-row {
-    grid-template-columns: 1fr;
-    row-gap: 16px;
-  }
-  .rx-pad-modal-inner {
-    margin: 0.5rem auto 1rem;
-  }
-  .rx-pad-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
+
 .rx-pad-pet-wrap {
   position: relative;
   flex: 1;
   min-width: 80px;
   display: block;
 }
+
 .rx-pad-field-row label.rx-pad-pet-label {
   align-items: baseline;
 }
+
 .rx-pad-med-wrap {
   position: relative;
   flex: 1;
   min-width: 0;
 }
-.rx-pad-med-suggest,
-.rx-pad-pet-suggest {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  z-index: 20;
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
-  background: #fff;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  max-height: 120px;
-  overflow-y: auto;
+
+.rx-pad-vacc-row label {
+  align-items: baseline;
+}
+
+.rx-pad-vacc-text {
+  flex: 1;
   font-size: 10pt;
+  color: #444444;
+  border-bottom: 1px solid #98A2B3;
+  padding-bottom: 4px;
 }
-.rx-pad-med-suggest:empty,
-.rx-pad-pet-suggest:empty {
-  display: none;
-}
-.rx-pad-med-suggest li,
-.rx-pad-pet-suggest li {
-  padding: 6px 10px;
-  cursor: pointer;
-}
-.rx-pad-med-suggest li:hover,
-.rx-pad-med-suggest li[aria-selected="true"],
-.rx-pad-pet-suggest li:hover,
-.rx-pad-pet-suggest li[aria-selected="true"] {
-  background: #e0f2fe;
-}
-.rx-pad-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  z-index: 60;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 1rem;
-  overflow-y: auto;
-}
-.rx-pad-modal-inner {
-  width: 100%;
-  max-width: 220mm;
-  margin: 1rem auto 2rem;
+
+@media (max-width: 720px) {
+  .rx-pad-modal-shell {
+    width: 100%;
+  }
+
+  .rx-pad-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rx-pad-toolbar-fields,
+  .rx-pad-toolbar-actions {
+    width: 100%;
+  }
+
+  .rx-pad-toolbar select {
+    max-width: none;
+    flex: 1;
+  }
+
+  .rx-pad-stage {
+    padding: 0.75rem 0.5rem 1.25rem;
+  }
+
+  .rx-pad-sheet {
+    padding: 12mm 10mm 14mm;
+    min-height: auto;
+  }
+
+  .rx-pad-header {
+    gap: 10px;
+  }
+
+  .rx-pad-logo {
+    width: 64px;
+    height: 64px;
+  }
+
+  .rx-pad-clinic-block h1 {
+    font-size: 12.5pt;
+  }
+
+  .rx-pad-rx-symbol {
+    font-size: 34pt;
+  }
+
+  .rx-pad-med-row {
+    padding-left: 12px;
+    flex-wrap: wrap;
+  }
+
+  .rx-pad-sig-row {
+    padding-left: 24px;
+  }
+
+  .rx-pad-footer-row {
+    grid-template-columns: 1fr;
+    row-gap: 16px;
+  }
 }

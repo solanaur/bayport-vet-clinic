@@ -125,7 +125,7 @@ window.bayportFitPreviewFrame = function bayportFitPreviewFrame(frame) {
     const link = document.createElement("link");
     link.id = "bayport-design-css";
     link.rel = "stylesheet";
-    link.href = "assets/bayport-design.css";
+    link.href = "assets/bayport-design.css?v=20261207d";
     (document.head || document.documentElement).appendChild(link);
   } catch (_) {}
   try {
@@ -273,26 +273,90 @@ window.tryLogin = async function(username, password, role, otp) {
   }
 };
 
-/** Display pet age from ageDisplay, numeric age, or date of birth. */
+/**
+ * Normalize pet DOB values from API (string, Date, or [y,m,d] array) to yyyy-mm-dd.
+ */
+window.bayportNormalizeDob = function bayportNormalizeDob(dob) {
+  if (dob == null || dob === "") return "";
+  if (Array.isArray(dob) && dob.length >= 3) {
+    return `${dob[0]}-${String(dob[1]).padStart(2, "0")}-${String(dob[2]).padStart(2, "0")}`;
+  }
+  if (dob instanceof Date && !Number.isNaN(dob.getTime())) {
+    return dob.toISOString().slice(0, 10);
+  }
+  const s = String(dob).trim();
+  if (s.length >= 10) return s.slice(0, 10);
+  return s;
+};
+
+/**
+ * Compute age fields from a DOB (yyyy-mm-dd).
+ * Returns { value, unit: 'weeks'|'months'|'years', age, ageDisplay } or null.
+ * Under 1 year shows weeks/months instead of "0 years".
+ */
+window.bayportAgeFromDob = function bayportAgeFromDob(dobStr) {
+  const normalized = window.bayportNormalizeDob(dobStr);
+  if (!normalized || normalized.length < 10) return null;
+  try {
+    const dob = new Date(normalized.slice(0, 10) + "T12:00:00");
+    if (Number.isNaN(dob.getTime())) return null;
+    const now = new Date();
+    if (dob > now) return null;
+    let months =
+      (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
+    if (now.getDate() < dob.getDate()) months -= 1;
+    if (months < 0) months = 0;
+    if (months < 1) {
+      const days = Math.max(0, Math.floor((now.getTime() - dob.getTime()) / 86400000));
+      const weeks = Math.max(0, Math.floor(days / 7));
+      return {
+        value: weeks,
+        unit: "weeks",
+        age: 0,
+        ageDisplay: weeks === 1 ? "1 week" : `${weeks} weeks`,
+      };
+    }
+    if (months < 12) {
+      return {
+        value: months,
+        unit: "months",
+        age: 0,
+        ageDisplay: months === 1 ? "1 month" : `${months} months`,
+      };
+    }
+    const years = Math.floor(months / 12);
+    const remMonths = months % 12;
+    let ageDisplay = years === 1 ? "1 year" : `${years} years`;
+    if (remMonths > 0) {
+      ageDisplay += remMonths === 1 ? " 1 month" : ` ${remMonths} months`;
+    }
+    return {
+      value: years,
+      unit: "years",
+      age: years,
+      ageDisplay,
+    };
+  } catch (_) {
+    return null;
+  }
+};
+
+/** Display pet age from date of birth (preferred), ageDisplay, or numeric age. */
 window.formatPetAge = function formatPetAge(p) {
   if (!p) return "";
-  if (p.ageDisplay && String(p.ageDisplay).trim()) return String(p.ageDisplay).trim();
+  const dob = window.bayportNormalizeDob(p.dateOfBirth);
+  if (dob) {
+    const fromDob = window.bayportAgeFromDob(dob);
+    if (fromDob?.ageDisplay) return fromDob.ageDisplay;
+  }
+  const disp = p.ageDisplay != null ? String(p.ageDisplay).trim() : "";
+  // Prefer stored display unless it is a useless "0 years" / "0 yr" label.
+  if (disp && !/^0(\.0+)?\s*(years?|yrs?)$/i.test(disp)) return disp;
   if (p.age != null && p.age !== "" && Number(p.age) > 0) {
     const n = Number(p.age);
-    return `${n} yr${n === 1 ? "" : "s"}`;
+    return n === 1 ? "1 year" : `${n} years`;
   }
-  if (p.dateOfBirth) {
-    try {
-      const dob = new Date(String(p.dateOfBirth).slice(0, 10) + "T12:00:00");
-      const now = new Date();
-      let months = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
-      if (now.getDate() < dob.getDate()) months -= 1;
-      if (months < 12 && months >= 0) return `${months} month${months === 1 ? "" : "s"}`;
-      const years = Math.floor(months / 12);
-      if (years > 0) return `${years} yr${years === 1 ? "" : "s"}`;
-    } catch (_) {}
-  }
-  return "";
+  return disp || "";
 };
 
 /* ===== Log out ===== */

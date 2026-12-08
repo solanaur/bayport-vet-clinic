@@ -5,28 +5,315 @@
   <title>Pet Profile - Bayport</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/bayport-design.css?v=20261105c">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
   <style>
-    :root { --soft-teal: #0F5CC0; --bp-primary: #0F5CC0; }
-    .pp-card { background: #fff; border: 1px solid #E5E7EB; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,0.06); }
-    .pp-card-h { padding: 1rem 1.25rem; border-bottom: 1px solid #F3F4F6; display: flex; align-items: center; gap: .5rem; font-weight: 600; font-size: 14px; }
-    .pp-card-b { padding: 1rem 1.25rem; }
+    :root {
+      --pp-navy: #173B63;
+      --pp-action: #1763B5;
+      --pp-bg: #F4F6F9;
+      --pp-card: #FFFFFF;
+      --pp-border: #DCE2E9;
+      --pp-text: #263445;
+      --pp-muted: #687586;
+      --pp-row-line: #EEF1F5;
+      --pp-radius: 9px;
+      --soft-teal: #1763B5;
+      --bp-primary: #1763B5;
+    }
+    body.pp-page {
+      font-family: Inter, system-ui, sans-serif;
+      background-color: var(--pp-bg) !important;
+      color: var(--pp-text);
+    }
+    .pp-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .pp-pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (min-width: 900px) {
+      .pp-pair {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+      }
+    }
+    .pp-pair > .pp-card {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      height: auto;
+      align-self: start;
+    }
+    .pp-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pp-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--pp-action);
+      text-decoration: none;
+    }
+    .pp-back:hover { text-decoration: underline; }
+    .pp-toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pp-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background .12s ease, border-color .12s ease, color .12s ease;
+    }
+    .pp-btn-primary {
+      background: var(--pp-action);
+      color: #fff;
+      border-color: var(--pp-action);
+    }
+    .pp-btn-primary:hover { filter: brightness(1.04); }
+    .pp-btn-secondary {
+      background: #fff;
+      color: var(--pp-action);
+      border-color: var(--pp-action);
+    }
+    .pp-btn-secondary:hover { background: #F3F8FF; }
+    .pp-btn-ghost {
+      background: #fff;
+      color: var(--pp-action);
+      border-color: var(--pp-border);
+    }
+    .pp-btn-ghost:hover { background: #F7F9FC; border-color: #C9D2DD; }
+    .pp-card {
+      background: var(--pp-card);
+      border: 1px solid var(--pp-border);
+      border-radius: var(--pp-radius);
+      box-shadow: none;
+      overflow: hidden;
+      height: auto;
+    }
+    .pp-card-h {
+      min-height: 38px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--pp-border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 13.5px;
+      color: var(--pp-navy);
+      background: #fff;
+    }
+    .pp-card-h svg { width: 15px; height: 15px; color: var(--pp-action); flex-shrink: 0; }
+    .pp-card-h .pp-card-title { flex: 1; min-width: 0; font-weight: 600; color: var(--pp-navy); }
+    .pp-card-b { padding: 10px 14px; font-size: 13px; }
+    .pp-edit-btn {
+      display: inline-flex;
+      align-items: center;
+      height: 26px;
+      padding: 0 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid var(--pp-action);
+      color: var(--pp-action);
+      background: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pp-edit-btn:hover { background: var(--pp-action); color: #fff; }
+    .pp-field-label { font-size: 12px; color: var(--pp-muted); font-weight: 500; line-height: 1.3; }
+    .pp-field-value { font-size: 13px; color: var(--pp-text); font-weight: 600; line-height: 1.35; }
+    .pp-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--pp-row-line);
+    }
+    .pp-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .pp-row:first-child { padding-top: 0; }
+    .pp-row .pp-field-label { flex-shrink: 0; padding-top: 1px; }
+    .pp-row .pp-field-value { text-align: right; }
+    .pp-hero {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    @media (min-width: 640px) {
+      .pp-hero { flex-direction: row; align-items: flex-start; gap: 16px; }
+    }
+    .pp-hero-photo {
+      width: 104px;
+      height: 104px;
+      border-radius: 9px;
+      border: 1px solid var(--pp-border);
+      overflow: hidden;
+      flex-shrink: 0;
+      background: #E8EEF5;
+    }
+    .pp-hero-photo img, .pp-hero-photo > * { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .pp-hero-main { flex: 1; min-width: 0; }
+    .pp-hero-name-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .pp-hero-name {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--pp-navy);
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+    .pp-species {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      background: #EAF2FB;
+      color: #175896;
+      padding: 2px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .pp-info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 16px;
+    }
+    @media (min-width: 640px) {
+      .pp-info-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    .pp-info-cell .pp-field-value { margin-top: 3px; font-weight: 600; }
+    .pp-contact-yes {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #0F6A4A;
+      background: #EAF7F1;
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    .pp-change-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .pp-change-batch {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--pp-row-line);
+    }
+    .pp-change-batch:first-child { padding-top: 2px; }
+    .pp-change-batch:last-child { border-bottom: 0; padding-bottom: 2px; }
+    .pp-change-meta {
+      font-size: 12px;
+      color: var(--pp-muted);
+      margin-bottom: 8px;
+      line-height: 1.35;
+    }
+    .pp-change-meta strong {
+      color: var(--pp-navy);
+      font-weight: 600;
+    }
+    .pp-change-meta .pp-change-dot {
+      margin: 0 6px;
+      opacity: 0.45;
+    }
+    .pp-change-items {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pp-change-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .pp-change-field {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--pp-text);
+      line-height: 1.3;
+    }
+    .pp-change-values {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 8px;
+      font-size: 13px;
+      line-height: 1.4;
+      min-width: 0;
+    }
+    .pp-change-old {
+      color: var(--pp-muted);
+      word-break: break-word;
+    }
+    .pp-change-old.is-empty {
+      font-style: italic;
+      opacity: 0.85;
+    }
+    .pp-change-arrow {
+      color: #A0AAB6;
+      flex-shrink: 0;
+      font-size: 12px;
+    }
+    .pp-change-new {
+      color: var(--pp-navy);
+      font-weight: 600;
+      word-break: break-word;
+    }
+    .pp-change-empty {
+      color: var(--pp-muted);
+      font-size: 13px;
+    }
+    .pp-section-foot {
+      display: flex;
+      justify-content: flex-start;
+      margin-top: 10px;
+      padding-top: 0;
+    }
+    .pp-section-foot:has(> .hidden:only-child) {
+      display: none;
+      margin: 0;
+      padding: 0;
+    }
     .visit-history-head {
       display: none;
       grid-template-columns: minmax(6.5rem, 7.5rem) minmax(8rem, 1.35fr) minmax(5rem, 1fr) 2rem;
       gap: 12px;
-      padding: 0 14px 8px;
+      padding: 0 12px 8px;
       font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: .04em;
-      color: #94A3B8;
+      color: var(--pp-muted);
     }
     @media (min-width: 640px) {
       .visit-history-head.has-rows { display: grid; }
     }
     .visit-accordion {
-      border: 1px solid #E5E7EB;
+      border: 1px solid var(--pp-border);
       border-radius: 8px;
       background: #fff;
       overflow: hidden;
@@ -43,40 +330,120 @@
       background: transparent;
       cursor: pointer;
     }
-    .visit-accordion-header:hover .visit-accordion-summary { background: #F9FAFB; }
-    .visit-accordion-header.is-open .visit-accordion-summary { background: #F0F7FF; border-bottom: 1px solid #E5E7EB; }
+    .visit-accordion-header:hover .visit-accordion-summary { background: #F7F9FC; }
+    .visit-accordion-header.is-open .visit-accordion-summary {
+      background: #F3F8FF;
+      border-bottom: 1px solid var(--pp-border);
+    }
     .visit-accordion-summary {
       flex: 1;
       display: grid;
       grid-template-columns: minmax(6.5rem, 7.5rem) minmax(8rem, 1.35fr) minmax(5rem, 1fr);
       gap: 12px;
       align-items: center;
-      padding: 12px 0 12px 14px;
+      padding: 10px 0 10px 12px;
       min-width: 0;
       transition: background .15s ease;
     }
     @media (max-width: 639px) {
       .visit-accordion-summary {
         grid-template-columns: 1fr;
-        gap: 4px;
-        padding: 12px 0 12px 14px;
+        gap: 3px;
+        padding: 10px 0 10px 12px;
       }
       .visit-accordion-summary .visit-col-diagnosis .dx-lbl { display: inline; }
     }
-    .visit-col-date { font-weight: 600; color: #111827; white-space: nowrap; font-size: 13px; }
-    .visit-col-type { color: #374151; font-weight: 500; font-size: 13px; }
-    .visit-col-diagnosis { color: #4B5563; font-size: 13px; }
-    .visit-col-diagnosis .dx-lbl { color: #94A3B8; font-weight: 500; }
+    .visit-col-date { font-weight: 600; color: var(--pp-text); white-space: nowrap; font-size: 13px; }
+    .visit-col-type { color: var(--pp-text); font-weight: 500; font-size: 13px; }
+    .visit-col-diagnosis {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      color: var(--pp-text);
+      font-size: 13px;
+      font-weight: 500;
+      min-width: 0;
+    }
+    .visit-col-diagnosis .visit-dx-primary {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .visit-col-diagnosis .visit-dx-empty { color: var(--pp-muted); font-weight: 500; }
+    .visit-col-diagnosis .visit-dx-more {
+      flex-shrink: 0;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--pp-muted);
+      white-space: nowrap;
+    }
+    .visit-summary-stack { display: flex; flex-direction: column; gap: 0; }
+    .visit-summary-block + .visit-summary-block {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--pp-row-line);
+    }
+    .visit-summary-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--pp-muted);
+      margin-bottom: 6px;
+    }
+    .visit-summary-body {
+      font-size: 13px;
+      color: var(--pp-text);
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .visit-summary-body.is-muted { color: var(--pp-muted); }
+    .visit-summary-list { margin: 0; padding: 0; list-style: none; }
+    .visit-summary-list li {
+      padding: 4px 0;
+      font-size: 13px;
+      color: var(--pp-text);
+      border-bottom: 1px solid var(--pp-row-line);
+    }
+    .visit-summary-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+    .visit-summary-list .sub { font-size: 11.5px; color: var(--pp-muted); margin-top: 2px; }
+    .visit-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--pp-row-line);
+    }
+    .visit-pdf-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 7px;
+      border: 1px solid var(--pp-action);
+      background: var(--pp-action);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .visit-pdf-btn:hover { filter: brightness(1.04); }
+    .visit-pdf-btn:disabled { opacity: .55; cursor: not-allowed; }
     .visit-chevron-wrap {
       display: flex;
       align-items: center;
       justify-content: center;
       width: 2.25rem;
       flex-shrink: 0;
-      color: #94A3B8;
+      color: #8A94A3;
     }
-    .visit-chevron { transition: transform .25s ease; }
-    .visit-accordion-header.is-open .visit-chevron { transform: rotate(180deg); color: var(--soft-teal); }
+    .visit-chevron { transition: transform .25s ease; width: 16px; height: 16px; }
+    .visit-accordion-header.is-open .visit-chevron { transform: rotate(180deg); color: var(--pp-action); }
     .visit-accordion-panel {
       display: grid;
       grid-template-rows: 0fr;
@@ -86,23 +453,23 @@
     .visit-accordion-panel-inner { overflow: hidden; min-height: 0; }
     .visit-accordion-body {
       padding: 12px 14px 14px;
-      background: #FAFBFC;
+      background: #F8FAFC;
       font-size: 13px;
-      color: #374151;
+      color: var(--pp-text);
       line-height: 1.45;
     }
     .visit-expand-block + .visit-expand-block {
-      margin-top: 22px;
-      padding-top: 22px;
-      border-top: 1px solid #EEF2F6;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--pp-row-line);
     }
     .visit-expand-title {
       font-size: 11px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: .06em;
-      color: #64748B;
-      margin-bottom: 10px;
+      letter-spacing: .05em;
+      color: var(--pp-muted);
+      margin-bottom: 8px;
     }
     .visit-kv-grid {
       display: grid;
@@ -113,8 +480,8 @@
       .visit-kv-grid { grid-template-columns: 1fr; gap: 8px; }
     }
     .visit-kv { min-width: 0; }
-    .visit-kv .k { font-size: 11px; color: #94A3B8; font-weight: 500; margin-bottom: 2px; }
-    .visit-kv .v { color: #111827; font-weight: 500; word-break: break-word; }
+    .visit-kv .k { font-size: 11px; color: var(--pp-muted); font-weight: 500; margin-bottom: 2px; }
+    .visit-kv .v { color: var(--pp-text); font-weight: 500; word-break: break-word; }
     .visit-kv .v.notes { font-weight: 400; white-space: pre-wrap; }
     .visit-compact-list { margin: 0; padding: 0; list-style: none; }
     .visit-compact-list li {
@@ -125,39 +492,43 @@
       padding: 5px 0;
       font-size: 13px;
     }
-    .visit-compact-list li + li { border-top: 1px solid #F1F5F9; }
-    .visit-compact-list .sub { font-size: 11px; color: #64748B; margin-top: 2px; font-weight: 400; }
+    .visit-compact-list li + li { border-top: 1px solid var(--pp-row-line); }
+    .visit-compact-list .sub { font-size: 11px; color: var(--pp-muted); margin-top: 2px; font-weight: 400; }
     .visit-sub-lbl {
       font-size: 11px;
       font-weight: 600;
-      color: #64748B;
+      color: var(--pp-muted);
       margin: 10px 0 4px;
     }
     .visit-sub-lbl:first-child { margin-top: 0; }
     .visit-attach-list { margin: 0; padding: 0; list-style: none; }
     .visit-attach-list li { padding: 4px 0; }
     .visit-attach-list a {
-      color: var(--soft-teal);
+      color: var(--pp-action);
       font-weight: 600;
       font-size: 12px;
       text-decoration: none;
     }
     .visit-attach-list a:hover { text-decoration: underline; }
-    .visit-actions {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid #EEF2F6;
+    .visit-empty {
+      text-align: center;
+      color: var(--pp-muted);
+      font-size: 13px;
+      padding: 18px 12px;
+      border: 1px dashed var(--pp-border);
+      border-radius: 8px;
+      background: #FAFBFC;
     }
     .pet-reminders-head {
       display: none;
       grid-template-columns: minmax(7rem, 1.4fr) minmax(5.5rem, 6.5rem) minmax(4.5rem, 5.5rem) auto;
       gap: 12px;
-      padding: 0 14px 8px;
+      padding: 0 4px 8px;
       font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: .04em;
-      color: #94A3B8;
+      color: var(--pp-muted);
     }
     @media (min-width: 640px) {
       .pet-reminders-head.has-rows { display: grid; }
@@ -167,8 +538,8 @@
       grid-template-columns: minmax(7rem, 1.4fr) minmax(5.5rem, 6.5rem) minmax(4.5rem, 5.5rem) auto;
       gap: 12px;
       align-items: center;
-      padding: 12px 14px;
-      border: 1px solid #E5E7EB;
+      padding: 10px 12px;
+      border: 1px solid var(--pp-border);
       border-radius: 8px;
       background: #fff;
       font-size: 13px;
@@ -181,16 +552,16 @@
           "type actions"
           "due actions"
           "status actions";
-        gap: 6px 10px;
+        gap: 4px 10px;
       }
       .pet-rem-col-type { grid-area: type; }
-      .pet-rem-col-due { grid-area: due; font-size: 12px; color: #6B7280; }
+      .pet-rem-col-due { grid-area: due; font-size: 12px; color: var(--pp-muted); }
       .pet-rem-col-status { grid-area: status; }
       .pet-rem-col-actions { grid-area: actions; align-self: center; }
     }
-    .pet-rem-col-type { font-weight: 600; color: #111827; min-width: 0; }
-    .pet-rem-col-type .sub { font-size: 11px; font-weight: 400; color: #94A3B8; margin-top: 2px; }
-    .pet-rem-col-due { color: #374151; font-weight: 500; white-space: nowrap; }
+    .pet-rem-col-type { font-weight: 600; color: var(--pp-text); min-width: 0; }
+    .pet-rem-col-type .sub { font-size: 11px; font-weight: 400; color: var(--pp-muted); margin-top: 2px; }
+    .pet-rem-col-due { color: var(--pp-text); font-weight: 500; white-space: nowrap; }
     .pet-rem-col-actions {
       display: flex;
       align-items: center;
@@ -199,79 +570,105 @@
       flex-shrink: 0;
     }
     .pet-rem-btn {
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 600;
       padding: 4px 10px;
       border-radius: 6px;
-      border: 1px solid #E5E7EB;
+      border: 1px solid var(--pp-border);
       background: #fff;
+      color: var(--pp-text);
       cursor: pointer;
       white-space: nowrap;
       transition: background .12s ease, color .12s ease;
     }
-    .pet-rem-btn:hover { background: #F9FAFB; }
-    .pet-rem-btn--send { border-color: #0F5CC0; color: #0F5CC0; }
+    .pet-rem-btn:hover { background: #F7F9FC; }
+    .pet-rem-btn--send { border-color: var(--pp-action); color: var(--pp-action); }
     .pet-rem-btn--send:hover { background: #F3F8FF; }
     .pet-rem-btn--send:disabled { opacity: .45; cursor: not-allowed; }
     .pet-rem-btn--delete { border-color: transparent; color: #B42318; }
     .pet-rem-btn--delete:hover { background: #FEF2F2; }
     .pet-rem-badge {
       display: inline-flex;
-      font-size: 11px;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
       font-weight: 600;
       border-radius: 999px;
-      padding: 2px 8px;
+      padding: 2px 8px 2px 7px;
+      border: 1px solid transparent;
     }
-    .pet-rem-badge--sent { background: #ECFDF5; color: #047857; }
-    .pet-rem-badge--pending { background: #EFF6FF; color: #1D4ED8; }
+    .pet-rem-badge::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .pet-rem-badge--sent {
+      background: #F3FAF6;
+      color: #1F6B4E;
+      border-color: #D7EBE0;
+    }
+    .pet-rem-badge--sent::before { background: #2F9B6D; }
+    .pet-rem-badge--pending {
+      background: #F5F8FC;
+      color: #3A526E;
+      border-color: #DCE4EE;
+    }
+    .pet-rem-badge--pending::before { background: #1763B5; }
     .ext-rec-empty {
       text-align: center;
-      padding: 32px 24px;
+      padding: 14px 12px;
       border-radius: 8px;
-      background: #F8FAFC;
+      border: 1px dashed var(--pp-border);
+      background: #FAFBFC;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      min-width: 0;
     }
     .ext-rec-empty-icon {
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 48px;
-      height: 48px;
-      margin: 0 auto 14px;
-      border-radius: 10px;
+      width: 40px;
+      height: 40px;
+      margin: 0 auto 10px;
+      border-radius: 8px;
       background: #fff;
-      border: 1px solid #E5E7EB;
-      color: #94A3B8;
+      border: 1px solid var(--pp-border);
+      color: var(--pp-muted);
     }
     .ext-rec-empty-title {
-      font-size: 15px;
+      font-size: 13.5px;
       font-weight: 600;
-      color: #111827;
-      margin: 0 0 8px;
+      color: var(--pp-text);
+      margin: 0 0 4px;
     }
     .ext-rec-empty-desc {
-      font-size: 13px;
-      line-height: 1.5;
-      color: #6B7280;
-      max-width: 32rem;
-      margin: 0 auto 18px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--pp-muted);
+      max-width: 28rem;
+      margin: 0 auto 12px;
     }
     .ext-rec-add-btn {
       display: inline-flex;
       align-items: center;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--soft-teal);
-      background: var(--soft-teal);
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--pp-action);
+      background: var(--pp-action);
       color: #fff;
       cursor: pointer;
       transition: filter .12s ease;
     }
-    .ext-rec-add-btn:hover { filter: brightness(1.05); }
+    .ext-rec-add-btn:hover { filter: brightness(1.04); }
     .ext-rec-timeline { display: flex; flex-direction: column; gap: 8px; }
     .ext-rec-accordion {
-      border: 1px solid #E5E7EB;
+      border: 1px solid var(--pp-border);
       border-radius: 8px;
       background: #fff;
       overflow: hidden;
@@ -287,28 +684,31 @@
       cursor: pointer;
       text-align: left;
     }
-    .ext-rec-header:hover .ext-rec-summary { background: #F9FAFB; }
-    .ext-rec-header.is-open .ext-rec-summary { background: #F0F7FF; border-bottom: 1px solid #E5E7EB; }
+    .ext-rec-header:hover .ext-rec-summary { background: #F7F9FC; }
+    .ext-rec-header.is-open .ext-rec-summary {
+      background: #F3F8FF;
+      border-bottom: 1px solid var(--pp-border);
+    }
     .ext-rec-summary {
       flex: 1;
       min-width: 0;
-      padding: 12px 0 12px 14px;
+      padding: 10px 0 10px 12px;
       transition: background .15s ease;
     }
     .ext-rec-clinic {
       font-size: 12px;
       font-weight: 600;
-      color: #374151;
-      margin-bottom: 3px;
+      color: var(--pp-muted);
+      margin-bottom: 2px;
     }
     .ext-rec-title {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
-      color: #111827;
+      color: var(--pp-text);
       line-height: 1.35;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
-    .ext-rec-date { font-size: 12px; color: #6B7280; font-weight: 500; }
+    .ext-rec-date { font-size: 12px; color: var(--pp-muted); font-weight: 500; }
     .ext-rec-chevron-wrap {
       display: flex;
       flex-direction: column;
@@ -317,7 +717,7 @@
       gap: 2px;
       padding: 0 12px;
       flex-shrink: 0;
-      color: #94A3B8;
+      color: #8A94A3;
     }
     .ext-rec-toggle-lbl {
       font-size: 10px;
@@ -327,7 +727,7 @@
       white-space: nowrap;
     }
     .ext-rec-chevron { transition: transform .25s ease; }
-    .ext-rec-header.is-open .ext-rec-chevron { transform: rotate(180deg); color: var(--soft-teal); }
+    .ext-rec-header.is-open .ext-rec-chevron { transform: rotate(180deg); color: var(--pp-action); }
     .ext-rec-panel {
       display: grid;
       grid-template-rows: 0fr;
@@ -337,11 +737,11 @@
     .ext-rec-panel-inner {
       overflow: hidden;
       min-height: 0;
-      padding: 0 14px;
+      padding: 0 12px;
     }
     .ext-rec-panel.is-open .ext-rec-panel-inner {
-      padding: 12px 14px 14px;
-      background: #FAFBFC;
+      padding: 10px 12px 12px;
+      background: #F8FAFC;
     }
     .ext-rec-kv-grid {
       display: grid;
@@ -352,50 +752,50 @@
       .ext-rec-kv-grid { grid-template-columns: 1fr; gap: 8px; }
     }
     .ext-kv { min-width: 0; }
-    .ext-kv-k { font-size: 11px; color: #94A3B8; font-weight: 500; margin-bottom: 2px; }
-    .ext-kv-v { color: #111827; font-weight: 500; font-size: 13px; word-break: break-word; }
+    .ext-kv-k { font-size: 11px; color: var(--pp-muted); font-weight: 500; margin-bottom: 2px; }
+    .ext-kv-v { color: var(--pp-text); font-weight: 500; font-size: 13px; word-break: break-word; }
     .ext-kv-v.notes { font-weight: 400; white-space: pre-wrap; }
-    .ext-rec-attach { margin-top: 12px; padding-top: 12px; border-top: 1px solid #EEF2F6; }
-    .ext-rec-attach-lbl { font-size: 11px; color: #94A3B8; font-weight: 500; margin-bottom: 4px; }
+    .ext-rec-attach { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--pp-row-line); }
+    .ext-rec-attach-lbl { font-size: 11px; color: var(--pp-muted); font-weight: 500; margin-bottom: 4px; }
     .ext-rec-attach-link {
       font-size: 12px;
       font-weight: 600;
-      color: var(--soft-teal);
+      color: var(--pp-action);
       text-decoration: none;
     }
     .ext-rec-attach-link:hover { text-decoration: underline; }
     .ext-rec-actions {
       display: flex;
       gap: 8px;
-      margin-top: 14px;
+      margin-top: 12px;
       padding-top: 12px;
-      border-top: 1px solid #EEF2F6;
+      border-top: 1px solid var(--pp-row-line);
     }
     .ext-rec-action {
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 600;
       padding: 4px 10px;
       border-radius: 6px;
-      border: 1px solid #E5E7EB;
+      border: 1px solid var(--pp-border);
       background: #fff;
       cursor: pointer;
     }
-    .ext-rec-action--edit { border-color: var(--soft-teal); color: var(--soft-teal); }
-    .ext-rec-action--edit:hover { background: #F0F7FF; }
+    .ext-rec-action--edit { border-color: var(--pp-action); color: var(--pp-action); }
+    .ext-rec-action--edit:hover { background: #F3F8FF; }
     .ext-rec-action--delete { border-color: transparent; color: #B42318; }
     .ext-rec-action--delete:hover { background: #FEF2F2; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col" style="background-color: var(--bp-bg);">
+<body class="pp-page min-h-screen flex flex-col">
   <header id="bpAppHeader"></header>
 
   <div class="flex flex-1 min-h-0">
-    <aside class="w-64 lg:w-72 bg-white border-r border-gray-200 p-5 shrink-0 hidden md:block">
+    <aside class="w-64 lg:w-72 bg-white border-r border-[#DCE2E9] p-5 shrink-0 hidden md:block">
       <nav id="sidebarNav" class="flex flex-col gap-1"></nav>
     </aside>
 
-    <main class="flex-1 p-5 lg:p-8 pb-16 min-w-0 overflow-y-auto">
-      <div id="profileCard" class="max-w-[1400px] mx-auto space-y-5"></div>
+    <main class="flex-1 px-4 py-4 md:px-5 md:py-5 lg:px-6 lg:py-5 pb-12 min-w-0 overflow-y-auto">
+      <div id="profileCard" class="max-w-[1120px] mx-auto pp-stack"></div>
     </main>
   </div>
 
@@ -405,7 +805,7 @@
   <script src="assets/deploy-env.js"></script>
 <script>window.USE_API=true;</script>
   <script src="assets/api.js"></script>
-  <script src="assets/app.js?v=20261105c"></script>
+  <script src="assets/app.js?v=20261208a"></script>
   <script src="assets/app-header.js?v=20261105c"></script>
   <script src="assets/medical-history.js"></script>
   <script>
@@ -424,11 +824,39 @@
       toastRoot.appendChild(el);
       setTimeout(() => el.remove(), 3200);
     };
+    window.copyPetIdFromBtn = function (btn) {
+      const code = btn && btn.getAttribute ? (btn.getAttribute('data-pet-code') || '').trim() : '';
+      if (!code) return;
+      const done = () => { if (typeof window.showToast === 'function') window.showToast('Pet ID copied'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done).catch(() => {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = code;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            done();
+          } catch (_) {}
+        });
+        return;
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = code;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        done();
+      } catch (_) {}
+    };
     window.closeModal = () => { modalRoot.innerHTML = ''; };
     function row(label,val){return `<div><div class="text-sm text-gray-500">${label}</div><div class="font-medium">${val||''}</div></div>`;}
     function ppRow(lbl, val) {
       const v = val != null && String(val).trim() !== '' ? String(val).replace(/&/g, '&amp;').replace(/</g, '&lt;') : '—';
-      return `<div class="flex justify-between gap-4 py-2.5 border-b border-gray-100 last:border-0 text-sm"><span class="text-gray-500 shrink-0">${lbl}</span><span class="font-medium text-gray-900 text-right">${v}</span></div>`;
+      return `<div class="pp-row"><span class="pp-field-label shrink-0">${lbl}</span><span class="pp-field-value text-right">${v}</span></div>`;
     }
     function ppShowCell(v) {
       if (v == null || String(v).trim() === '') return '—';
@@ -475,84 +903,300 @@
         .replace(/</g, '&lt;');
     }
 
-    window.openEditPetProfile = async function openEditPetProfile() {
+    function ppEditBtn(section, label = 'Edit') {
+      return `<button type="button" class="pp-edit-btn" onclick="openEditPetSection('${section}')">${label}</button>`;
+    }
+
+    window.openEditPetProfile = function openEditPetProfile() {
+      return openEditPetSection('details');
+    };
+
+    window.openEditPetSection = async function openEditPetSection(section = 'details') {
       const p = await repoGetPet(id);
       if (!p) {
         alert('Pet not found');
         return;
       }
-      const speciesOpts = ['', 'Canine', 'Feline']
-        .map((o) => `<option value="${o}" ${(p.species || '') === o ? 'selected' : ''}>${o || '—'}</option>`)
-        .join('');
+      const cap = (v) => (typeof window.bayportCapWords === 'function' ? window.bayportCapWords(String(v || '').trim()) : String(v || '').trim());
+      const field = (idName, label, val = '', type = 'text') =>
+        `<label class="text-sm text-gray-600">${label}<input id="${idName}" type="${type}" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(val)}"></label>`;
+      const norm = (v) => (v == null ? '' : String(v).trim());
+      const displayVal = (v) => {
+        const s = norm(v);
+        return s === '' ? '—' : s;
+      };
+      const pushChange = (changes, label, from, to) => {
+        if (norm(from) === norm(to)) return;
+        changes.push({ label, from: displayVal(from), to: displayVal(to) });
+      };
+      const formatChangesMessage = (changes) => {
+        const lines = changes.map((c) => `${c.label}: ${c.from} → ${c.to}`);
+        return `Confirm these changes?\n\n${lines.join('\n')}`;
+      };
+
+      let title = 'Edit';
+      let body = '';
+      /** @type {null | (() => { error?: string, changes: Array<{label:string,from:string,to:string}>, apply: () => Promise<void> })} */
+      let collectDraft = null;
+
+      if (section === 'details') {
+        title = 'Edit pet details';
+        const speciesOpts = ['', 'Canine', 'Feline']
+          .map((o) => `<option value="${o}" ${(p.species || '') === o ? 'selected' : ''}>${o || '—'}</option>`)
+          .join('');
+        body = `
+          <div class="grid grid-cols-1 gap-4">
+            ${field('ep_name', 'Pet name', p.name)}
+            <label class="text-sm text-gray-600">Species<select id="ep_species" class="w-full border border-gray-300 rounded-lg p-3 mt-1">${speciesOpts}</select></label>
+            ${field('ep_breed', 'Breed', p.breed)}
+            <div class="grid grid-cols-2 gap-4">
+              <label class="text-sm text-gray-600">Gender<select id="ep_gender" class="w-full border border-gray-300 rounded-lg p-3 mt-1"><option>Female</option><option>Male</option></select></label>
+              <label class="text-sm text-gray-600">Date of birth<input id="ep_dob" type="date" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(petDobInputValue(p))}"></label>
+            </div>
+            <label class="text-sm text-gray-600">Age
+              <div class="flex gap-2 mt-1">
+                <input id="ep_ageValue" type="number" min="0" step="0.1" class="flex-1 border border-gray-300 rounded-lg p-3" value="${escapeHtmlAttr((() => {
+                  const disp = (typeof formatPetAge === 'function' ? formatPetAge(p) : '') || p.ageDisplay || '';
+                  const m = String(disp).match(/^([\d.]+)/);
+                  if (m) return m[1];
+                  return p.age != null ? p.age : '';
+                })())}" placeholder="e.g. 2">
+                <select id="ep_ageUnit" class="border border-gray-300 rounded-lg p-3 bg-white min-w-[7rem]">
+                  <option value="months">Months</option>
+                  <option value="years">Years</option>
+                  <option value="weeks">Weeks</option>
+                </select>
+              </div>
+              <span class="text-xs text-gray-500 mt-1 block">Fills from date of birth; you can still edit it.</span>
+            </label>
+            ${field('ep_color', 'Color', p.color || '')}
+            ${field('ep_weight', 'Weight', p.weight || '')}
+            ${field('ep_microchip', 'Microchip ID', p.microchipId || p.microchip || '')}
+          </div>`;
+        collectDraft = () => {
+          const name = cap(document.getElementById('ep_name').value);
+          if (!name) return { error: 'Pet name is required', changes: [], apply: async () => {} };
+          const ageRaw = String(document.getElementById('ep_ageValue')?.value || '').trim();
+          const ageUnit = document.getElementById('ep_ageUnit')?.value || 'months';
+          let age = null;
+          let ageDisplay = null;
+          if (ageRaw) {
+            const val = parseFloat(ageRaw);
+            if (Number.isFinite(val) && val > 0) {
+              const unitSingular = ageUnit === 'years' ? 'year' : ageUnit === 'weeks' ? 'week' : 'month';
+              const unitPlural = ageUnit === 'years' ? 'years' : ageUnit === 'weeks' ? 'weeks' : 'months';
+              ageDisplay = `${val} ${val === 1 ? unitSingular : unitPlural}`;
+              if (ageUnit === 'years') age = Math.round(val);
+              else if (ageUnit === 'months') age = val >= 12 ? Math.floor(val / 12) : 0;
+              else age = 0;
+            }
+          }
+          const next = {
+            name,
+            species: document.getElementById('ep_species').value,
+            breed: cap(document.getElementById('ep_breed').value),
+            gender: document.getElementById('ep_gender').value,
+            age,
+            ageDisplay,
+            color: cap(document.getElementById('ep_color').value),
+            weight: (document.getElementById('ep_weight').value || '').trim(),
+            dateOfBirth: (document.getElementById('ep_dob').value || '').trim() || null,
+            microchip: (document.getElementById('ep_microchip').value || '').trim() || null,
+          };
+          const prevAgeLabel = (typeof formatPetAge === 'function' ? formatPetAge(p) : '') || (p.age != null ? String(p.age) : '');
+          const changes = [];
+          pushChange(changes, 'Pet name', p.name, next.name);
+          pushChange(changes, 'Species', p.species, next.species);
+          pushChange(changes, 'Breed', p.breed, next.breed);
+          pushChange(changes, 'Gender', p.gender, next.gender);
+          pushChange(changes, 'Age', prevAgeLabel, next.ageDisplay || '');
+          pushChange(changes, 'Color', p.color, next.color);
+          pushChange(changes, 'Weight', p.weight, next.weight);
+          pushChange(changes, 'Date of birth', petDobInputValue(p), next.dateOfBirth || '');
+          pushChange(changes, 'Microchip ID', p.microchipId || p.microchip, next.microchip || '');
+          return {
+            changes,
+            apply: async () => {
+              await repoUpdatePet({
+                ...p,
+                id: Number(id),
+                ...next,
+                procedures: p.procedures || [],
+              }, null);
+            },
+          };
+        };
+      } else if (section === 'vaccination') {
+        title = 'Edit last vaccination';
+        body = `
+          <div class="grid grid-cols-1 gap-4">
+            ${field('ep_lastVaccDate', 'Date', petLastVaccInputValue(p), 'date')}
+            ${field('ep_lastVaccPlace', 'Place vaccinated', p.lastVaccinationPlace || '')}
+            ${field('ep_lastVaccVet', 'Veterinarian', p.lastVaccinationVet || '')}
+          </div>`;
+        collectDraft = () => {
+          const next = {
+            lastVaccinationDate: (document.getElementById('ep_lastVaccDate')?.value || '').trim() || null,
+            lastVaccinationPlace: cap(document.getElementById('ep_lastVaccPlace')?.value || ''),
+            lastVaccinationVet: cap(document.getElementById('ep_lastVaccVet')?.value || ''),
+          };
+          const changes = [];
+          pushChange(changes, 'Date', petLastVaccInputValue(p), next.lastVaccinationDate || '');
+          pushChange(changes, 'Place vaccinated', p.lastVaccinationPlace, next.lastVaccinationPlace);
+          pushChange(changes, 'Veterinarian', p.lastVaccinationVet, next.lastVaccinationVet);
+          return {
+            changes,
+            apply: async () => {
+              await repoUpdatePet({
+                ...p,
+                id: Number(id),
+                ...next,
+                procedures: p.procedures || [],
+              }, null);
+            },
+          };
+        };
+      } else if (section === 'health') {
+        title = 'Edit health profile';
+        body = `
+          <div class="grid grid-cols-1 gap-4">
+            ${field('ep_allergies', 'Known allergies', p.allergies || '')}
+            ${field('ep_chronic', 'Chronic conditions', p.chronicConditions || '')}
+            <label class="text-sm text-gray-600">Long-term medications<textarea id="ep_meds" rows="3" class="w-full border border-gray-300 rounded-lg p-3 mt-1">${escapeHtmlAttr(p.knownMedications || '')}</textarea></label>
+          </div>`;
+        collectDraft = () => {
+          const next = {
+            allergies: (document.getElementById('ep_allergies').value || '').trim(),
+            chronicConditions: (document.getElementById('ep_chronic').value || '').trim(),
+            knownMedications: (document.getElementById('ep_meds').value || '').trim(),
+          };
+          const changes = [];
+          pushChange(changes, 'Known allergies', p.allergies, next.allergies);
+          pushChange(changes, 'Chronic conditions', p.chronicConditions, next.chronicConditions);
+          pushChange(changes, 'Long-term medications', p.knownMedications, next.knownMedications);
+          return {
+            changes,
+            apply: async () => {
+              await repoUpdatePet({
+                ...p,
+                id: Number(id),
+                ...next,
+                procedures: p.procedures || [],
+              }, null);
+            },
+          };
+        };
+      } else if (section === 'owner') {
+        title = 'Edit owner information';
+        let owner = null;
+        if (p.ownerId) {
+          try { owner = await repoGetOwner(p.ownerId); } catch (_) {}
+        }
+        if (!owner && !p.ownerId) {
+          alert('No owner linked to this pet.');
+          return;
+        }
+        body = `
+          <div class="grid grid-cols-1 gap-4">
+            ${field('ep_ownerName', 'Owner name', owner?.fullName || p.owner || '')}
+            ${field('ep_ownerPhone', 'Phone', owner?.phone || '')}
+            ${field('ep_ownerEmail', 'Email', owner?.email || '', 'email')}
+            <label class="text-sm text-gray-600">Address<textarea id="ep_ownerAddress" rows="3" class="w-full border border-gray-300 rounded-lg p-3 mt-1">${escapeHtmlAttr(owner?.address || p.address || '')}</textarea></label>
+          </div>`;
+        collectDraft = () => {
+          const fullName = cap(document.getElementById('ep_ownerName').value);
+          if (!fullName) return { error: 'Owner name is required', changes: [], apply: async () => {} };
+          const next = {
+            fullName,
+            phone: (document.getElementById('ep_ownerPhone').value || '').trim(),
+            email: (document.getElementById('ep_ownerEmail').value || '').trim(),
+            address: cap(document.getElementById('ep_ownerAddress').value),
+          };
+          const changes = [];
+          pushChange(changes, 'Owner name', owner?.fullName || p.owner, next.fullName);
+          pushChange(changes, 'Phone', owner?.phone, next.phone);
+          pushChange(changes, 'Email', owner?.email, next.email);
+          pushChange(changes, 'Address', owner?.address || p.address, next.address);
+          return {
+            changes,
+            apply: async () => {
+              if (p.ownerId && typeof repoUpdateOwner === 'function') {
+                await repoUpdateOwner({
+                  ...(owner || {}),
+                  id: p.ownerId,
+                  ...next,
+                });
+              }
+              await repoUpdatePet({
+                ...p,
+                id: Number(id),
+                owner: next.fullName,
+                address: next.address,
+                procedures: p.procedures || [],
+              }, null);
+            },
+          };
+        };
+      } else {
+        return openEditPetSection('details');
+      }
+
       modalRoot.innerHTML = `
         <div class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onclick="if(event.target===this) closeModal()">
-          <div class="bg-white rounded-2xl w-full max-w-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
-            <h3 class="text-xl font-semibold text-gray-800 mb-4">Edit pet profile</h3>
-            <div class="grid grid-cols-1 gap-4">
-              <label class="text-sm text-gray-600">Pet name<input id="ep_name" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(p.name)}"></label>
-              <label class="text-sm text-gray-600">Species<select id="ep_species" class="w-full border border-gray-300 rounded-lg p-3 mt-1">${speciesOpts}</select></label>
-              <label class="text-sm text-gray-600">Breed<input id="ep_breed" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(p.breed)}"></label>
-              <div class="grid grid-cols-2 gap-4">
-                <label class="text-sm text-gray-600">Gender<select id="ep_gender" class="w-full border border-gray-300 rounded-lg p-3 mt-1"><option>Female</option><option>Male</option></select></label>
-                <label class="text-sm text-gray-600">Age<input id="ep_age" type="number" min="0" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${p.age != null ? escapeHtmlAttr(p.age) : ''}"></label>
-              </div>
-              <label class="text-sm text-gray-600">Color<input id="ep_color" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(p.color || '')}"></label>
-              <label class="text-sm text-gray-600">Weight<input id="ep_weight" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(p.weight || '')}"></label>
-              <label class="text-sm text-gray-600">Date of birth<input id="ep_dob" type="date" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(petDobInputValue(p))}"></label>
-              <label class="text-sm text-gray-600">Home address<textarea id="ep_address" rows="3" class="w-full border border-gray-300 rounded-lg p-3 mt-1">${escapeHtmlAttr(p.address)}</textarea></label>
-              <div class="border border-sky-100 rounded-lg p-4 bg-sky-50/40 space-y-3">
-                <p class="text-sm font-semibold text-[var(--soft-teal)]">Health profile &amp; last vaccination</p>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <label class="text-sm text-gray-600">Last vaccination date<input id="ep_lastVaccDate" type="date" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(petLastVaccInputValue(p))}"></label>
-                  <label class="text-sm text-gray-600">Place vaccinated<input id="ep_lastVaccPlace" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(p.lastVaccinationPlace || '')}"></label>
-                  <label class="text-sm text-gray-600">Veterinarian<input id="ep_lastVaccVet" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(p.lastVaccinationVet || '')}"></label>
-                </div>
-                <label class="text-sm text-gray-600">Known allergies<input id="ep_allergies" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(p.allergies || '')}" placeholder="e.g. chicken, penicillin"></label>
-                <label class="text-sm text-gray-600">Chronic conditions<input id="ep_chronic" class="w-full border border-gray-300 rounded-lg p-3 mt-1" value="${escapeHtmlAttr(p.chronicConditions || '')}"></label>
-                <label class="text-sm text-gray-600">Long-term medications<textarea id="ep_meds" rows="2" class="w-full border border-gray-300 rounded-lg p-3 mt-1">${escapeHtmlAttr(p.knownMedications || '')}</textarea></label>
-              </div>
-            </div>
-            <p class="text-xs text-gray-500 mt-3">Use <strong>+ External record</strong> on the profile page to add full medical history sections. Changes here update this pet only.</p>
+          <div class="bg-white rounded-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto border border-[var(--bp-border)]" onclick="event.stopPropagation()">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">${title}</h3>
+            ${body}
             <div class="mt-6 flex justify-end gap-2">
               <button type="button" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50" onclick="closeModal()">Cancel</button>
               <button type="button" id="ep_save_btn" class="px-5 py-2 rounded-lg bg-[var(--soft-teal)] text-white font-medium hover:brightness-105">Save changes</button>
             </div>
           </div>
         </div>`;
+
       const gSel = document.getElementById('ep_gender');
       if (gSel && p.gender) gSel.value = p.gender;
+
+      const ageUnitEl = document.getElementById('ep_ageUnit');
+      const ageValueEl = document.getElementById('ep_ageValue');
+      const dobEl = document.getElementById('ep_dob');
+      if (ageUnitEl) {
+        const disp = (typeof formatPetAge === 'function' ? formatPetAge(p) : '') || String(p.ageDisplay || '');
+        if (/week/i.test(disp)) ageUnitEl.value = 'weeks';
+        else if (/month/i.test(disp)) ageUnitEl.value = 'months';
+        else if (/year|yr/i.test(disp) || (p.age != null && Number(p.age) > 0)) ageUnitEl.value = 'years';
+        else ageUnitEl.value = 'months';
+      }
+      const fillAgeFromDob = () => {
+        if (!dobEl || !ageValueEl || !ageUnitEl) return;
+        if (typeof window.bayportAgeFromDob !== 'function') return;
+        const computed = window.bayportAgeFromDob(dobEl.value);
+        if (!computed) return;
+        ageValueEl.value = computed.value;
+        ageUnitEl.value = computed.unit;
+      };
+      dobEl?.addEventListener('change', fillAgeFromDob);
+      // If DOB exists and age is empty, prefill once
+      if (dobEl?.value && ageValueEl && !String(ageValueEl.value || '').trim()) fillAgeFromDob();
+
       document.getElementById('ep_save_btn').onclick = async () => {
-        const cap = (v) => (typeof window.bayportCapWords === 'function' ? window.bayportCapWords(String(v || '').trim()) : String(v || '').trim());
-        const name = cap(document.getElementById('ep_name').value);
-        if (!name) {
-          alert('Pet name is required');
-          return;
-        }
-        const base = {
-          name,
-          species: document.getElementById('ep_species').value,
-          breed: cap(document.getElementById('ep_breed').value),
-          gender: document.getElementById('ep_gender').value,
-          age: Number(document.getElementById('ep_age').value || 0),
-          color: cap(document.getElementById('ep_color').value),
-          weight: (document.getElementById('ep_weight').value || '').trim(),
-          dateOfBirth: (document.getElementById('ep_dob').value || '').trim() || null,
-          microchip: p.microchip,
-          address: cap(document.getElementById('ep_address').value),
-          lastVaccinationDate: (document.getElementById('ep_lastVaccDate')?.value || '').trim() || null,
-          lastVaccinationPlace: cap(document.getElementById('ep_lastVaccPlace')?.value || ''),
-          lastVaccinationVet: cap(document.getElementById('ep_lastVaccVet')?.value || ''),
-          allergies: (document.getElementById('ep_allergies').value || '').trim(),
-          chronicConditions: (document.getElementById('ep_chronic').value || '').trim(),
-          knownMedications: (document.getElementById('ep_meds').value || '').trim(),
-          owner: p.owner,
-          ownerId: p.ownerId,
-          photo: p.photo,
-        };
         try {
-          await repoUpdatePet({ ...base, id: Number(id), procedures: p.procedures || [] }, null);
+          const draft = collectDraft();
+          if (draft.error) {
+            alert(draft.error);
+            return;
+          }
+          if (!draft.changes.length) {
+            alert('No changes to save.');
+            return;
+          }
+          const ok = await window.bayportConfirm(formatChangesMessage(draft.changes), {
+            title: 'Confirm changes',
+            okLabel: 'Save',
+          });
+          if (!ok) return;
+          await draft.apply();
           closeModal();
-          showToast('Profile updated successfully');
+          showToast('Updated successfully');
           await renderProfile();
         } catch (e) {
           alert(e.message || 'Could not save changes');
@@ -565,158 +1209,161 @@
       currentPet = p;
       const nm = (p?.name || 'Unknown Pet').replace(/&/g, '&amp;').replace(/</g, '&lt;');
       const species = (p?.species || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-      const heroPhoto =
+      const heroPhotoInner =
         typeof renderPetPhotoHtml === 'function'
-          ? renderPetPhotoHtml(p?.photo, 'w-52 h-52 md:w-56 md:h-56 shrink-0 rounded-2xl border border-gray-200 shadow-md overflow-hidden', 'object-cover w-full h-full')
-          : `<div class="w-52 h-52 md:w-56 md:h-56 shrink-0 rounded-2xl border border-gray-200 bg-[var(--soft-teal)] shadow-md"></div>`;
-      const iconPaw = '<svg class="h-5 w-5 text-[var(--soft-teal)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>';
-      const iconUser = '<svg class="h-5 w-5 text-[var(--soft-teal)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>';
-      const iconHeart = '<svg class="h-5 w-5 text-[var(--soft-teal)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>';
-      const iconExternal = '<svg class="h-5 w-5 text-[var(--soft-teal)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>';
-      const iconBell = '<svg class="h-5 w-5 text-[var(--soft-teal)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>';
-      const iconSyringe = '<svg class="h-5 w-5 text-[var(--soft-teal)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>';
-      const vacc = typeof resolvePetLastVaccination === 'function' ? resolvePetLastVaccination(p) : { date: '', place: '', vet: '', summary: '' };
+          ? renderPetPhotoHtml(p?.photo, 'w-full h-full', 'object-cover w-full h-full')
+          : `<div class="w-full h-full bg-[#D7E3F0]"></div>`;
+      const iconPaw = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>';
+      const iconUser = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>';
+      const iconHeart = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>';
+      const iconExternal = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>';
+      const iconBell = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>';
+      const iconPet = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14c-3.5 0-6 1.5-6 3.5V19h12v-1.5c0-2-2.5-3.5-6-3.5zm0-2a3.5 3.5 0 100-7 3.5 3.5 0 000 7z"/></svg>';
 
       const frontDesk = typeof window.isFrontOffice === "function" && window.isFrontOffice(getRole());
       const consultBtn = frontDesk
         ? ""
-        : `<button type="button" onclick="startConsultation()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--soft-teal)] text-white text-sm font-semibold shadow-sm hover:brightness-105">Start consultation</button>`;
+        : `<button type="button" onclick="startConsultation()" class="pp-btn pp-btn-primary">Start consultation</button>`;
 
-      document.getElementById('profileCard').innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <a href="pet-records.html" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--soft-teal)] hover:underline">
-            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-            All pet profiles
-          </a>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="exportMedicalHistoryPdf()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--soft-teal)] text-sm font-medium text-[var(--soft-teal)] bg-white hover:bg-sky-50 shadow-sm">
-              <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-              Print / Export PDF
-            </button>
-            <button type="button" onclick="openEditPetProfile()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-800 bg-white hover:bg-gray-50 shadow-sm">Edit profile</button>
-            ${consultBtn}
-          </div>
-        </div>
-
-        <div class="pp-card overflow-hidden">
-          <div class="pp-card-b !pt-6 !pb-6">
-            <div class="flex flex-col sm:flex-row gap-6 flex-1 min-w-0">
-                ${heroPhoto}
-                <div class="flex-1 min-w-0 space-y-4">
-                  <div class="flex flex-wrap items-center gap-3">
-                    <h2 class="text-3xl font-bold text-gray-900 tracking-tight">${nm}</h2>
-                    ${species ? `<span class="inline-flex items-center rounded-full bg-sky-100 text-sky-800 px-3 py-0.5 text-xs font-semibold">${species}</span>` : ''}
-                  </div>
-                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3 text-sm">
-                    <div><div class="text-gray-500">Breed</div><div class="font-semibold text-gray-900">${ppShowCell(p?.breed)}</div></div>
-                    <div><div class="text-gray-500">Gender</div><div class="font-semibold text-gray-900">${ppShowCell(p?.gender)}</div></div>
-                    <div><div class="text-gray-500">Age</div><div class="font-semibold text-gray-900">${ppShowCell(p?.age)}</div></div>
-                    <div><div class="text-gray-500">Color</div><div class="font-semibold text-gray-900">${ppShowCell(p?.color)}</div></div>
-                    <div><div class="text-gray-500">Weight</div><div class="font-semibold text-gray-900">${ppShowCell(p?.weight)}</div></div>
-                  </div>
-                </div>
-            </div>
-          </div>
-        </div>`;
-
-      const vaccBlock = `
-        <div class="pp-card" id="petVaccinationSection">
-          <div class="pp-card-h">${iconSyringe}<span class="font-semibold text-gray-800">Last vaccination</span></div>
-          <div class="pp-card-b space-y-0">
-            ${ppRow('Date', vacc.date)}
-            ${ppRow('Place vaccinated', vacc.place)}
-            ${ppRow('Veterinarian', vacc.vet)}
-          </div>
-        </div>`;
-
-      const detailBlock = `
+      const petInfoBlock = `
         <div class="pp-card" id="petDetailsSection">
-          <div class="pp-card-h">${iconPaw}<span class="font-semibold text-gray-800">Pet details</span></div>
-          <div class="pp-card-b space-y-0">
-            ${ppRow('Species', p?.species)}
-            ${ppRow('Breed', p?.breed)}
-            ${ppRow('Gender', p?.gender)}
-            ${ppRow('Age', p?.age)}
-            ${ppRow('Date of birth', fmtPetDobDetail(p?.dateOfBirth))}
-            ${ppRow('Color', p?.color)}
-            ${ppRow('Microchip ID', p?.microchipId ?? p?.microchip)}
-            ${ppRow('Weight', p?.weight)}
-            ${ppRow('Last vaccination date', vacc.date)}
-            ${ppRow('Place last vaccinated', vacc.place)}
-            ${ppRow('Vaccinating veterinarian', vacc.vet)}
+          <div class="pp-card-h">
+            ${iconPet}<span class="pp-card-title">Pet information</span>
+            ${ppEditBtn('details')}
+          </div>
+          <div class="pp-card-b">
+            <div class="pp-hero">
+              <div class="pp-hero-photo">${heroPhotoInner}</div>
+              <div class="pp-hero-main">
+                <div class="pp-hero-name-row">
+                  <h2 class="pp-hero-name">${nm}</h2>
+                  ${species ? `<span class="pp-species">${species}</span>` : ''}
+                </div>
+                ${p?.petCode ? `<div class="pp-pet-id-row" style="display:flex;align-items:center;gap:8px;margin:6px 0 10px;flex-wrap:wrap;">
+                  <span class="pp-field-label" style="margin:0;">Pet ID</span>
+                  <code id="ppPetCode" style="font-size:13px;font-weight:600;color:#123F73;letter-spacing:0.02em;">${String(p.petCode).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</code>
+                  <button type="button" id="ppCopyPetIdBtn" class="pp-btn pp-btn-ghost" style="padding:2px 8px;font-size:11px;">Copy</button>
+                </div>` : ''}
+                <div class="pp-info-grid">
+                  <div class="pp-info-cell"><div class="pp-field-label">Breed</div><div class="pp-field-value">${ppShowCell(p?.breed)}</div></div>
+                  <div class="pp-info-cell"><div class="pp-field-label">Gender</div><div class="pp-field-value">${ppShowCell(p?.gender)}</div></div>
+                  <div class="pp-info-cell"><div class="pp-field-label">Age</div><div class="pp-field-value">${ppShowCell(typeof window.formatPetAge === 'function' ? window.formatPetAge(p) : p?.age)}</div></div>
+                  <div class="pp-info-cell"><div class="pp-field-label">Color</div><div class="pp-field-value">${ppShowCell(p?.color)}</div></div>
+                  <div class="pp-info-cell"><div class="pp-field-label">Weight</div><div class="pp-field-value">${ppShowCell(p?.weight)}</div></div>
+                  <div class="pp-info-cell"><div class="pp-field-label">Date of birth</div><div class="pp-field-value">${ppShowCell(fmtPetDobDetail(p?.dateOfBirth))}</div></div>
+                  ${(p?.microchipId || p?.microchip) ? `<div class="pp-info-cell" style="grid-column: span 2;"><div class="pp-field-label">Microchip ID</div><div class="pp-field-value">${ppShowCell(p?.microchipId ?? p?.microchip)}</div></div>` : ''}
+                </div>
+              </div>
+            </div>
           </div>
         </div>`;
 
       const ownerShell = `
         <div class="pp-card">
-          <div class="pp-card-h">${iconUser}<span class="font-semibold text-gray-800">Owner information</span></div>
-          <div class="pp-card-b space-y-3 text-sm" id="ownerCard"><div class="text-gray-500">Loading owner...</div></div>
+          <div class="pp-card-h">
+            ${iconUser}<span class="pp-card-title">Owner information</span>
+            ${ppEditBtn('owner')}
+          </div>
+          <div class="pp-card-b" id="ownerCard"><div class="pp-field-label">Loading owner...</div></div>
         </div>`;
 
       const medBlock = `
         <div class="pp-card" id="medSection">
-          <div class="pp-card-h flex-wrap gap-2">
-            ${iconPaw}<span class="font-semibold text-gray-800 flex-1">In-Clinic Visit History</span>
-            <button type="button" class="text-xs font-semibold rounded-md border border-[var(--soft-teal)] text-[var(--soft-teal)] px-2.5 py-1 hover:bg-[var(--soft-teal)] hover:text-white bg-white" onclick="openProc()">+ Add visit</button>
+          <div class="pp-card-h">
+            ${iconPaw}<span class="pp-card-title">In-Clinic Visit History</span>
+            <button type="button" class="pp-edit-btn" onclick="openProc()">+ Add visit</button>
           </div>
           <div class="pp-card-b">
             <div id="visitHistoryHead" class="visit-history-head">
               <span>Date</span><span>Visit</span><span>Diagnosis</span><span aria-hidden="true"></span>
             </div>
-            <div id="visitHistoryList" class="space-y-0"></div>
-            <div class="mt-3">
-              <button type="button" id="medHistoryViewAll" class="hidden text-sm font-semibold text-[var(--soft-teal)] hover:underline">Show all visits</button>
+            <div id="visitHistoryList"></div>
+            <div class="pp-section-foot">
+              <button type="button" id="medHistoryViewAll" class="pp-btn pp-btn-ghost hidden">Show all visits</button>
             </div>
           </div>
         </div>`;
 
       const healthBlock = `
         <div class="pp-card" id="healthSummarySection">
-          <div class="pp-card-h">${iconHeart}<span class="font-semibold text-gray-800">Health profile</span></div>
-          <div class="pp-card-b space-y-0">
+          <div class="pp-card-h">
+            ${iconHeart}<span class="pp-card-title">Health profile</span>
+            ${ppEditBtn('health')}
+          </div>
+          <div class="pp-card-b">
             ${ppRow('Allergies', p?.allergies || 'None recorded')}
             ${ppRow('Chronic conditions', p?.chronicConditions || 'None recorded')}
             ${ppRow('Long-term medications', p?.knownMedications || 'None recorded')}
           </div>
         </div>`;
 
-      const vaccScheduleBlock = `
-        <div class="pp-card" id="vaccScheduleSection">
-          <div class="pp-card-h">${iconSyringe}<span class="font-semibold text-gray-800">Vaccination schedule &amp; due dates</span></div>
-          <div class="pp-card-b overflow-x-auto" id="vaccScheduleList"><div class="text-sm text-gray-500">Loading schedule…</div></div>
-        </div>`;
-
       const structuredHistoryBlock = `
         <div class="pp-card" id="structuredHistorySection">
-          <div class="pp-card-h flex-wrap gap-2">
-            ${iconExternal}<span class="font-semibold text-gray-800 flex-1">External Medical Records</span>
-            <button type="button" id="extRecHeaderAddBtn" class="hidden text-xs font-semibold rounded-md border border-[var(--soft-teal)] text-[var(--soft-teal)] px-2.5 py-1 hover:bg-[var(--soft-teal)] hover:text-white bg-white" onclick="openExternalRecordModal()">+ Add External Record</button>
+          <div class="pp-card-h">
+            ${iconExternal}<span class="pp-card-title">External Medical Records</span>
+            <button type="button" id="extRecHeaderAddBtn" class="pp-edit-btn hidden" onclick="openExternalRecordModal()">+ Add External Record</button>
           </div>
           <div class="pp-card-b">
-            <p class="text-xs text-gray-500 mb-3 leading-relaxed">Import or record treatments from other veterinary clinics.</p>
-            <div id="externalRecordsList"><div class="text-sm text-gray-500">Loading records…</div></div>
+            <div id="externalRecordsList"><div class="pp-field-label">Loading records…</div></div>
           </div>
         </div>`;
 
       const remBlock = `
         <div class="pp-card" id="remSection">
-          <div class="pp-card-h flex-wrap gap-2">
-            ${iconBell}<span class="font-semibold text-gray-800 flex-1">Reminders</span>
-            <button type="button" class="text-xs font-semibold rounded-md border border-[var(--soft-teal)] text-[var(--soft-teal)] px-2.5 py-1 hover:bg-[var(--soft-teal)] hover:text-white bg-white" onclick="openPetReminderModal();">+ Add</button>
+          <div class="pp-card-h">
+            ${iconBell}<span class="pp-card-title">Reminders</span>
+            <button type="button" class="pp-edit-btn" onclick="openPetReminderModal();">+ Add</button>
           </div>
           <div class="pp-card-b">
             <div id="petReminderList">
-              <div class="text-sm text-gray-500">Loading reminders...</div>
+              <div class="pp-field-label">Loading reminders...</div>
             </div>
-            <div class="mt-3"><a href="reminders.html" class="text-[var(--soft-teal)] text-sm font-semibold hover:underline">View all reminders</a></div>
+            <div class="pp-section-foot">
+              <a href="reminders.html" class="pp-btn pp-btn-ghost">View all reminders</a>
+            </div>
           </div>
         </div>`;
 
-      document.getElementById('profileCard').insertAdjacentHTML('beforeend', `
-        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
-          <div class="xl:col-span-5 space-y-6">${vaccBlock}${vaccScheduleBlock}${healthBlock}${detailBlock}</div>
-          <div class="xl:col-span-7 space-y-6">${ownerShell}${structuredHistoryBlock}${medBlock}${remBlock}</div>
-        </div>`);
+      const iconHistory = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+      const changeHistoryBlock = `
+        <div class="pp-card" id="changeHistorySection">
+          <div class="pp-card-h">
+            ${iconHistory}<span class="pp-card-title">Change history</span>
+          </div>
+          <div class="pp-card-b">
+            <div id="petChangeHistoryList" class="pp-change-empty">Loading change history…</div>
+          </div>
+        </div>`;
+
+      document.getElementById('profileCard').innerHTML = `
+        <div class="pp-toolbar">
+          <a href="pet-records.html" class="pp-back">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            All pet profiles
+          </a>
+          <div class="pp-toolbar-actions">
+            <button type="button" onclick="exportMedicalHistoryPdf()" class="pp-btn pp-btn-secondary">
+              <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              Print / Export PDF
+            </button>
+            ${consultBtn}
+          </div>
+        </div>
+        ${petInfoBlock}
+        ${ownerShell}
+        <div class="pp-pair">${healthBlock}${structuredHistoryBlock}</div>
+        ${medBlock}
+        ${remBlock}
+        ${changeHistoryBlock}`;
+
+      const copyPetIdBtn = document.getElementById('ppCopyPetIdBtn');
+      if (copyPetIdBtn && p?.petCode) {
+        copyPetIdBtn.addEventListener('click', () => {
+          window.copyPetIdFromBtn({ getAttribute: () => String(p.petCode) });
+        });
+      }
+
+      loadPetChangeHistory();
 
       // Owner card render
       (async () => {
@@ -736,10 +1383,10 @@
         }
         const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
         const rowO = (lbl, val) =>
-          `<div class="flex justify-between gap-4 py-2.5 border-b border-gray-100 text-sm"><span class="text-gray-500 shrink-0">${lbl}</span><span class="font-medium text-gray-900 text-right">${val ? esc(val) : '—'}</span></div>`;
+          `<div class="pp-row"><span class="pp-field-label">${lbl}</span><span class="pp-field-value">${val ? esc(val) : '—'}</span></div>`;
         el.innerHTML = ownerName
-          ? `${rowO('Owner', ownerName)}${rowO('Phone', phone)}${rowO('Email', email)}${rowO('Address', address)}<div class="flex justify-between items-center gap-3 pt-2.5 text-sm"><span class="text-gray-500">Primary contact</span><span class="text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5">Yes</span></div>`
-          : `<div class="text-gray-500">No owner linked.</div>`;
+          ? `${rowO('Owner', ownerName)}${rowO('Phone', phone)}${rowO('Email', email)}${rowO('Address', address)}<div class="pp-row" style="align-items:center"><span class="pp-field-label">Primary contact</span><span class="pp-contact-yes">Yes</span></div>`
+          : `<div class="pp-field-label">No owner linked.</div>`;
       })();
 
       await renderProcedures();
@@ -750,11 +1397,7 @@
     window.refreshMedicalHistory = async function refreshMedicalHistory() {
       if (typeof MedicalHistory === 'undefined') return;
       try {
-        const [records, schedule] = await Promise.all([
-          MedicalHistory.loadRecords(id),
-          MedicalHistory.loadSchedule(id),
-        ]);
-        MedicalHistory.renderVaccinationSchedule(document.getElementById('vaccScheduleList'), schedule);
+        const records = await MedicalHistory.loadRecords(id);
         MedicalHistory.renderExternalRecords(document.getElementById('externalRecordsList'), records, id);
         visitMedicalRecordsCache = Array.isArray(records) ? records : [];
         if (visitHistoryCache.length) paintVisitHistoryList();
@@ -776,6 +1419,74 @@
         alert(e.message || 'Could not export PDF');
       }
     };
+
+    function fmtChangeWhen(iso) {
+      if (!iso) return '—';
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        return d.toLocaleString(undefined, {
+          year: 'numeric', month: 'short', day: 'numeric',
+          hour: 'numeric', minute: '2-digit'
+        });
+      } catch (_) {
+        return String(iso);
+      }
+    }
+
+    function escChange(s) {
+      return String(s == null || s === '' ? '—' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function loadPetChangeHistory() {
+      const el = document.getElementById('petChangeHistoryList');
+      if (!el) return;
+      try {
+        const batches = (window.Api && Api.pets && typeof Api.pets.changes === 'function')
+          ? await Api.pets.changes(id)
+          : [];
+        if (!Array.isArray(batches) || !batches.length) {
+          el.className = 'pp-change-empty';
+          el.textContent = 'No edits recorded yet. Changes appear here after someone updates this profile.';
+          return;
+        }
+        el.className = 'pp-change-list';
+        el.innerHTML = batches.map((batch) => {
+          const who = escChange(batch.changedBy || 'unknown');
+          const when = escChange(fmtChangeWhen(batch.changedAt));
+          const items = (batch.changes || []).map((c) => {
+            const oldRaw = c.oldValue == null || String(c.oldValue).trim() === '' ? '' : String(c.oldValue);
+            const oldEmpty = !oldRaw;
+            const oldHtml = oldEmpty
+              ? '<span class="pp-change-old is-empty">empty</span>'
+              : `<span class="pp-change-old">${escChange(oldRaw)}</span>`;
+            return `
+              <div class="pp-change-item">
+                <div class="pp-change-field">${escChange(c.label || c.field)}</div>
+                <div class="pp-change-values">
+                  ${oldHtml}
+                  <span class="pp-change-arrow" aria-hidden="true">→</span>
+                  <span class="pp-change-new">${escChange(c.newValue)}</span>
+                </div>
+              </div>`;
+          }).join('');
+          return `
+            <div class="pp-change-batch">
+              <div class="pp-change-meta"><strong>${who}</strong><span class="pp-change-dot">·</span><span>${when}</span></div>
+              <div class="pp-change-items">
+                ${items || '<div class="pp-change-empty">No field details</div>'}
+              </div>
+            </div>`;
+        }).join('');
+      } catch (err) {
+        console.error('Change history load failed', err);
+        el.className = 'pp-change-empty';
+        el.textContent = 'Could not load change history.';
+      }
+    }
 
     function procCellEsc(s) {
       if (s == null || String(s).trim() === '') return '';
@@ -809,6 +1520,66 @@
       const stripped = text.replace(/^Diagnosis:[^\n]*\n?/i, '').trim();
       return stripped && stripped.toUpperCase() !== 'N/A' ? stripped : '';
     }
+    function notesToPlain(raw) {
+      const s = String(raw || '');
+      if (!s) return '';
+      if (!/[<>]/.test(s)) return s.replace(/\u00a0/g, ' ').trim();
+      try {
+        const el = document.createElement('div');
+        el.innerHTML = s;
+        return String(el.innerText || el.textContent || '').replace(/\u00a0/g, ' ').trim();
+      } catch (_) {
+        return s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+    }
+    function splitDiagnoses(raw) {
+      const plain = notesToPlain(raw);
+      if (!plain) return [];
+      return plain
+        .split(/\n+|;+|\|+/)
+        .map((part) => part.replace(/^[\-\*\u2022]\s*/, '').trim())
+        .filter((part) => part && part.toUpperCase() !== 'N/A' && part !== '—');
+    }
+    function resolveVisitDiagnoses(visit) {
+      if (Array.isArray(visit?.diagnoses) && visit.diagnoses.length) {
+        return visit.diagnoses.filter((d) => hasVal(d));
+      }
+      return splitDiagnoses(visit?.diagnosis || '');
+    }
+    function parseClinicalNoteSections(rawNotes) {
+      const plain = notesToPlain(rawNotes);
+      const empty = { presenting: '', findings: '', followUp: '' };
+      if (!plain) return empty;
+
+      const patterns = [
+        { key: 'presenting', re: /(?:^|\n)\s*(?:Presenting\s*Complaint|Chief\s*Complaint|History|HPI)\s*[:\-]\s*/i },
+        { key: 'findings', re: /(?:^|\n)\s*(?:Clinical\s*Findings|Physical\s*Examination|Physical\s*Exam|Examination|Findings|Assessment)\s*[:\-]\s*/i },
+        { key: 'followUp', re: /(?:^|\n)\s*(?:Follow[\s\-]?up|Discharge|Plan|Instructions|Client\s*Instructions)\s*[:\-]\s*/i },
+      ];
+
+      const hits = patterns
+        .map((p) => {
+          const m = plain.match(p.re);
+          return m ? { key: p.key, index: m.index, len: m[0].length } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.index - b.index);
+
+      if (!hits.length) {
+        return { presenting: '', findings: plain, followUp: '' };
+      }
+
+      const out = { ...empty };
+      hits.forEach((hit, i) => {
+        const start = hit.index + hit.len;
+        const end = i + 1 < hits.length ? hits[i + 1].index : plain.length;
+        out[hit.key] = plain.slice(start, end).trim();
+      });
+      const preface = plain.slice(0, hits[0].index).trim();
+      if (preface && !out.findings) out.findings = preface;
+      else if (preface && out.findings) out.findings = `${preface}\n\n${out.findings}`.trim();
+      return out;
+    }
     function visitTypeLabel(pr) {
       const cat = String(pr?.category || '').trim();
       if (cat) return cat;
@@ -816,9 +1587,16 @@
       return name || 'Visit';
     }
     function visitDiagnosisLabel(visit) {
-      const d = visit.diagnosis || extractDiagnosis(visit.procedures?.[0]?.notes);
-      if (!d) return '<span class="text-gray-400">—</span>';
-      return `<span class="dx-lbl">Diagnosis: </span>${procCellEsc(d)}`;
+      const diagnoses = resolveVisitDiagnoses(visit);
+      if (!diagnoses.length) {
+        return `<span class="visit-dx-empty">Not recorded</span>`;
+      }
+      const primary = `<span class="visit-dx-primary" title="${procCellEsc(diagnoses.join('; '))}">${procCellEsc(diagnoses[0])}</span>`;
+      const extra = diagnoses.length - 1;
+      const more = extra > 0
+        ? `<span class="visit-dx-more">+${extra} more</span>`
+        : '';
+      return `${primary}${more}`;
     }
     function pesoVisit(n) {
       const num = Number(n || 0);
@@ -872,11 +1650,13 @@
 
     let visitHistoryCache = [];
     let visitMedicalRecordsCache = [];
+    let visitConsultationsCache = new Map();
     let visitHistoryExpandedKey = null;
     let visitHistoryShowAll = false;
     const VISIT_PREVIEW_COUNT = 6;
 
-    function groupPetVisits(taggedProcedures, prescriptions, billingRows) {
+    function groupPetVisits(taggedProcedures, prescriptions, billingRows, consultationMap) {
+      const consultById = consultationMap instanceof Map ? consultationMap : new Map();
       const byProcedureId = new Map();
       const byPetDate = new Map();
       (prescriptions || []).forEach((rx) => {
@@ -892,21 +1672,40 @@
 
       const grouped = new Map();
       (taggedProcedures || []).forEach(({ pr, index }) => {
-        const diagnosis = extractDiagnosis(pr.notes || '');
-        const key = `${pr.performedAt || ''}_${diagnosis}_${pr.vet || ''}_${pr.category || pr.name || ''}`;
+        const consultationId = Number(pr.consultationId) || null;
+        const consult = consultationId ? consultById.get(consultationId) : null;
+        const diagnosisFromConsult = consult && hasVal(consult.diagnosis) ? String(consult.diagnosis).trim() : '';
+        // Prefer consultation.diagnosis; legacy rows only use the explicit "Diagnosis:" line copied onto the procedure.
+        const diagnosis = diagnosisFromConsult || extractDiagnosis(pr.notes || '');
+        const clinicalNotes = (consult && hasVal(consult.notes) ? String(consult.notes) : '')
+          || extractClinicalNotes(pr.notes || '');
+        const key = consultationId
+          ? `consult_${consultationId}`
+          : `legacy_${pr.performedAt || ''}_${diagnosis}_${pr.vet || ''}`;
+
         if (!grouped.has(key)) {
           grouped.set(key, {
             key,
-            date: pr.performedAt || '',
+            consultationId,
+            date: (consult?.consultDate || pr.performedAt || ''),
+            consultTime: consult?.consultTime || '',
             diagnosis,
-            clinicalNotes: extractClinicalNotes(pr.notes || ''),
-            vet: pr.vet || '',
+            diagnoses: splitDiagnoses(diagnosis),
+            clinicalNotes,
+            vet: (consult && hasVal(consult.vet) ? consult.vet : '') || pr.vet || '',
             procedures: [],
             procedureIndexes: [],
             prescriptions: [],
           });
         }
         const row = grouped.get(key);
+        if (!row.consultationId && consultationId) row.consultationId = consultationId;
+        if (!hasVal(row.diagnosis) && hasVal(diagnosis)) {
+          row.diagnosis = diagnosis;
+          row.diagnoses = splitDiagnoses(diagnosis);
+        }
+        if (!hasVal(row.clinicalNotes) && hasVal(clinicalNotes)) row.clinicalNotes = clinicalNotes;
+        if (!hasVal(row.vet) && hasVal(pr.vet)) row.vet = pr.vet;
         row.procedures.push(pr);
         row.procedureIndexes.push(index);
         const rxs = pr.id != null ? (byProcedureId.get(Number(pr.id)) || []) : [];
@@ -923,8 +1722,10 @@
           if (rx && rx.id != null) unique.set(rx.id, rx);
         });
         row.prescriptions = Array.from(unique.values());
+        row.diagnoses = resolveVisitDiagnoses(row);
         row.billing = (billingRows || []).filter((b) => {
           if (Number(b.petId) !== Number(id)) return false;
+          if (row.consultationId && Number(b.consultationId) === Number(row.consultationId)) return true;
           const billDate = String(b.issuedAt || b.createdAt || b.paidAt || '').slice(0, 10);
           return billDate === String(row.date || '').slice(0, 10);
         });
@@ -934,90 +1735,93 @@
       return Array.from(grouped.values()).sort((a, b) => {
         const byDate = String(b.date || '').localeCompare(String(a.date || ''));
         if (byDate !== 0) return byDate;
-        const aId = Math.max(...(a.procedures || []).map((p) => Number(p.id || 0)), 0);
-        const bId = Math.max(...(b.procedures || []).map((p) => Number(p.id || 0)), 0);
+        const aId = Number(a.consultationId || 0) || Math.max(...(a.procedures || []).map((p) => Number(p.id || 0)), 0);
+        const bId = Number(b.consultationId || 0) || Math.max(...(b.procedures || []).map((p) => Number(p.id || 0)), 0);
         return bId - aId;
       });
     }
 
+    function summaryBlock(title, body, opts = {}) {
+      const text = String(body || '').trim();
+      if (!text && !opts.showEmpty) return '';
+      const content = text
+        ? `<div class="visit-summary-body">${procCellEsc(text)}</div>`
+        : `<div class="visit-summary-body is-muted">${procCellEsc(opts.emptyText || 'Not recorded')}</div>`;
+      return `<div class="visit-summary-block"><div class="visit-summary-title">${procCellEsc(title)}</div>${content}</div>`;
+    }
+
+    function summaryListBlock(title, items) {
+      if (!items.length) return '';
+      return `<div class="visit-summary-block"><div class="visit-summary-title">${procCellEsc(title)}</div><ul class="visit-summary-list">${items.map((item) =>
+        `<li><div>${item.left}</div>${item.sub ? `<div class="sub">${item.sub}</div>` : ''}</li>`
+      ).join('')}</ul></div>`;
+    }
+
     function buildVisitExpandedHtml(visit) {
-      const status = visitStatusLabel(visit, visit.billing || []);
-      const visitTime = extractVisitTime(visit);
-      const chiefComplaint = visit.chiefComplaint || '';
-
-      const visitDetailsInner = [
-        kvField('Date', procFmtDate(visit.date)),
-        kvField('Time', visitTime),
-        kvField('Veterinarian', visit.vet),
-        kvField('Visit status', status),
-      ].filter(Boolean).join('');
-      const visitDetails = expandSection('Visit details', `<div class="visit-kv-grid">${visitDetailsInner}</div>`);
-
-      const medicalFields = [];
-      if (hasVal(chiefComplaint) && chiefComplaint !== visit.diagnosis) {
-        medicalFields.push(kvField('Chief complaint', chiefComplaint));
+      const diagnoses = resolveVisitDiagnoses(visit);
+      const noteSections = parseClinicalNoteSections(visit.clinicalNotes || '');
+      const presenting = visit.chiefComplaint || noteSections.presenting || '';
+      const findings = noteSections.findings || '';
+      let followUp = noteSections.followUp || '';
+      if (!hasVal(followUp)) {
+        const rxFollow = (visit.prescriptions || [])
+          .map((rx) => rx.daysSupply || rx.followUp)
+          .find((v) => hasVal(v));
+        if (hasVal(rxFollow)) followUp = String(rxFollow);
       }
-      if (hasVal(visit.diagnosis)) medicalFields.push(kvField('Diagnosis', visit.diagnosis));
-      if (hasVal(visit.clinicalNotes)) medicalFields.push(kvField('Clinical notes', visit.clinicalNotes, { multiline: true }));
-      if (hasVal(visit.vitalSigns)) medicalFields.push(kvField('Vital signs', visit.vitalSigns, { multiline: true }));
-      const medicalRecord = medicalFields.length
-        ? expandSection('Medical record', `<div class="visit-kv-grid">${medicalFields.join('')}</div>`)
+
+      const diagnosisBody = diagnoses.length
+        ? diagnoses.map((d, i) => `${diagnoses.length > 1 ? `${i + 1}. ` : ''}${d}`).join('\n')
         : '';
 
-      const serviceLines = (visit.procedures || [])
-        .filter((p) => hasVal(p.name || p.labType))
-        .map((p) => ({
-          left: procCellEsc(p.name || p.labType),
-          right: Number(p.cost) > 0 ? `₱${pesoVisit(p.cost)}` : '',
-        }));
+      const serviceItems = (visit.procedures || [])
+        .filter((p) => hasVal(p.name || p.labType || p.category))
+        .map((p) => {
+          const label = p.name || p.labType || 'Service';
+          const cat = hasVal(p.category) && String(p.category).trim() !== String(label).trim()
+            ? String(p.category).trim()
+            : '';
+          return {
+            left: procCellEsc(cat ? `${cat} — ${label}` : label),
+            sub: '',
+          };
+        });
 
-      const medLines = [];
+      const rxItems = [];
       (visit.procedures || []).forEach((p) => {
         if (hasVal(p.medications)) {
-          medLines.push({ left: procCellEsc(p.medications), right: '' });
+          rxItems.push({ left: procCellEsc(p.medications), sub: '' });
         }
       });
       (visit.prescriptions || []).forEach((rx) => {
         const drug = [rx.drug, rx.dosage].filter(Boolean).join(' — ');
         if (!hasVal(drug)) return;
         const dirs = [rx.directions, rx.dispenseQty ? `Qty ${rx.dispenseQty}` : ''].filter(Boolean).join(' · ');
-        medLines.push({
+        rxItems.push({
           left: procCellEsc(drug),
           sub: dirs ? procCellEsc(dirs) : '',
-          right: '',
         });
       });
 
-      const totalAmount = visit.totalCost > 0
-        ? visit.totalCost
-        : (visit.billing || []).reduce((s, b) => s + Number(b.amount || 0), 0);
-      let paymentStatus = '';
-      if ((visit.billing || []).length) {
-        const statuses = [...new Set((visit.billing || []).map((b) => {
-          const u = String(b.status || 'PENDING').toUpperCase();
-          return u === 'PAID' ? 'Paid' : u === 'PENDING' ? 'Pending' : u.charAt(0) + u.slice(1).toLowerCase();
-        }))];
-        paymentStatus = statuses.join(', ');
-      } else if (totalAmount > 0) {
-        paymentStatus = 'Not invoiced';
-      }
-
-      const treatmentParts = [];
-      if (serviceLines.length) {
-        treatmentParts.push(`<div class="visit-sub-lbl">Services rendered</div>${compactList(serviceLines)}`);
-      }
-      if (medLines.length) {
-        treatmentParts.push(`<div class="visit-sub-lbl">Prescribed medications</div>${compactList(medLines)}`);
-      }
-      const billingSummary = [];
-      if (totalAmount > 0) billingSummary.push(kvField('Total amount', `₱${pesoVisit(totalAmount)}`));
-      if (hasVal(paymentStatus)) billingSummary.push(kvField('Payment status', paymentStatus));
-      if (billingSummary.length) {
-        treatmentParts.push(`<div class="visit-kv-grid mt-2">${billingSummary.join('')}</div>`);
-      }
-      const treatmentBilling = treatmentParts.length
-        ? expandSection('Treatment & billing', treatmentParts.join(''))
+      const metaBits = [
+        kvField('Date', procFmtDate(visit.date)),
+        kvField('Time', visit.consultTime || extractVisitTime(visit)),
+        kvField('Veterinarian', visit.vet),
+      ].filter(Boolean).join('');
+      const meta = metaBits
+        ? `<div class="visit-summary-block"><div class="visit-summary-title">Visit</div><div class="visit-kv-grid">${metaBits}</div></div>`
         : '';
+
+      const clinical = [
+        summaryBlock('Diagnosis', diagnosisBody, { showEmpty: true, emptyText: 'Not recorded' }),
+        summaryBlock('Presenting Complaint / History', presenting, { showEmpty: true, emptyText: 'Not recorded' }),
+        summaryBlock('Clinical Findings / Physical Examination', findings, { showEmpty: true, emptyText: 'Not recorded' }),
+        serviceItems.length
+          ? summaryListBlock('Services / Procedures Performed', serviceItems)
+          : summaryBlock('Services / Procedures Performed', '', { showEmpty: true, emptyText: 'Not recorded' }),
+        rxItems.length ? summaryListBlock('Prescriptions', rxItems) : '',
+        summaryBlock('Follow-up / Discharge Details', followUp, { showEmpty: true, emptyText: 'Not recorded' }),
+      ].filter(Boolean).join('');
 
       const attachments = visitAttachmentsForDate(visit.date);
       const attachmentsHtml = attachments.length
@@ -1028,13 +1832,31 @@
           }).join('')}</ul>`)
         : '';
 
-      const firstIdx = visit.procedureIndexes?.[0];
-      const editBtn = firstIdx != null
-        ? `<div class="visit-actions"><button type="button" class="text-xs font-semibold text-[var(--soft-teal)] hover:underline" onclick="event.stopPropagation(); openProc(${firstIdx})">Edit visit</button></div>`
+      const consultId = Number(visit.consultationId) || 0;
+      const actions = consultId
+        ? `<div class="visit-actions">
+        <button type="button" class="visit-pdf-btn" onclick="event.stopPropagation(); downloadVisitCaseSummary(${consultId})">
+          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Download Case Summary (PDF)
+        </button>
+      </div>`
         : '';
 
-      return [visitDetails, medicalRecord, treatmentBilling, attachmentsHtml, editBtn].filter(Boolean).join('');
+      return `<div class="visit-summary-stack">${[meta, clinical, attachmentsHtml, actions].filter(Boolean).join('')}</div>`;
     }
+
+    window.downloadVisitCaseSummary = async function downloadVisitCaseSummary(consultationId) {
+      const cid = Number(consultationId);
+      if (!cid) {
+        alert('Case summary PDF is not available for this visit.');
+        return;
+      }
+      try {
+        await Api.consultations.downloadPdf(cid);
+      } catch (err) {
+        alert('Unable to download case summary: ' + (err.message || 'Unknown error'));
+      }
+    };
 
     function renderVisitAccordionRow(visit) {
       const isOpen = visitHistoryExpandedKey === visit.key;
@@ -1049,7 +1871,7 @@
               <span class="visit-col-diagnosis">${diagnosis}</span>
             </div>
             <span class="visit-chevron-wrap" aria-hidden="true">
-              <svg class="visit-chevron w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+              <svg class="visit-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </span>
           </button>
           <div class="visit-accordion-panel${isOpen ? ' is-open' : ''}">
@@ -1078,7 +1900,7 @@
       const hiddenCount = Math.max(0, visitHistoryCache.length - VISIT_PREVIEW_COUNT);
 
       if (!visitHistoryCache.length) {
-        listEl.innerHTML = `<div class="text-center text-gray-500 text-sm py-8 border border-dashed border-gray-200 rounded-lg">No visit history recorded.</div>`;
+        listEl.innerHTML = `<div class="visit-empty">No visit history recorded.</div>`;
         headEl?.classList.remove('has-rows');
         if (btn) btn.classList.add('hidden');
         return;
@@ -1109,6 +1931,27 @@
       }
     }
 
+    async function loadVisitConsultations(procedures) {
+      const ids = [...new Set((procedures || [])
+        .map((pr) => Number(pr?.consultationId) || 0)
+        .filter((n) => n > 0))];
+      const map = new Map();
+      if (!ids.length || !window.Api?.consultations?.get) {
+        visitConsultationsCache = map;
+        return map;
+      }
+      await Promise.all(ids.map(async (cid) => {
+        try {
+          const consult = await Api.consultations.get(cid);
+          if (consult && Number(consult.id) === cid) map.set(cid, consult);
+        } catch (err) {
+          console.warn('Unable to load consultation', cid, err);
+        }
+      }));
+      visitConsultationsCache = map;
+      return map;
+    }
+
     async function renderProcedures() {
       try {
         const [p, rxList, billingList, medRecords] = await Promise.all([
@@ -1121,7 +1964,8 @@
         const procedures = p?.procedures || [];
         const tagged = procedures.map((pr, index) => ({ pr, index }));
         const petRx = (rxList || []).filter((rx) => Number(rx.petId) === Number(id));
-        visitHistoryCache = groupPetVisits(tagged, petRx, billingList || []);
+        const consultationMap = await loadVisitConsultations(procedures);
+        visitHistoryCache = groupPetVisits(tagged, petRx, billingList || [], consultationMap);
         paintVisitHistoryList();
       } catch (err) {
         console.error(err);
@@ -1390,7 +2234,7 @@ async function renderPetReminders(){
     const list = await Api.reminders.listByPet(id);
     petRemindersCache = applyLocalSentFlags(Array.isArray(list) ? list : []);
     if (!petRemindersCache.length) {
-      container.innerHTML = `<div class="text-sm text-gray-500 border border-dashed border-gray-200 rounded-lg p-4">No reminders yet for this pet.</div>`;
+      container.innerHTML = `<div class="visit-empty">No reminders yet for this pet.</div>`;
       return;
     }
     function remEsc(s) {

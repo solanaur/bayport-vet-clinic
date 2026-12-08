@@ -8,9 +8,10 @@ import com.bayport.repository.OwnerRepository;
 import com.bayport.repository.PetRepository;
 import com.bayport.service.EmailTemplateService;
 import com.bayport.service.EmailService;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -39,87 +40,107 @@ public class ReminderEmailController {
     }
 
     @PostMapping("/{id}")
-    public String sendEmailForReminder(
+    public Map<String, Object> sendEmailForReminder(
             @PathVariable Long id,
             @RequestBody Map<String, String> request
     ) {
+        Reminder r = reminders.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reminder not found"));
+
         if (!emailService.isConfigured()) {
-            throw new IllegalStateException(
-                    "Email is not configured. Set RESEND_API_KEY on Render (cloud) or SPRING_MAIL_USERNAME + SPRING_MAIL_PASSWORD locally.");
+            r.markFailed("Email is not configured");
+            reminders.save(r);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Email is not configured. On the desktop app, set SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD (Gmail App Password) in data/mail.env and restart. For cloud, set SMTP, Resend, or Brevo keys.");
         }
-        Reminder r = reminders.findById(id).orElseThrow();
+
         Owner owner = r.getOwnerId() != null ? owners.findById(r.getOwnerId()).orElse(null) : null;
         Pet pet = r.getPetId() != null ? pets.findById(r.getPetId()).orElse(null) : null;
 
         String template = request.get("template");
         String subject = request.getOrDefault("subject", "Bayport Reminder");
 
-        // GENERAL reminders without a specific ownerId -> broadcast to all owners with email
-        if (r.getType() == com.bayport.entity.ReminderType.GENERAL && r.getOwnerId() == null) {
-            // For general reminders, use the message as-is or apply template with only date placeholder
-            String baseBody = r.getMessage();
-            if (template != null && !template.isBlank()) {
-                Map<String, String> generalValues = new HashMap<>();
-                generalValues.put("date", r.getDate() != null ? r.getDate().toString() : "");
-                // Don't replace {{ownerName}} or {{petName}} for general reminders - they don't apply
-                baseBody = templateService.applyTemplate(template, generalValues);
-            }
-            final String bodyTemplate = baseBody;
-            
-            // Replace date placeholder in subject too
-            String baseSubject = subject;
-            if (r.getDate() != null) {
-                baseSubject = baseSubject.replace("{{date}}", r.getDate().toString());
-            }
-            final String subjectTemplate = baseSubject;
-            
-            // Send to each owner individually, replacing {{ownerName}} per recipient
-            owners.findAll().stream()
-                    .filter(o -> o.getEmail() != null && !o.getEmail().trim().isEmpty())
-                    .forEach(o -> {
-                        String personalizedBody = bodyTemplate.replace("{{ownerName}}", o.getFullName());
-                        String personalizedSubject = subjectTemplate.replace("{{ownerName}}", o.getFullName());
-                        emailService.send(o.getEmail(), personalizedSubject, personalizedBody);
-                    });
-            r.setSent(true);
-            r.setSentAt(LocalDateTime.now());
-            r.setTargetEmail(null);
-            reminders.save(r);
-        } else {
-            // Per-pet or targeted reminders
-            Map<String, String> values = new HashMap<>();
-            values.put("petName", pet != null ? pet.getName() : "");
-            values.put("ownerName", owner != null ? owner.getFullName() : "");
-            values.put("date", r.getDate() != null ? r.getDate().toString() : "");
-            values.put("message", r.getMessage());
-            values.put("followUpDate", r.getDate() != null ? r.getDate().toString() : "");
-            values.put("dateStart", r.getDate() != null ? r.getDate().toString() : "");
-            values.put("dateEnd", r.getDate() != null ? r.getDate().toString() : "");
+        try {
+            if (r.getType() == com.bayport.entity.ReminderType.GENERAL && r.getOwnerId() == null) {
+                String baseBody = r.getMessage();
+                if (template != null && !template.isBlank()) {
+                    Map<String, String> generalValues = new HashMap<>();
+                    String contentDate = r.contentDate() != null ? r.contentDate().toString() : "";
+                    generalValues.put("date", contentDate);
+                    baseBody = templateService.applyTemplate(template, generalValues);
+                }
+                final String bodyTemplate = baseBody;
 
-            String body = template != null && !template.isBlank()
-                    ? templateService.applyTemplate(template, values)
-                    : r.getMessage();
-            
-            // Replace placeholders in subject
-            String finalSubject = subject;
-            for (String key : values.keySet()) {
-                finalSubject = finalSubject.replace("{{" + key + "}}", values.get(key));
+                String baseSubject = subject;
+                if (r.contentDate() != null) {
+                    baseSubject = baseSubject.replace("{{date}}", r.contentDate().toString());
+                }
+                if (r.getTitle() != null && !r.getTitle().isBlank() && (subject == null || subject.isBlank() || "Bayport Reminder".equals(subject))) {
+                    baseSubject = r.getTitle();
+                }
+                final String subjectTemplate = baseSubject;
+
+                int sentTo = 0;
+                for (Owner o : owners.findAll()) {
+                    if (o.getEmail() == null || o.getEmail().trim().isEmpty()) {
+                        continue;
+                    }
+                    String personalizedBody = bodyTemplate.replace("{{ownerName}}", o.getFullName() == null ? "Pet Owner" : o.getFullName());
+                    String personalizedSubject = subjectTemplate.replace("{{ownerName}}", o.getFullName() == null ? "Pet Owner" : o.getFullName());
+                    emailService.send(o.getEmail(), personalizedSubject, personalizedBody);
+                    sentTo++;
+                }
+                if (sentTo == 0) {
+                    throw new IllegalArgumentException("No pet owners with an email address on file");
+                }
+                r.markSent();
+                r.setTargetEmail(null);
+                reminders.save(r);
+            } else {
+                String contentDate = r.contentDate() != null ? r.contentDate().toString() : "";
+                Map<String, String> values = new HashMap<>();
+                values.put("petName", pet != null ? pet.getName() : "");
+                values.put("ownerName", owner != null ? owner.getFullName() : "");
+                values.put("date", contentDate);
+                values.put("message", r.getMessage());
+                values.put("followUpDate", contentDate);
+                values.put("dateStart", contentDate);
+                values.put("dateEnd", contentDate);
+
+                String body = template != null && !template.isBlank()
+                        ? templateService.applyTemplate(template, values)
+                        : r.getMessage();
+
+                String finalSubject = subject;
+                for (String key : values.keySet()) {
+                    finalSubject = finalSubject.replace("{{" + key + "}}", values.get(key) == null ? "" : values.get(key));
+                }
+
+                String destination = request.getOrDefault(
+                        "to",
+                        owner != null ? owner.getEmail() : r.getTargetEmail()
+                );
+                if (destination == null || destination.isBlank()) {
+                    throw new IllegalArgumentException("No recipient email specified for reminder");
+                }
+                emailService.send(destination, finalSubject, body);
+                r.markSent();
+                r.setTargetEmail(destination);
+                reminders.save(r);
             }
-            
-            String destination = request.getOrDefault(
-                    "to",
-                    owner != null ? owner.getEmail() : r.getTargetEmail()
-            );
-            if (destination == null || destination.isBlank()) {
-                throw new IllegalArgumentException("No recipient email specified for reminder");
-            }
-            emailService.send(destination, finalSubject, body);
-            r.setSent(true);
-            r.setSentAt(LocalDateTime.now());
-            r.setTargetEmail(destination);
+        } catch (ResponseStatusException ex) {
+            throw ex;
+        } catch (Exception e) {
+            String detail = emailService.toClientMessage(e);
+            r.markFailed(detail);
             reminders.save(r);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, detail, e);
         }
 
-        return "Email sent";
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", "sent");
+        response.put("reminderId", r.getId());
+        response.put("sentAt", r.getSentAt() != null ? r.getSentAt().toString() : null);
+        return response;
     }
 }

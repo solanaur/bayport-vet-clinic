@@ -14,7 +14,12 @@ import com.bayport.entity.PetMedicalRecord;
 import com.bayport.entity.Prescription;
 import com.bayport.entity.Procedure;
 import com.bayport.entity.Reminder;
+import com.bayport.service.pdf.PdfColumn;
+import com.bayport.service.pdf.PdfDesignTokens;
+import com.bayport.service.pdf.PdfLayout;
+import com.bayport.service.pdf.PdfReportTheme;
 import com.bayport.util.MoneyUtils;
+import com.bayport.util.PetAgeFormatter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -28,7 +33,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -44,7 +51,11 @@ public class PdfService {
     private static final String CLINIC_ADDRESS_LINE = "0383 Quirino, Ave Don Galo, Para\u00f1aque City";
     private static final String CLINIC_PHONE_LINE = "09686332940 / tel no. (02) 82548338";
     private static final String CLINIC_EMAIL_LINE = "bayport.vetclinic@gmail.com";
-    
+    /** A4 margin for Rx pad: 15 mm. */
+    private static final float RX_MARGIN_PT = 15f * 72f / 25.4f;
+    private static final Color RX_NAVY = new Color(0x17, 0x3B, 0x63);
+    private static final Color RX_INK = new Color(0x22, 0x22, 0x22);
+
     private final String uploadDir;
     
     public PdfService(@Value("${bayport.upload-dir:uploads}") String uploadDir) {
@@ -70,10 +81,10 @@ public class PdfService {
         }
 
         try {
-            Document document = new Document(PageSize.A4, 72, 72, 72, 72);
+            Document document = new Document(PageSize.A4, RX_MARGIN_PT, RX_MARGIN_PT, RX_MARGIN_PT, RX_MARGIN_PT + 18f);
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             PdfWriter writer = PdfWriter.getInstance(document, baos);
-            // Physical Rx pad has no page-number footer.
+            writer.setPageEvent(new PrescriptionFooterEvent());
 
             document.open();
             document.addTitle("Prescription");
@@ -92,18 +103,29 @@ public class PdfService {
                 padBase = base;
             }
 
-            Font clinicTitle = new Font(padBase, 15, Font.BOLD, Color.BLACK);
-            Font contactLine = new Font(padBase, 9.5f, Font.NORMAL, Color.BLACK);
-            Font fieldLabel = new Font(padBase, 11, Font.NORMAL, Color.BLACK);
-            Font fieldValue = new Font(padBase, 11, Font.NORMAL, Color.BLACK);
-            Font rxSymbol = new Font(padBase, 48, Font.BOLD, Color.BLACK);
+            Font clinicTitle = new Font(padBase, 16, Font.BOLD, RX_NAVY);
+            Font contactLine = new Font(padBase, 9.5f, Font.NORMAL, RX_INK);
+            Font fieldLabel = new Font(padBase, 11, Font.NORMAL, RX_INK);
+            Font fieldValue = new Font(padBase, 11, Font.NORMAL, RX_INK);
+            Font rxSymbol = new Font(padBase, 40, Font.BOLD, RX_NAVY);
             // IDENTITY_H required so circled medication indices (①②…) render like the on-screen Rx pad.
-            Font medFont = new Font(base, 11, Font.NORMAL, Color.BLACK);
+            BaseFont medUnicodeBase = tryLoadRxUnicodeFont();
+            if (medUnicodeBase == null) {
+                medUnicodeBase = base;
+            }
+            Font medNameFont = new Font(medUnicodeBase, 11.5f, Font.NORMAL, RX_INK);
+            Font medQtyFont = new Font(padBase, 11, Font.NORMAL, RX_INK);
+            Font medSigFont = new Font(padBase, 11, Font.NORMAL, RX_INK);
+            boolean useCircledBullets = medUnicodeBase != base;
+            Font followUpFont = new Font(padBase, 10.5f, Font.NORMAL, RX_INK);
+            Font vetDesignationFont = new Font(padBase, 10.5f, Font.NORMAL, RX_INK);
 
             addPrescriptionPadHeader(document, clinicTitle, contactLine);
             addPrescriptionPadPatientBlock(document, first, fieldLabel, fieldValue);
-            addPrescriptionPadRxBody(document, prescriptions, rxSymbol, medFont);
-            addPrescriptionPadFooter(document, first, fieldLabel, fieldValue, contactLine);
+            addPrescriptionPadRxBody(writer, document, first, prescriptions, clinicTitle, contactLine, fieldLabel, fieldValue,
+                    rxSymbol, medNameFont, medQtyFont, medSigFont, useCircledBullets);
+            pushPrescriptionFooterDown(writer, document, 110f);
+            addPrescriptionPadFooter(document, first, followUpFont, vetDesignationFont);
 
             document.close();
             return baos.toByteArray();
@@ -121,96 +143,110 @@ public class PdfService {
         return buildPrescriptionPdf(java.util.Collections.singletonList(prescription));
     }
 
-    /** Prescription pad letterhead — matches physical pad (logo + clinic block + rule). */
+    /** Prescription pad letterhead — logo + clinic block + thin navy divider. */
     private void addPrescriptionPadHeader(Document document, Font clinicTitle, Font contactLine)
             throws DocumentException {
-        PdfPTable top = new PdfPTable(new float[]{0.85f, 4.15f});
+        PdfPTable top = new PdfPTable(new float[]{0.9f, 4.1f});
         top.setWidthPercentage(100);
         top.getDefaultCell().setBorder(Rectangle.NO_BORDER);
-        top.setSpacingAfter(6);
+        top.setSpacingAfter(8);
 
         PdfPCell logoCell = new PdfPCell();
         logoCell.setBorder(Rectangle.NO_BORDER);
-        logoCell.setVerticalAlignment(Element.ALIGN_TOP);
-        logoCell.setPaddingRight(10);
+        logoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        logoCell.setPaddingRight(12);
         Image logo = tryLoadClinicLogo();
         if (logo != null) {
-            logo.scaleToFit(82, 82);
+            logo.scaleToFit(78, 78);
             logoCell.addElement(logo);
         }
         top.addCell(logoCell);
 
         PdfPCell textCell = new PdfPCell();
         textCell.setBorder(Rectangle.NO_BORDER);
-        textCell.setVerticalAlignment(Element.ALIGN_TOP);
-        textCell.setPaddingLeft(4);
+        textCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        textCell.setPaddingLeft(2);
         Paragraph clinic = new Paragraph(CLINIC_NAME_LINE, clinicTitle);
-        clinic.setSpacingAfter(6);
+        clinic.setLeading(20f);
+        clinic.setSpacingAfter(5);
         textCell.addElement(clinic);
-        textCell.addElement(new Paragraph(CLINIC_ADDRESS_LINE, contactLine));
-        textCell.addElement(new Paragraph("Contact No: " + CLINIC_PHONE_LINE, contactLine));
-        textCell.addElement(new Paragraph("Email: " + CLINIC_EMAIL_LINE, contactLine));
+        Paragraph addr = new Paragraph(CLINIC_ADDRESS_LINE, contactLine);
+        addr.setLeading(12f);
+        textCell.addElement(addr);
+        Paragraph phone = new Paragraph("Contact No: " + CLINIC_PHONE_LINE, contactLine);
+        phone.setLeading(12f);
+        textCell.addElement(phone);
+        Paragraph email = new Paragraph("Email: " + CLINIC_EMAIL_LINE, contactLine);
+        email.setLeading(12f);
+        textCell.addElement(email);
         top.addCell(textCell);
         document.add(top);
 
-        LineSeparator divider = new LineSeparator(0.6f, 100f, Color.BLACK, Element.ALIGN_CENTER, 0);
-        document.add(divider);
-        document.add(Chunk.NEWLINE);
+        LineSeparator divider = new LineSeparator(0.75f, 100f, RX_NAVY, Element.ALIGN_CENTER, -2);
+        document.add(new Chunk(divider));
+        Paragraph afterRule = new Paragraph(" ");
+        afterRule.setSpacingBefore(8);
+        afterRule.setLeading(4f);
+        document.add(afterRule);
     }
 
     private void addPrescriptionPadPatientBlock(Document document, Prescription first, Font label, Font value)
             throws DocumentException {
-        PdfPTable row1 = new PdfPTable(new float[]{1.2f, 2.2f, 0.5f, 1.1f});
+        PdfPTable row1 = new PdfPTable(new float[]{1.15f, 2.55f, 0.55f, 1.55f});
         row1.setWidthPercentage(100);
         row1.getDefaultCell().setBorder(Rectangle.NO_BORDER);
-        row1.getDefaultCell().setPadding(2);
-        row1.addCell(new Phrase("Pet's Name:", label));
-        PdfPCell petVal = new PdfPCell(new Phrase(nullToEmpty(first.getPet()), value));
-        petVal.setBorder(Rectangle.BOTTOM);
-        petVal.setBorderWidth(0.5f);
-        petVal.setPaddingBottom(4);
-        row1.addCell(petVal);
-        row1.addCell(new Phrase("Date:", label));
-        PdfPCell dateVal = new PdfPCell(new Phrase(
+        row1.getDefaultCell().setPadding(1);
+        row1.setSpacingAfter(8);
+        row1.addCell(phraseCell("Pet's Name:", label, Rectangle.NO_BORDER));
+        row1.addCell(underlinedValueCell(nullToEmpty(first.getPet()), value));
+        row1.addCell(phraseCell("Date:", label, Rectangle.NO_BORDER));
+        row1.addCell(underlinedValueCell(
                 first.getDate() != null ? first.getDate().toString() : "", value));
-        dateVal.setBorder(Rectangle.BOTTOM);
-        dateVal.setBorderWidth(0.5f);
-        dateVal.setPaddingBottom(4);
-        row1.addCell(dateVal);
         document.add(row1);
 
-        PdfPTable row2 = new PdfPTable(new float[]{1.2f, 4.8f});
+        PdfPTable row2 = new PdfPTable(new float[]{1.15f, 4.65f});
         row2.setWidthPercentage(100);
         row2.getDefaultCell().setBorder(Rectangle.NO_BORDER);
-        row2.getDefaultCell().setPadding(2);
-        row2.setSpacingAfter(8);
-        row2.addCell(new Phrase("Owner's Name:", label));
-        PdfPCell ownerVal = new PdfPCell(new Phrase(nullToEmpty(first.getOwner()), value));
-        ownerVal.setBorder(Rectangle.BOTTOM);
-        ownerVal.setBorderWidth(0.5f);
-        ownerVal.setPaddingBottom(4);
-        row2.addCell(ownerVal);
+        row2.getDefaultCell().setPadding(1);
+        row2.setSpacingAfter(6);
+        row2.addCell(phraseCell("Owner's Name:", label, Rectangle.NO_BORDER));
+        row2.addCell(underlinedValueCell(nullToEmpty(first.getOwner()), value));
         document.add(row2);
 
         Pet petEntity = first.getPetEntity();
         if (petEntity != null && (petEntity.getLastVaccinationDate() != null
                 || stringHasText(petEntity.getLastVaccinationPlace())
                 || stringHasText(petEntity.getLastVaccinationVet()))) {
-            PdfPTable row3 = new PdfPTable(new float[]{1.2f, 4.8f});
+            PdfPTable row3 = new PdfPTable(new float[]{1.15f, 4.65f});
             row3.setWidthPercentage(100);
             row3.getDefaultCell().setBorder(Rectangle.NO_BORDER);
-            row3.getDefaultCell().setPadding(2);
-            row3.setSpacingAfter(8);
-            row3.addCell(new Phrase("Last vaccinated:", label));
-            String vaccInfo = formatLastVaccination(petEntity);
-            PdfPCell vaccVal = new PdfPCell(new Phrase(vaccInfo, value));
-            vaccVal.setBorder(Rectangle.BOTTOM);
-            vaccVal.setBorderWidth(0.5f);
-            vaccVal.setPaddingBottom(4);
-            row3.addCell(vaccVal);
+            row3.getDefaultCell().setPadding(1);
+            row3.setSpacingAfter(4);
+            row3.addCell(phraseCell("Last vaccinated:", label, Rectangle.NO_BORDER));
+            row3.addCell(underlinedValueCell(formatLastVaccination(petEntity), value));
             document.add(row3);
         }
-        document.add(Chunk.NEWLINE);
+    }
+
+    private static PdfPCell phraseCell(String text, Font font, int border) {
+        PdfPCell cell = new PdfPCell(new Phrase(text, font));
+        cell.setBorder(border);
+        cell.setPaddingTop(3);
+        cell.setPaddingBottom(3);
+        cell.setVerticalAlignment(Element.ALIGN_BOTTOM);
+        return cell;
+    }
+
+    private static PdfPCell underlinedValueCell(String text, Font font) {
+        PdfPCell cell = new PdfPCell(new Phrase(text != null ? text : "", font));
+        cell.setBorder(Rectangle.BOTTOM);
+        cell.setBorderColor(RX_NAVY);
+        cell.setBorderWidth(0.6f);
+        cell.setPaddingTop(3);
+        cell.setPaddingBottom(4);
+        cell.setPaddingLeft(2);
+        cell.setVerticalAlignment(Element.ALIGN_BOTTOM);
+        return cell;
     }
 
     private static String formatLastVaccination(Pet pet) {
@@ -231,26 +267,32 @@ public class PdfService {
         return s != null && !s.isBlank();
     }
 
-    private void addPrescriptionPadRxBody(Document document,
+    private void addPrescriptionPadRxBody(PdfWriter writer,
+                                          Document document,
+                                          Prescription first,
                                           List<Prescription> prescriptions,
+                                          Font clinicTitle,
+                                          Font contactLine,
+                                          Font fieldLabel,
+                                          Font fieldValue,
                                           Font rxSymbol,
-                                          Font medFont) throws DocumentException {
+                                          Font medNameFont,
+                                          Font medQtyFont,
+                                          Font medSigFont,
+                                          boolean useCircledBullets) throws DocumentException {
         // Stacked like the physical pad:
         //   Rx
-        //       Medicine …                    #
+        //       ①  Medicine …                    # qty
         //               Sig: …
-        final float medIndentPt = 36f;
-        final float sigIndentPt = 80f;
+        final float medIndentPt = 32f;
+        final float sigIndentPt = 72f;
+        final float pageBreakFloor = document.bottom() + 130f;
 
-        PdfPTable block = new PdfPTable(1);
-        block.setWidthPercentage(100);
-        block.getDefaultCell().setBorder(Rectangle.NO_BORDER);
-
-        PdfPCell rxCell = new PdfPCell(new Phrase("Rx", rxSymbol));
-        rxCell.setBorder(Rectangle.NO_BORDER);
-        rxCell.setPaddingTop(6);
-        rxCell.setPaddingBottom(10);
-        block.addCell(rxCell);
+        Paragraph rxHeading = new Paragraph("Rx", rxSymbol);
+        rxHeading.setSpacingBefore(10);
+        rxHeading.setSpacingAfter(12);
+        rxHeading.setLeading(44f);
+        document.add(rxHeading);
 
         int n = 1;
         for (Prescription rx : prescriptions) {
@@ -258,66 +300,113 @@ public class PdfService {
             if (!nullToEmpty(rx.getDosage()).isBlank()) {
                 drugLine = drugLine + " " + rx.getDosage().trim();
             }
+            if (drugLine.isBlank()) {
+                n++;
+                continue;
+            }
 
-            PdfPTable medRow = new PdfPTable(new float[]{5f, 0.55f});
+            // Continue on a new page with the same clinic letterhead when meds would clip.
+            if (writer.getVerticalPosition(true) < pageBreakFloor) {
+                document.newPage();
+                addPrescriptionPadHeader(document, clinicTitle, contactLine);
+                addPrescriptionPadPatientBlock(document, first, fieldLabel, fieldValue);
+                Paragraph contRx = new Paragraph("Rx", rxSymbol);
+                contRx.setSpacingBefore(8);
+                contRx.setSpacingAfter(10);
+                contRx.setLeading(44f);
+                document.add(contRx);
+            }
+
+            PdfPTable medRow = new PdfPTable(new float[]{5.2f, 0.9f});
             medRow.setWidthPercentage(100);
-            medRow.getDefaultCell().setBorder(Rectangle.NO_BORDER);
+            medRow.setSpacingBefore(2);
+            medRow.setKeepTogether(true);
 
-            PdfPCell nameCell = new PdfPCell(new Phrase(prescriptionBullet(n) + "  " + drugLine, medFont));
+            Phrase namePhrase = new Phrase();
+            String bullet = useCircledBullets ? prescriptionBullet(n) : (n + ".");
+            namePhrase.add(new Chunk(bullet + "  " + drugLine, medNameFont));
+            PdfPCell nameCell = new PdfPCell(namePhrase);
             nameCell.setBorder(Rectangle.NO_BORDER);
-            nameCell.setPaddingBottom(2);
+            nameCell.setPaddingLeft(medIndentPt);
+            nameCell.setPaddingBottom(3);
+            nameCell.setPaddingTop(2);
+            nameCell.setLeading(15f, 0f);
             medRow.addCell(nameCell);
 
             String qtyText = (rx.getDispenseQty() != null && rx.getDispenseQty() > 0)
                     ? "# " + rx.getDispenseQty() : "#";
-            PdfPCell qtyCell = new PdfPCell(new Phrase(qtyText, medFont));
+            PdfPCell qtyCell = new PdfPCell(new Phrase(qtyText, medQtyFont));
             qtyCell.setBorder(Rectangle.NO_BORDER);
             qtyCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
             qtyCell.setVerticalAlignment(Element.ALIGN_TOP);
+            qtyCell.setPaddingTop(2);
+            qtyCell.setPaddingBottom(3);
             medRow.addCell(qtyCell);
-
-            PdfPCell medCell = new PdfPCell();
-            medCell.setBorder(Rectangle.NO_BORDER);
-            medCell.setPaddingLeft(medIndentPt);
-            medCell.setPaddingBottom(4);
-            medCell.addElement(medRow);
-            block.addCell(medCell);
+            document.add(medRow);
 
             String sig = nullToEmpty(rx.getDirections());
-            PdfPCell sigCell = new PdfPCell(new Phrase("Sig: " + sig, medFont));
-            sigCell.setBorder(Rectangle.NO_BORDER);
-            sigCell.setPaddingLeft(sigIndentPt);
-            sigCell.setPaddingBottom(14);
-            block.addCell(sigCell);
+            Paragraph sigPara = new Paragraph();
+            sigPara.setIndentationLeft(sigIndentPt);
+            sigPara.setSpacingAfter(12);
+            sigPara.setLeading(14.5f);
+            sigPara.add(new Chunk("Sig: ", medSigFont));
+            sigPara.add(new Chunk(sig, medSigFont));
+            document.add(sigPara);
 
             n++;
         }
+    }
 
-        block.setSpacingAfter(16);
-        document.add(block);
+    /**
+     * Push signature/follow-up toward the lower part of the current page when space remains.
+     * Uses a fixed-height empty cell so we never overshoot into an accidental blank second page.
+     */
+    private static void pushPrescriptionFooterDown(PdfWriter writer, Document document, float footerReservePt)
+            throws DocumentException {
+        float y = writer.getVerticalPosition(true);
+        float usableBottom = document.bottom() + footerReservePt;
+        float room = y - usableBottom;
+        if (room <= 36f) {
+            return;
+        }
+        // Leave a small safety gap so the footer table still fits on this page.
+        float height = room - 12f;
+        if (height < 24f) {
+            return;
+        }
+        PdfPTable spacer = new PdfPTable(1);
+        spacer.setWidthPercentage(100);
+        PdfPCell cell = new PdfPCell(new Phrase("\u00a0"));
+        cell.setBorder(Rectangle.NO_BORDER);
+        cell.setFixedHeight(height);
+        spacer.addCell(cell);
+        document.add(spacer);
     }
 
     private void addPrescriptionPadFooter(Document document,
                                           Prescription first,
-                                          Font label,
-                                          Font value,
-                                          Font notesFont) throws DocumentException {
-        document.add(Chunk.NEWLINE);
-        document.add(Chunk.NEWLINE);
-
+                                          Font followUpFont,
+                                          Font vetDesignationFont) throws DocumentException {
         String followUp = formatFollowUp(first.getDaysSupply());
         PdfPTable foot = new PdfPTable(2);
         foot.setWidthPercentage(100);
-        foot.setWidths(new float[]{1.2f, 1f});
+        foot.setWidths(new float[]{1.25f, 1f});
+        foot.setKeepTogether(true);
         foot.getDefaultCell().setBorder(Rectangle.NO_BORDER);
 
         PdfPCell left = new PdfPCell();
         left.setBorder(Rectangle.NO_BORDER);
-        left.addElement(new Paragraph("Follow up: " + followUp, value));
+        left.setVerticalAlignment(Element.ALIGN_TOP);
+        left.setPaddingRight(12);
+        left.setPaddingTop(2);
+        Paragraph follow = new Paragraph("Follow up: " + followUp, followUpFont);
+        follow.setLeading(13f);
+        left.addElement(follow);
         String vetNotes = nullToEmpty(first.getVetNotes());
         if (!vetNotes.isBlank()) {
-            Paragraph notes = new Paragraph(vetNotes, notesFont);
-            notes.setSpacingBefore(8);
+            Paragraph notes = new Paragraph(vetNotes, followUpFont);
+            notes.setSpacingBefore(6);
+            notes.setLeading(12f);
             left.addElement(notes);
         }
         foot.addCell(left);
@@ -325,36 +414,32 @@ public class PdfService {
         PdfPCell right = new PdfPCell();
         right.setBorder(Rectangle.NO_BORDER);
         right.setHorizontalAlignment(Element.ALIGN_CENTER);
-        Paragraph line = new Paragraph("______________________________", value);
+        right.setVerticalAlignment(Element.ALIGN_TOP);
+        Paragraph line = new Paragraph("______________________________", vetDesignationFont);
         line.setAlignment(Element.ALIGN_CENTER);
         right.addElement(line);
         String prescriber = nullToEmpty(first.getPrescriber());
         if (!prescriber.isBlank()) {
-            Paragraph vetName = new Paragraph(prescriber, value);
+            Paragraph vetName = new Paragraph(prescriber, followUpFont);
             vetName.setAlignment(Element.ALIGN_CENTER);
             vetName.setSpacingBefore(4);
+            vetName.setLeading(12f);
             right.addElement(vetName);
         }
-        Paragraph vetLabel = new Paragraph("Veterinarian", label);
+        Paragraph vetLabel = new Paragraph("Veterinarian", vetDesignationFont);
         vetLabel.setAlignment(Element.ALIGN_CENTER);
         vetLabel.setSpacingBefore(2);
+        vetLabel.setLeading(12f);
         right.addElement(vetLabel);
         String licenseNo = nullToEmpty(first.getPrescriberLicenseNo());
         if (!licenseNo.isBlank()) {
-            Paragraph licenseLine = new Paragraph("Licensed No. " + licenseNo, value);
+            Paragraph licenseLine = new Paragraph("Licensed No. " + licenseNo, followUpFont);
             licenseLine.setAlignment(Element.ALIGN_CENTER);
             licenseLine.setSpacingBefore(2);
+            licenseLine.setLeading(12f);
             right.addElement(licenseLine);
         }
         foot.addCell(right);
-
-        PdfPCell pageCell = new PdfPCell(new Paragraph("Page 1 of 1", value));
-        pageCell.setColspan(2);
-        pageCell.setBorder(Rectangle.NO_BORDER);
-        pageCell.setHorizontalAlignment(Element.ALIGN_CENTER);
-        pageCell.setPaddingTop(10f);
-        foot.addCell(pageCell);
-
         document.add(foot);
     }
     
@@ -363,60 +448,24 @@ public class PdfService {
      *
      * @param centeredBanner optional title below the divider; pass {@code null} to omit
      */
+    /** Prefer {@link PdfLayout#addHeader} + {@link PdfLayout#addDocumentTitle} for new report builders. */
     private void addReportHeader(Document document, Font header, Font sub, String centeredBanner) throws DocumentException {
-        PdfPTable top = new PdfPTable(2);
-        top.setWidthPercentage(100);
-        top.setWidths(new float[]{1, 4});
-        top.getDefaultCell().setBorder(Rectangle.NO_BORDER);
-        top.setSpacingAfter(6);
-
-        PdfPCell logoCell = new PdfPCell();
-        logoCell.setBorder(Rectangle.NO_BORDER);
-        logoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        Image logo = tryLoadClinicLogo();
-        if (logo != null) {
-            logo.scaleToFit(54, 54);
-            logoCell.addElement(logo);
-        } else if (sub.getBaseFont() != null) {
-            logoCell.addElement(new Phrase("\ud83d\udc3e", new Font(sub.getBaseFont(), 22, Font.NORMAL, CLINIC_BLUE)));
-        }
-        top.addCell(logoCell);
-
-        PdfPCell textCell = new PdfPCell();
-        textCell.setBorder(Rectangle.NO_BORDER);
-        textCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        Paragraph clinic = new Paragraph("Bayport Veterinary Clinic", header);
-        clinic.setSpacingAfter(3);
-        textCell.addElement(clinic);
-        textCell.addElement(new Paragraph("322 Quirino Avenue, Brgy. Don Galo, Parañaque City  •  0968 633 2940", sub));
-        textCell.addElement(new Paragraph("Generated: " + TS.format(LocalDateTime.now()), sub));
-        top.addCell(textCell);
-        document.add(top);
-
-        LineSeparator divider = new LineSeparator(1.2f, 100f, CLINIC_BLUE, Element.ALIGN_CENTER, 0);
-        document.add(divider);
-        document.add(Chunk.NEWLINE);
-
+        PdfReportTheme theme = PdfReportTheme.create();
+        PdfLayout.addHeader(document, theme);
         if (centeredBanner != null && !centeredBanner.isBlank()) {
-            Paragraph ban = new Paragraph(centeredBanner, header);
-            ban.setAlignment(Element.ALIGN_CENTER);
-            ban.setSpacingAfter(10);
-            document.add(ban);
+            PdfLayout.addDocumentTitle(document, theme, centeredBanner.toUpperCase());
         }
     }
 
     private static PdfPCell summaryTableHeaderCell(String text, Font font) {
-        PdfPCell c = new PdfPCell(new Phrase(text, font));
-        c.setBackgroundColor(SOFT_BLUE);
-        c.setPadding(7);
-        c.setBorderColor(CLINIC_BLUE);
-        return c;
+        return PdfLayout.headerCell(text, font != null ? font : PdfReportTheme.create().tableHeader, Element.ALIGN_LEFT);
     }
 
     /** Loads the clinic seal from the backend JAR only (never a random file on disk). */
     private Image tryLoadClinicLogo() {
         String[] classpathCandidates = {
                 "/assets/logo.png",
+                "/assets/logotrans.png",
                 "/static/assets/logo.png",
                 "/logo.png"
         };
@@ -447,6 +496,44 @@ public class PdfService {
     }
 
     /**
+     * Optional Unicode-capable font so circled medicine indices render in the Rx PDF.
+     * Falls back to null (caller uses Helvetica + "1." numbering).
+     */
+    private static BaseFont tryLoadRxUnicodeFont() {
+        String[] candidates = {
+                "/fonts/DejaVuSans.ttf",
+                "/fonts/NotoSans-Regular.ttf",
+                "C:/Windows/Fonts/arialuni.ttf",
+                "C:/Windows/Fonts/ARIALUNI.TTF",
+                "/Library/Fonts/Arial Unicode.ttf",
+                "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"
+        };
+        for (String candidate : candidates) {
+            try {
+                if (candidate.startsWith("/fonts/")) {
+                    try (InputStream in = PdfService.class.getResourceAsStream(candidate)) {
+                        if (in == null) continue;
+                        byte[] bytes = in.readAllBytes();
+                        return BaseFont.createFont(
+                                candidate.substring(candidate.lastIndexOf('/') + 1),
+                                BaseFont.IDENTITY_H,
+                                BaseFont.EMBEDDED,
+                                true,
+                                bytes,
+                                null);
+                    }
+                }
+                java.io.File file = new java.io.File(candidate);
+                if (!file.isFile()) continue;
+                return BaseFont.createFont(file.getAbsolutePath(), BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
+            } catch (Exception ignored) {
+                // try next candidate
+            }
+        }
+        return null;
+    }
+
+    /**
      * Builds a printable summary PDF for the given report summary. Adds a footer
      * with "Prepared by: <name>" and "Page X of Y" on each page.
      */
@@ -454,154 +541,107 @@ public class PdfService {
         String prepared = (preparedBy == null || preparedBy.isBlank()) ? "Admin" : preparedBy;
 
         try {
-            Document document = new Document(PageSize.A4, 72, 72, 72, 72);
+            PdfReportTheme theme = PdfReportTheme.create();
+            Document document = PdfLayout.createPortraitDocument();
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            PdfWriter writer = PdfWriter.getInstance(document, baos);
-            writer.setPageEvent(new SummaryFooterEvent(prepared));
+            PdfLayout.openWriter(document, baos, prepared, theme);
 
             document.open();
             document.addTitle("Clinic Summary");
 
-            BaseFont base;
-            try {
-                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
-            } catch (Exception e) {
-                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.EMBEDDED);
-            }
-
-            Font header = new Font(base, 17, Font.BOLD, CLINIC_BLUE);
-            Font sub = new Font(base, 10, Font.NORMAL, Color.DARK_GRAY);
-            Font label = new Font(base, 11, Font.BOLD, CLINIC_BLUE);
-            Font value = new Font(base, 11, Font.NORMAL, Color.BLACK);
-            Font section = new Font(base, 12, Font.BOLD, CLINIC_BLUE);
-
-            addReportHeader(document, header, sub, "Financial & operations report");
+            PdfLayout.addHeader(document, theme);
+            PdfLayout.addDocumentTitle(document, theme, "BILLING & FINANCIAL REPORT");
 
             String period = summary.period != null ? summary.period : "day";
             String from = summary.from != null ? summary.from : "";
             String to = summary.to != null ? summary.to : "";
-            Paragraph periodLabel = new Paragraph(String.format("Period: %s", period.toUpperCase()), label);
-            periodLabel.setSpacingAfter(3);
-            document.add(periodLabel);
+            Map<String, String> meta = new LinkedHashMap<>();
+            meta.put("Type", "Financial & operations");
+            meta.put("Period", period.toUpperCase());
+            meta.put("From", from);
+            meta.put("To", to);
+            PdfLayout.addMetadata(document, theme, PdfLayout.metadataWithGenerated(meta));
 
-            Paragraph dateRange = new Paragraph(String.format("From: %s  To: %s", from, to), value);
-            dateRange.setSpacingAfter(12);
-            document.add(dateRange);
-
-            Paragraph finTitle = new Paragraph("Financial Summary", section);
-            finTitle.setSpacingAfter(6);
-            document.add(finTitle);
-
-            PdfPTable fin = new PdfPTable(2);
-            fin.setWidthPercentage(100);
-            fin.setWidths(new float[]{1.35f, 1f});
-            fin.setSpacingAfter(10);
+            PdfLayout.addSectionHeading(document, theme, "Financial Summary");
+            PdfColumn[] finCols = {
+                    new PdfColumn("Metric", 55),
+                    new PdfColumn("Value", 45, PdfColumn.Align.RIGHT)
+            };
+            PdfPTable fin = PdfLayout.createTable(theme, finCols);
             BigDecimal posTotal = summary.posSales != null ? summary.posSales : BigDecimal.ZERO;
-            addRow(fin, "Collected Revenue", MoneyUtils.formatPeso(posTotal), label, value);
-            addRow(fin, "Pending Payments", MoneyUtils.formatPeso(summary.pendingBilling), label, value);
             int txCount = summary.dailyPos == null ? 0 : summary.dailyPos.stream()
                     .mapToInt(d -> d != null ? d.transactions : 0)
                     .sum();
-            addRow(fin, "Total Transactions", String.valueOf(txCount), label, value);
-            addRow(fin, "Voided Amount", MoneyUtils.formatPeso(summary.voidedAmount), label, value);
+            PdfLayout.addBodyRow(fin, theme, finCols, "Collected Revenue", MoneyUtils.formatPeso(posTotal));
+            PdfLayout.addBodyRow(fin, theme, finCols, "Pending Payments", MoneyUtils.formatPeso(summary.pendingBilling));
+            PdfLayout.addBodyRow(fin, theme, finCols, "Total Transactions", String.valueOf(txCount));
+            PdfLayout.addBodyRow(fin, theme, finCols, "Voided Amount", MoneyUtils.formatPeso(summary.voidedAmount));
             document.add(fin);
 
-            Paragraph payTitle = new Paragraph("Sales by Payment Method", section);
-            payTitle.setSpacingBefore(4);
-            payTitle.setSpacingAfter(6);
-            document.add(payTitle);
-
+            PdfLayout.addSectionHeading(document, theme, "Sales by Payment Method");
             BigDecimal payDenom = summary.posCash.add(summary.posCard).add(summary.posOtherPayment);
-            PdfPTable pay = new PdfPTable(3);
-            pay.setWidthPercentage(100);
-            pay.setWidths(new float[]{1f, 1f, 1f});
-            pay.setSpacingAfter(10);
-            pay.addCell(summaryTableHeaderCell("Method", label));
-            pay.addCell(summaryTableHeaderCell("Amount", label));
-            pay.addCell(summaryTableHeaderCell("% of mix", label));
-            addPaymentRow(pay, value, "Cash", summary.posCash, payDenom);
-            addPaymentRow(pay, value, "Card", summary.posCard, payDenom);
-            addPaymentRow(pay, value, "Other", summary.posOtherPayment, payDenom);
+            PdfColumn[] payCols = {
+                    new PdfColumn("Method", 34),
+                    new PdfColumn("Amount", 33, PdfColumn.Align.RIGHT),
+                    new PdfColumn("% of mix", 33, PdfColumn.Align.RIGHT)
+            };
+            PdfPTable pay = PdfLayout.createTable(theme, payCols);
+            addPaymentRow(pay, theme, payCols, "Cash", summary.posCash, payDenom);
+            addPaymentRow(pay, theme, payCols, "Card", summary.posCard, payDenom);
+            addPaymentRow(pay, theme, payCols, "Other", summary.posOtherPayment, payDenom);
             document.add(pay);
 
-            Paragraph dailyTitle = new Paragraph("Daily Financial Summary", section);
-            dailyTitle.setSpacingBefore(4);
-            dailyTitle.setSpacingAfter(6);
-            document.add(dailyTitle);
-
+            PdfLayout.addSectionHeading(document, theme, "Daily Financial Summary");
             if (summary.dailyPos == null || summary.dailyPos.isEmpty()) {
-                document.add(new Paragraph("No POS transactions in this period.", value));
+                PdfLayout.addEmptyNotice(document, theme, "No POS transactions in this period.");
             } else {
-                PdfPTable daily = new PdfPTable(3);
-                daily.setWidthPercentage(100);
-                daily.setWidths(new float[]{1f, 0.7f, 1f});
-                daily.setHeaderRows(1);
-                daily.setSpacingAfter(10);
-                daily.addCell(summaryTableHeaderCell("Date", label));
-                daily.addCell(summaryTableHeaderCell("Txns", label));
-                daily.addCell(summaryTableHeaderCell("Total", label));
+                PdfColumn[] dailyCols = {
+                        new PdfColumn("Date", 40),
+                        new PdfColumn("Txns", 20, PdfColumn.Align.RIGHT),
+                        new PdfColumn("Total", 40, PdfColumn.Align.RIGHT)
+                };
+                PdfPTable daily = PdfLayout.createTable(theme, dailyCols);
                 for (ReportDailyPosRow d : summary.dailyPos) {
-                    daily.addCell(paddedPhraseCell(nullToEmpty(d.date), value));
-                    daily.addCell(paddedPhraseCell(String.valueOf(d.transactions), value));
-                    daily.addCell(paddedPhraseCell(MoneyUtils.formatPeso(d.total), value));
+                    PdfLayout.addBodyRow(daily, theme, dailyCols,
+                            nullToEmpty(d.date),
+                            String.valueOf(d.transactions),
+                            MoneyUtils.formatPeso(d.total));
                 }
                 document.add(daily);
             }
 
-            Paragraph metricsTitle = new Paragraph("Clinical & operations metrics", section);
-            metricsTitle.setSpacingBefore(6);
-            metricsTitle.setSpacingAfter(8);
-            document.add(metricsTitle);
-
-            PdfPTable metrics = new PdfPTable(2);
-            metrics.setWidthPercentage(100);
-            metrics.setWidths(new float[]{1, 1});
-            metrics.setSpacingAfter(10);
-            addRow(metrics, "Appointments completed", String.valueOf(summary.appointmentsDone), label, value);
-            addRow(metrics, "Prescriptions dispensed", String.valueOf(summary.prescriptionsDispensed), label, value);
-            addRow(metrics, "New patients registered", String.valueOf(summary.petsAdded), label, value);
-            addRow(metrics, "POS procedures (line revenue)", MoneyUtils.formatPeso(summary.posProcedureRevenue), label, value);
-            addRow(metrics, "POS products (line revenue)", MoneyUtils.formatPeso(summary.posProductRevenue), label, value);
+            PdfLayout.addSectionHeading(document, theme, "Clinical & Operations Metrics");
+            PdfColumn[] metricCols = {
+                    new PdfColumn("Metric", 60),
+                    new PdfColumn("Value", 40, PdfColumn.Align.RIGHT)
+            };
+            PdfPTable metrics = PdfLayout.createTable(theme, metricCols);
+            PdfLayout.addBodyRow(metrics, theme, metricCols, "Appointments completed", String.valueOf(summary.appointmentsDone));
+            PdfLayout.addBodyRow(metrics, theme, metricCols, "Prescriptions dispensed", String.valueOf(summary.prescriptionsDispensed));
+            PdfLayout.addBodyRow(metrics, theme, metricCols, "New patients registered", String.valueOf(summary.petsAdded));
+            PdfLayout.addBodyRow(metrics, theme, metricCols, "POS procedures (line revenue)", MoneyUtils.formatPeso(summary.posProcedureRevenue));
+            PdfLayout.addBodyRow(metrics, theme, metricCols, "POS products (line revenue)", MoneyUtils.formatPeso(summary.posProductRevenue));
             document.add(metrics);
 
-            document.add(Chunk.NEWLINE);
-
-            addPosSaleLinesSection(document, label, value, "Procedure line items (POS)",
+            addPosSaleLinesSection(document, theme, "Procedure Line Items (POS)",
                     summary.posProcedureLines, summary.posProcedureRevenue);
-            addPosSaleLinesSection(document, label, value, "Product line items (POS)",
+            addPosSaleLinesSection(document, theme, "Product Line Items (POS)",
                     summary.posProductLines, summary.posProductRevenue);
 
             if (summary.newPatients != null && !summary.newPatients.isEmpty()) {
-                Paragraph newPatientsTitle = new Paragraph("New patients", label);
-                newPatientsTitle.setSpacingBefore(10);
-                newPatientsTitle.setSpacingAfter(8);
-                document.add(newPatientsTitle);
-
-                PdfPTable newPatientsTable = new PdfPTable(3);
-                newPatientsTable.setWidthPercentage(100);
-                newPatientsTable.setWidths(new float[]{1.5f, 2f, 2f});
-                newPatientsTable.setSpacingBefore(5);
-                newPatientsTable.setSpacingAfter(10);
-                newPatientsTable.setHeaderRows(1);
-
-                newPatientsTable.addCell(summaryTableHeaderCell("Date added", label));
-                newPatientsTable.addCell(summaryTableHeaderCell("Pet name", label));
-                newPatientsTable.addCell(summaryTableHeaderCell("Owner", label));
-
+                PdfLayout.addSectionHeading(document, theme, "New Patients");
+                PdfColumn[] npCols = {
+                        new PdfColumn("Date added", 28),
+                        new PdfColumn("Pet name", 36),
+                        new PdfColumn("Owner", 36)
+                };
+                PdfPTable newPatientsTable = PdfLayout.createTable(theme, npCols);
                 for (ReportNewPatient np : summary.newPatients) {
-                    PdfPCell dateCell = new PdfPCell(new Phrase(nullToEmpty(np.addedAt), value));
-                    dateCell.setPadding(6);
-                    newPatientsTable.addCell(dateCell);
-
-                    PdfPCell petCell = new PdfPCell(new Phrase(nullToEmpty(np.petName), value));
-                    petCell.setPadding(6);
-                    newPatientsTable.addCell(petCell);
-
-                    PdfPCell ownerCell = new PdfPCell(new Phrase(nullToEmpty(np.ownerName), value));
-                    ownerCell.setPadding(6);
-                    newPatientsTable.addCell(ownerCell);
+                    PdfLayout.addBodyRow(newPatientsTable, theme, npCols,
+                            nullToEmpty(np.addedAt),
+                            nullToEmpty(np.petName),
+                            nullToEmpty(np.ownerName));
                 }
-
                 document.add(newPatientsTable);
             }
 
@@ -616,49 +656,31 @@ public class PdfService {
      * Printable inventory list (products or services) for export from the inventory module.
      */
     public byte[] buildInventoryPdf(List<InventoryItem> items, String tabType, String searchFilter, String preparedBy) {
-        String prepared = (preparedBy == null || preparedBy.isBlank()) ? "Staff" : preparedBy;
+        String prepared = (preparedBy == null || preparedBy.isBlank()) ? "Front Office" : preparedBy;
         boolean services = "services".equalsIgnoreCase(tabType);
         List<InventoryItem> rows = items != null ? items : List.of();
 
         try {
+            PdfReportTheme theme = PdfReportTheme.create();
             Document document = services
-                    ? new Document(PageSize.A4, 72, 72, 72, 56)
-                    : new Document(PageSize.A4.rotate(), 48, 48, 48, 56);
+                    ? PdfLayout.createPortraitDocument()
+                    : PdfLayout.createLandscapeDocument();
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            PdfWriter writer = PdfWriter.getInstance(document, baos);
-            writer.setPageEvent(new SummaryFooterEvent(prepared));
+            PdfLayout.openWriter(document, baos, prepared, theme);
 
             document.open();
             document.addTitle("Inventory Export");
 
-            BaseFont base;
-            try {
-                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
-            } catch (Exception e) {
-                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.EMBEDDED);
-            }
+            String typeLabel = services ? "Services" : "Products";
+            PdfLayout.addHeader(document, theme);
+            PdfLayout.addDocumentTitle(document, theme, "INVENTORY — " + typeLabel.toUpperCase());
 
-            Font header = new Font(base, 17, Font.BOLD, CLINIC_BLUE);
-            Font sub = new Font(base, 10, Font.NORMAL, Color.DARK_GRAY);
-            Font label = new Font(base, 11, Font.BOLD, CLINIC_BLUE);
-            Font value = new Font(base, 10, Font.NORMAL, Color.BLACK);
-            Font section = new Font(base, 12, Font.BOLD, CLINIC_BLUE);
-
-            String banner = services ? "Inventory — services" : "Inventory — products";
-            addReportHeader(document, header, sub, banner);
-
-            Paragraph typeLine = new Paragraph("Type: " + (services ? "Services" : "Products"), label);
-            typeLine.setSpacingAfter(3);
-            document.add(typeLine);
-
+            Map<String, String> meta = new LinkedHashMap<>();
+            meta.put("Type", typeLabel);
+            meta.put("Items Listed", String.valueOf(rows.size()));
             if (searchFilter != null && !searchFilter.isBlank()) {
-                Paragraph searchLine = new Paragraph("Search filter: " + searchFilter.trim(), value);
-                searchLine.setSpacingAfter(8);
-                document.add(searchLine);
-            } else {
-                document.add(Chunk.NEWLINE);
+                meta.put("Search Filter", searchFilter.trim());
             }
-
             if (!services) {
                 int low = 0;
                 int out = 0;
@@ -677,71 +699,59 @@ public class PdfService {
                         low++;
                     }
                 }
-
-                PdfPTable snapshot = new PdfPTable(2);
-                snapshot.setWidthPercentage(42);
-                snapshot.setHorizontalAlignment(Element.ALIGN_LEFT);
-                snapshot.setWidths(new float[]{1.2f, 1f});
-                snapshot.setSpacingAfter(12);
-                addRow(snapshot, "Items listed", String.valueOf(rows.size()), label, value);
-                addRow(snapshot, "Total stock value", MoneyUtils.formatPeso(stockValue), label, value);
-                addRow(snapshot, "Low stock", String.valueOf(low), label, value);
-                addRow(snapshot, "Out of stock", String.valueOf(out), label, value);
-                document.add(snapshot);
-            } else {
-                Paragraph countLine = new Paragraph("Items listed: " + rows.size(), value);
-                countLine.setSpacingAfter(12);
-                document.add(countLine);
+                meta.put("Total Stock Value", MoneyUtils.formatPeso(stockValue));
+                meta.put("Low Stock", String.valueOf(low));
+                meta.put("Out of Stock", String.valueOf(out));
             }
+            PdfLayout.addMetadata(document, theme, PdfLayout.metadataWithGenerated(meta));
 
-            Paragraph tableTitle = new Paragraph(services ? "Service catalog" : "Product stock", section);
-            tableTitle.setSpacingAfter(6);
-            document.add(tableTitle);
+            PdfLayout.addSectionHeading(document, theme, services ? "Service Catalog" : "Product Stock");
 
             if (rows.isEmpty()) {
-                document.add(new Paragraph("No items match the current export filters.", value));
+                PdfLayout.addEmptyNotice(document, theme, "No items match the current export filters.");
             } else if (services) {
-                PdfPTable table = new PdfPTable(4);
-                table.setWidthPercentage(100);
-                table.setWidths(new float[]{1.1f, 2.2f, 1.2f, 0.9f});
-                table.setHeaderRows(1);
-                table.addCell(summaryTableHeaderCell("SKU", label));
-                table.addCell(summaryTableHeaderCell("Name", label));
-                table.addCell(summaryTableHeaderCell("Category", label));
-                table.addCell(summaryTableHeaderCell("Unit price", label));
+                // Spec widths: SKU 20%, Name 41%, Category 23%, Unit Price 16%
+                PdfColumn[] cols = {
+                        new PdfColumn("SKU", 20),
+                        new PdfColumn("Name", 41),
+                        new PdfColumn("Category", 23),
+                        new PdfColumn("Unit Price", 16, PdfColumn.Align.RIGHT)
+                };
+                PdfPTable table = PdfLayout.createTable(theme, cols);
                 for (InventoryItem item : rows) {
-                    table.addCell(paddedPhraseCell(nullToEmpty(item.getSku()), value));
-                    table.addCell(paddedPhraseCell(nullToEmpty(item.getName()), value));
-                    table.addCell(paddedPhraseCell(nullToEmpty(item.getCategory()), value));
-                    table.addCell(paddedPhraseCell(MoneyUtils.formatPeso(item.getUnitPrice()), value));
+                    PdfLayout.addBodyRow(table, theme, cols,
+                            nullToEmpty(item.getSku()),
+                            nullToEmpty(item.getName()),
+                            nullToEmpty(item.getCategory()),
+                            MoneyUtils.formatPeso(item.getUnitPrice()));
                 }
                 document.add(table);
             } else {
-                PdfPTable table = new PdfPTable(8);
-                table.setWidthPercentage(100);
-                table.setWidths(new float[]{1f, 2f, 1f, 0.55f, 0.65f, 0.75f, 0.85f, 0.9f});
-                table.setHeaderRows(1);
-                table.addCell(summaryTableHeaderCell("SKU", label));
-                table.addCell(summaryTableHeaderCell("Name", label));
-                table.addCell(summaryTableHeaderCell("Category", label));
-                table.addCell(summaryTableHeaderCell("Qty", label));
-                table.addCell(summaryTableHeaderCell("Reorder", label));
-                table.addCell(summaryTableHeaderCell("Unit price", label));
-                table.addCell(summaryTableHeaderCell("Stock value", label));
-                table.addCell(summaryTableHeaderCell("Status", label));
+                PdfColumn[] cols = {
+                        new PdfColumn("SKU", 12),
+                        new PdfColumn("Name", 24),
+                        new PdfColumn("Category", 14),
+                        new PdfColumn("Qty", 7, PdfColumn.Align.RIGHT),
+                        new PdfColumn("Reorder", 8, PdfColumn.Align.RIGHT),
+                        new PdfColumn("Unit Price", 12, PdfColumn.Align.RIGHT),
+                        new PdfColumn("Stock Value", 13, PdfColumn.Align.RIGHT),
+                        new PdfColumn("Status", 10)
+                };
+                PdfPTable table = PdfLayout.createTable(theme, cols);
                 for (InventoryItem item : rows) {
                     int qty = item.getQuantity() != null ? item.getQuantity() : 0;
                     int reorder = item.getReorderLevel() != null ? item.getReorderLevel() : 0;
                     BigDecimal price = item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO;
                     BigDecimal lineValue = price.multiply(BigDecimal.valueOf(qty));
-                    table.addCell(paddedPhraseCell(nullToEmpty(item.getSku()), value));
-                    table.addCell(paddedPhraseCell(nullToEmpty(item.getName()), value));
-                    table.addCell(paddedPhraseCell(nullToEmpty(item.getCategory()), value));
-                    table.addCell(paddedPhraseCell(String.valueOf(qty), value));
-                    table.addCell(paddedPhraseCell(reorder > 0 ? String.valueOf(reorder) : "—", value));
-                    table.addCell(paddedPhraseCell(MoneyUtils.formatPeso(price), value));
-                    table.addCell(paddedPhraseCell(MoneyUtils.formatPeso(lineValue), value));
-                    table.addCell(paddedPhraseCell(inventoryStockStatus(qty, reorder), value));
+                    PdfLayout.addBodyRow(table, theme, cols,
+                            nullToEmpty(item.getSku()),
+                            nullToEmpty(item.getName()),
+                            nullToEmpty(item.getCategory()),
+                            String.valueOf(qty),
+                            reorder > 0 ? String.valueOf(reorder) : "—",
+                            MoneyUtils.formatPeso(price),
+                            MoneyUtils.formatPeso(lineValue),
+                            inventoryStockStatus(qty, reorder));
                 }
                 document.add(table);
             }
@@ -767,7 +777,8 @@ public class PdfService {
         return "In stock";
     }
 
-    private void addPaymentRow(PdfPTable table, Font value, String method, BigDecimal amt, BigDecimal denom) {
+    private void addPaymentRow(PdfPTable table, PdfReportTheme theme, PdfColumn[] cols,
+                               String method, BigDecimal amt, BigDecimal denom) {
         BigDecimal a = amt != null ? amt : BigDecimal.ZERO;
         String pctStr;
         if (denom == null || denom.signum() == 0) {
@@ -776,9 +787,7 @@ public class PdfService {
             BigDecimal pct = a.multiply(BigDecimal.valueOf(100)).divide(denom, 1, RoundingMode.HALF_UP);
             pctStr = pct.stripTrailingZeros().toPlainString() + "%";
         }
-        table.addCell(paddedPhraseCell(method, value));
-        table.addCell(paddedPhraseCell(MoneyUtils.formatPeso(a), value));
-        table.addCell(paddedPhraseCell(pctStr, value));
+        PdfLayout.addBodyRow(table, theme, cols, method, MoneyUtils.formatPeso(a), pctStr);
     }
 
     private void addRow(PdfPTable table, String key, String val, Font label, Font value) {
@@ -801,56 +810,54 @@ public class PdfService {
         return v == null ? "" : v;
     }
 
-    private void addPosSaleLinesSection(Document document, Font label, Font value, String title,
+    private void addPosSaleLinesSection(Document document, PdfReportTheme theme, String title,
                                         List<ReportSummary.PosSaleLineRow> rows,
                                         BigDecimal subtotal) throws DocumentException {
-        Paragraph sectionTitle = new Paragraph(title, label);
-        sectionTitle.setSpacingBefore(10);
-        sectionTitle.setSpacingAfter(8);
-        document.add(sectionTitle);
-
+        PdfLayout.addSectionHeading(document, theme, title);
         BigDecimal st = subtotal != null ? subtotal : BigDecimal.ZERO;
 
         if (rows == null || rows.isEmpty()) {
-            document.add(new Paragraph("No line items in this period.", value));
-            Paragraph sub = new Paragraph("Subtotal: " + MoneyUtils.formatPeso(st), label);
-            sub.setSpacingAfter(10);
+            PdfLayout.addEmptyNotice(document, theme, "No line items in this period.");
+            Paragraph sub = new Paragraph();
+            sub.add(new Chunk("Subtotal: ", theme.metaLabel));
+            sub.add(new Chunk(MoneyUtils.formatPeso(st), theme.important));
+            sub.setSpacingBefore(4f);
+            sub.setSpacingAfter(6f);
             document.add(sub);
             return;
         }
 
-        PdfPTable table = new PdfPTable(7);
-        table.setWidthPercentage(100);
-        table.setWidths(new float[]{1.4f, 1.2f, 2f, 1f, 0.7f, 1f, 1.1f});
-        table.setSpacingBefore(5);
-        table.setSpacingAfter(8);
-        table.setHeaderRows(1);
-
-        String[] headers = {"Date", "Pet", "Item", "SKU", "Qty", "Unit", "Line"};
-        for (String h : headers) {
-            table.addCell(summaryTableHeaderCell(h, label));
-        }
-
+        PdfColumn[] cols = {
+                new PdfColumn("Date", 14),
+                new PdfColumn("Pet", 14),
+                new PdfColumn("Item", 24),
+                new PdfColumn("SKU", 12),
+                new PdfColumn("Qty", 8, PdfColumn.Align.RIGHT),
+                new PdfColumn("Unit", 14, PdfColumn.Align.RIGHT),
+                new PdfColumn("Line", 14, PdfColumn.Align.RIGHT)
+        };
+        PdfPTable table = PdfLayout.createTable(theme, cols);
         for (ReportSummary.PosSaleLineRow r : rows) {
-            table.addCell(paddedPhraseCell(nullToEmpty(r.date), value));
-            table.addCell(paddedPhraseCell(nullToEmpty(r.petName), value));
-            table.addCell(paddedPhraseCell(nullToEmpty(r.itemName), value));
-            table.addCell(paddedPhraseCell(nullToEmpty(r.sku), value));
-            table.addCell(paddedPhraseCell(String.valueOf(r.quantity), value));
-            table.addCell(paddedPhraseCell(MoneyUtils.formatPeso(r.unitPrice), value));
-            table.addCell(paddedPhraseCell(MoneyUtils.formatPeso(r.lineTotal), value));
+            PdfLayout.addBodyRow(table, theme, cols,
+                    nullToEmpty(r.date),
+                    nullToEmpty(r.petName),
+                    nullToEmpty(r.itemName),
+                    nullToEmpty(r.sku),
+                    String.valueOf(r.quantity),
+                    MoneyUtils.formatPeso(r.unitPrice),
+                    MoneyUtils.formatPeso(r.lineTotal));
         }
-
         document.add(table);
-        Paragraph sub = new Paragraph("Subtotal: " + MoneyUtils.formatPeso(st), label);
-        sub.setSpacingAfter(10);
+        Paragraph sub = new Paragraph();
+        sub.add(new Chunk("Subtotal: ", theme.metaLabel));
+        sub.add(new Chunk(MoneyUtils.formatPeso(st), theme.important));
+        sub.setSpacingBefore(4f);
+        sub.setSpacingAfter(6f);
         document.add(sub);
     }
 
     private static PdfPCell paddedPhraseCell(String text, Font font) {
-        PdfPCell c = new PdfPCell(new Phrase(text, font));
-        c.setPadding(6);
-        return c;
+        return PdfLayout.bodyCell(text, font, Element.ALIGN_LEFT, false);
     }
 
     /**
@@ -877,48 +884,31 @@ public class PdfService {
 
         @Override
         public void onEndPage(PdfWriter writer, Document document) {
+            if (baseFont == null) return;
             int pageNumber = writer.getCurrentPageNumber();
-            Phrase footer = new Phrase(String.format("%d of ", pageNumber));
-            float x = (document.left() + document.right()) / 2;
-            float y = document.bottom() - 10;
-            ColumnText.showTextAligned(
-                    writer.getDirectContent(),
-                    Element.ALIGN_CENTER,
-                    footer,
-                    x, y, 0
-            );
-
-            PdfContentByte canvas = writer.getDirectContent();
-            canvas.addTemplate(total, x + 20, y);
+            float x = (document.left() + document.right()) / 2f;
+            float y = Math.max(12f, document.bottom() - 12f);
+            Phrase label = new Phrase("Page " + pageNumber + " of ", new Font(baseFont, 9, Font.NORMAL, RX_INK));
+            ColumnText.showTextAligned(writer.getDirectContent(), Element.ALIGN_RIGHT, label, x + 6f, y, 0);
+            writer.getDirectContent().addTemplate(total, x + 8f, y);
         }
 
         @Override
         public void onCloseDocument(PdfWriter writer, Document document) {
             try {
-                // Get the actual final page number after document is closed
-                int totalPages = writer.getCurrentPageNumber() - 1; // Subtract 1 because page numbers are 1-indexed
-                if (totalPages < 1) totalPages = 1; // Ensure at least 1 page
-                
+                int totalPages = Math.max(1, writer.getPageNumber() - 1);
                 total.beginText();
                 if (baseFont != null) {
-                    total.setFontAndSize(baseFont, 10);
+                    total.setFontAndSize(baseFont, 9);
+                    total.setColorFill(RX_INK);
                 } else {
                     BaseFont font = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.EMBEDDED);
-                    total.setFontAndSize(font, 10);
+                    total.setFontAndSize(font, 9);
                 }
                 total.showText(String.valueOf(totalPages));
                 total.endText();
-            } catch (Exception e) {
-                // If error, try to write at least something
-                try {
-                    total.beginText();
-                    BaseFont font = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.EMBEDDED);
-                    total.setFontAndSize(font, 10);
-                    total.showText(String.valueOf(writer.getCurrentPageNumber() - 1));
-                    total.endText();
-                } catch (Exception ignored) {
-                    // swallow
-                }
+            } catch (Exception ignored) {
+                // swallow — page number is non-critical
             }
         }
     }
@@ -1021,35 +1011,25 @@ public class PdfService {
         }
         
         try {
-            Document document = new Document(PageSize.A4, 72, 72, 72, 72);
+            PdfReportTheme theme = PdfReportTheme.create();
+            Document document = PdfLayout.createPortraitDocument();
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            PdfWriter writer = PdfWriter.getInstance(document, baos);
-            writer.setPageEvent(new PetProfileFooterEvent());
+            PdfLayout.openWriter(document, baos, "Front Office", theme);
             
             document.open();
             document.addTitle("Pet Profile");
+
+            Font label = theme.metaLabel;
+            Font value = theme.metaValue;
             
-            BaseFont base;
-            try {
-                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
-            } catch (Exception e) {
-                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.EMBEDDED);
-            }
-            
-            Font header = new Font(base, 17, Font.BOLD, CLINIC_BLUE);
-            Font sub = new Font(base, 10, Font.NORMAL, Color.DARK_GRAY);
-            Font label = new Font(base, 11, Font.BOLD, CLINIC_BLUE);
-            Font value = new Font(base, 11, Font.NORMAL, Color.BLACK);
-            Font title = new Font(base, 18, Font.BOLD, CLINIC_BLUE);
-            
-            // Clinic header
-            addReportHeader(document, header, sub, null);
-            
-            // Title
-            Paragraph titlePara = new Paragraph("PET PROFILE", title);
-            titlePara.setAlignment(Element.ALIGN_CENTER);
-            titlePara.setSpacingAfter(20);
-            document.add(titlePara);
+            PdfLayout.addHeader(document, theme);
+            PdfLayout.addDocumentTitle(document, theme, "PET RECORDS — PROFILE");
+            Map<String, String> meta = new LinkedHashMap<>();
+            meta.put("Type", "Pet Profile");
+            meta.put("Pet ID", nullToEmpty(pet.getPetCode()));
+            meta.put("Pet", nullToEmpty(pet.getName()));
+            meta.put("Owner", nullToEmpty(pet.getOwner()));
+            PdfLayout.addMetadata(document, theme, PdfLayout.metadataWithGenerated(meta));
             
             // Pet photo and info - cleaner layout
             PdfPTable mainTable = new PdfPTable(2);
@@ -1149,11 +1129,12 @@ public class PdfService {
             infoTable.setSpacingAfter(0);
             
             // Add rows with better spacing
+            addRow(infoTable, "Pet ID:", nullToEmpty(pet.getPetCode()), label, value);
             addRow(infoTable, "Name:", nullToEmpty(pet.getName()), label, value);
             addRow(infoTable, "Species:", nullToEmpty(pet.getSpecies()), label, value);
             addRow(infoTable, "Breed:", nullToEmpty(pet.getBreed()), label, value);
             addRow(infoTable, "Gender:", nullToEmpty(pet.getGender()), label, value);
-            addRow(infoTable, "Age:", pet.getAge() != null ? pet.getAge() + " years" : "N/A", label, value);
+            addRow(infoTable, "Age:", PetAgeFormatter.format(pet), label, value);
             addRow(infoTable, "Microchip:", nullToEmpty(pet.getMicrochip()), label, value);
             addRow(infoTable, "Owner:", nullToEmpty(pet.getOwner()), label, value);
             addRow(infoTable, "Address:", nullToEmpty(pet.getAddress()), label, value);
@@ -1175,71 +1156,24 @@ public class PdfService {
             
             document.add(mainTable);
             
-            // Procedures section if any - cleaner layout
             if (pet.getProcedures() != null && !pet.getProcedures().isEmpty()) {
-                document.add(Chunk.NEWLINE);
-                Paragraph procTitle = new Paragraph("PROCEDURES HISTORY", new Font(base, 14, Font.BOLD, Color.BLACK));
-                procTitle.setSpacingBefore(20);
-                procTitle.setSpacingAfter(12);
-                document.add(procTitle);
-                
-                PdfPTable procTable = new PdfPTable(4);
-                procTable.setWidthPercentage(100);
-                procTable.setWidths(new float[]{1.8f, 2.2f, 2f, 1.5f});
-                procTable.setHeaderRows(1);
-                procTable.setSpacingBefore(5);
-                procTable.setSpacingAfter(10);
-                
-                PdfPCell dateHeader = new PdfPCell(new Phrase("Date", label));
-                dateHeader.setBackgroundColor(new Color(230, 230, 230));
-                dateHeader.setPadding(8);
-                dateHeader.setBorderColor(Color.GRAY);
-                procTable.addCell(dateHeader);
-                
-                PdfPCell nameHeader = new PdfPCell(new Phrase("Procedure", label));
-                nameHeader.setBackgroundColor(new Color(230, 230, 230));
-                nameHeader.setPadding(8);
-                nameHeader.setBorderColor(Color.GRAY);
-                procTable.addCell(nameHeader);
-                
-                PdfPCell vetHeader = new PdfPCell(new Phrase("Veterinarian", label));
-                vetHeader.setBackgroundColor(new Color(230, 230, 230));
-                vetHeader.setPadding(8);
-                vetHeader.setBorderColor(Color.GRAY);
-                procTable.addCell(vetHeader);
-                
-                PdfPCell costHeader = new PdfPCell(new Phrase("Cost", label));
-                costHeader.setBackgroundColor(new Color(230, 230, 230));
-                costHeader.setPadding(8);
-                costHeader.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                costHeader.setBorderColor(Color.GRAY);
-                procTable.addCell(costHeader);
-                
+                PdfLayout.addSectionHeading(document, theme, "Procedures History");
+                PdfColumn[] procCols = {
+                        new PdfColumn("Date", 22),
+                        new PdfColumn("Procedure", 34),
+                        new PdfColumn("Veterinarian", 28),
+                        new PdfColumn("Cost", 16, PdfColumn.Align.RIGHT)
+                };
+                PdfPTable procTable = PdfLayout.createTable(theme, procCols);
                 for (com.bayport.entity.Procedure proc : pet.getProcedures()) {
                     String dateStr = proc.getPerformedAt() != null ? proc.getPerformedAt().toString() : "";
-                    PdfPCell dateCell = new PdfPCell(new Phrase(dateStr, value));
-                    dateCell.setPadding(7);
-                    dateCell.setBorderColor(Color.LIGHT_GRAY);
-                    procTable.addCell(dateCell);
-                    
-                    PdfPCell nameCell = new PdfPCell(new Phrase(nullToEmpty(proc.getName()), value));
-                    nameCell.setPadding(7);
-                    nameCell.setBorderColor(Color.LIGHT_GRAY);
-                    procTable.addCell(nameCell);
-                    
-                    PdfPCell vetCell = new PdfPCell(new Phrase(nullToEmpty(proc.getVet()), value));
-                    vetCell.setPadding(7);
-                    vetCell.setBorderColor(Color.LIGHT_GRAY);
-                    procTable.addCell(vetCell);
-                    
                     String costStr = proc.getCost() != null ? MoneyUtils.formatPeso(proc.getCost()) : "₱0.00";
-                    PdfPCell costCell = new PdfPCell(new Phrase(costStr, value));
-                    costCell.setPadding(7);
-                    costCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                    costCell.setBorderColor(Color.LIGHT_GRAY);
-                    procTable.addCell(costCell);
+                    PdfLayout.addBodyRow(procTable, theme, procCols,
+                            dateStr,
+                            nullToEmpty(proc.getName()),
+                            nullToEmpty(proc.getVet()),
+                            costStr);
                 }
-                
                 document.add(procTable);
             }
             
@@ -1257,76 +1191,48 @@ public class PdfService {
         if (pets == null || pets.isEmpty()) {
             throw new IllegalArgumentException("Pets list cannot be null or empty");
         }
-        
+
         try {
-            Document document = new Document(PageSize.A4, 72, 72, 72, 72);
+            PdfReportTheme theme = PdfReportTheme.create();
+            Document document = PdfLayout.createPortraitDocument();
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            PdfWriter writer = PdfWriter.getInstance(document, baos);
-            writer.setPageEvent(new AllPetsFooterEvent());
-            
+            PdfLayout.openWriter(document, baos, "Front Office", theme);
+
             document.open();
             document.addTitle("All Pets Report");
-            
-            BaseFont base;
-            try {
-                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
-            } catch (Exception e) {
-                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.EMBEDDED);
-            }
-            
-            Font header = new Font(base, 17, Font.BOLD, CLINIC_BLUE);
-            Font sub = new Font(base, 10, Font.NORMAL, Color.DARK_GRAY);
-            Font label = new Font(base, 11, Font.BOLD, CLINIC_BLUE);
-            Font value = new Font(base, 10, Font.NORMAL, Color.BLACK);
-            Font title = new Font(base, 18, Font.BOLD, CLINIC_BLUE);
-            
-            // Clinic header
-            addReportHeader(document, header, sub, null);
-            
-            // Title
-            Paragraph titlePara = new Paragraph("ALL PETS REPORT", title);
-            titlePara.setAlignment(Element.ALIGN_CENTER);
-            titlePara.setSpacingAfter(5);
-            document.add(titlePara);
-            
-            Paragraph datePara = new Paragraph("Generated: " + TS.format(LocalDateTime.now()), sub);
-            datePara.setAlignment(Element.ALIGN_CENTER);
-            datePara.setSpacingAfter(15);
-            document.add(datePara);
-            
-            Paragraph countPara = new Paragraph("Total Pets: " + pets.size(), label);
-            countPara.setAlignment(Element.ALIGN_CENTER);
-            countPara.setSpacingAfter(15);
-            document.add(countPara);
-            
-            document.add(Chunk.NEWLINE);
-            
-            // Pets table
-            PdfPTable petsTable = new PdfPTable(7);
-            petsTable.setWidthPercentage(100);
-            petsTable.setWidths(new float[]{1.5f, 1.2f, 1.2f, 0.8f, 0.8f, 1.5f, 1f});
-            petsTable.setHeaderRows(1);
-            petsTable.setSpacingBefore(5);
-            
-            // Headers
-            String[] headers = {"Name", "Species", "Breed", "Gender", "Age", "Owner", "Registered"};
-            for (String h : headers) {
-                PdfPCell cell = summaryTableHeaderCell(h, label);
-                petsTable.addCell(cell);
-            }
-            
-            // Data rows
+
+            PdfLayout.addHeader(document, theme);
+            PdfLayout.addDocumentTitle(document, theme, "PET RECORDS — ALL PETS");
+            Map<String, String> meta = new LinkedHashMap<>();
+            meta.put("Type", "Pet Records");
+            meta.put("Pets Listed", String.valueOf(pets.size()));
+            PdfLayout.addMetadata(document, theme, PdfLayout.metadataWithGenerated(meta));
+
+            PdfColumn[] cols = {
+                    new PdfColumn("Pet ID", 14),
+                    new PdfColumn("Name", 14),
+                    new PdfColumn("Species", 10),
+                    new PdfColumn("Breed", 14),
+                    new PdfColumn("Gender", 8),
+                    new PdfColumn("Age", 8),
+                    new PdfColumn("Owner", 18),
+                    new PdfColumn("Registered", 14)
+            };
+            PdfPTable petsTable = PdfLayout.createTable(theme, cols);
             for (Pet pet : pets) {
-                petsTable.addCell(new Phrase(nullToEmpty(pet.getName()), value));
-                petsTable.addCell(new Phrase(nullToEmpty(pet.getSpecies()), value));
-                petsTable.addCell(new Phrase(nullToEmpty(pet.getBreed()), value));
-                petsTable.addCell(new Phrase(nullToEmpty(pet.getGender()), value));
-                petsTable.addCell(new Phrase(pet.getAge() != null ? pet.getAge().toString() : "", value));
-                petsTable.addCell(new Phrase(nullToEmpty(pet.getOwner()), value));
-                petsTable.addCell(new Phrase(pet.getCreatedAt() != null ? pet.getCreatedAt().toLocalDate().toString() : "", value));
+                String ageCell = PetAgeFormatter.format(pet);
+                PdfLayout.addBodyRow(petsTable, theme, cols,
+                        nullToEmpty(pet.getPetCode()),
+                        nullToEmpty(pet.getName()),
+                        nullToEmpty(pet.getSpecies()),
+                        nullToEmpty(pet.getBreed()),
+                        nullToEmpty(pet.getGender()),
+                        "N/A".equals(ageCell) ? "" : ageCell,
+                        nullToEmpty(pet.getOwner()),
+                        pet.getCreatedAt() != null ? pet.getCreatedAt().toLocalDate().toString() : "");
             }
-            
             document.add(petsTable);
+
             document.close();
             return baos.toByteArray();
         } catch (Exception e) {
@@ -1347,50 +1253,41 @@ public class PdfService {
             throw new IllegalArgumentException("Pet cannot be null");
         }
         try {
-            Document document = new Document(PageSize.A4, 54, 54, 54, 54);
+            PdfReportTheme theme = PdfReportTheme.create();
+            Document document = PdfLayout.createPortraitDocument();
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            PdfWriter writer = PdfWriter.getInstance(document, baos);
-            writer.setPageEvent(new PetProfileFooterEvent());
+            PdfLayout.openWriter(document, baos, "Front Office", theme);
             document.open();
             document.addTitle("Medical History - " + nullToEmpty(pet.getName()));
 
-            BaseFont base;
-            try {
-                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
-            } catch (Exception e) {
-                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.EMBEDDED);
-            }
-            Font header = new Font(base, 16, Font.BOLD, CLINIC_BLUE);
-            Font sub = new Font(base, 10, Font.NORMAL, Color.DARK_GRAY);
-            Font section = new Font(base, 13, Font.BOLD, CLINIC_BLUE);
-            Font label = new Font(base, 10, Font.BOLD, Color.DARK_GRAY);
-            Font value = new Font(base, 10, Font.NORMAL, Color.BLACK);
-            Font title = new Font(base, 18, Font.BOLD, CLINIC_BLUE);
+            Font section = theme.sectionHeading;
+            Font label = theme.metaLabel;
+            Font value = theme.metaValue;
 
-            addReportHeader(document, header, sub, null);
-            Paragraph docTitle = new Paragraph("COMPREHENSIVE MEDICAL HISTORY", title);
-            docTitle.setAlignment(Element.ALIGN_CENTER);
-            docTitle.setSpacingAfter(4);
-            document.add(docTitle);
-            Paragraph generated = new Paragraph("Generated: " + TS.format(LocalDateTime.now()), sub);
-            generated.setAlignment(Element.ALIGN_CENTER);
-            generated.setSpacingAfter(16);
-            document.add(generated);
+            PdfLayout.addHeader(document, theme);
+            PdfLayout.addDocumentTitle(document, theme, "PET RECORDS — MEDICAL HISTORY");
+            Map<String, String> meta = new LinkedHashMap<>();
+            meta.put("Type", "Medical History");
+            meta.put("Pet ID", nullToEmpty(pet.getPetCode()));
+            meta.put("Pet", nullToEmpty(pet.getName()));
+            meta.put("Owner", nullToEmpty(pet.getOwner()));
+            PdfLayout.addMetadata(document, theme, PdfLayout.metadataWithGenerated(meta));
 
-            addSectionTitle(document, "BASIC INFORMATION", section);
+            addSectionTitle(document, "Basic Information", section);
             PdfPTable basic = new PdfPTable(2);
             basic.setWidthPercentage(100);
             basic.setWidths(new float[]{1.1f, 2.4f});
-            addRow(basic, "Pet name:", nullToEmpty(pet.getName()), label, value);
-            addRow(basic, "Species / Breed:", nullToEmpty(pet.getSpecies()) + " / " + nullToEmpty(pet.getBreed()), label, value);
-            addRow(basic, "Gender / Age:", nullToEmpty(pet.getGender()) + " / " + (pet.getAge() != null ? pet.getAge() + " yrs" : "N/A"), label, value);
-            addRow(basic, "Date of birth:", pet.getDateOfBirth() != null ? pet.getDateOfBirth().toString() : "N/A", label, value);
-            addRow(basic, "Weight:", nullToEmpty(pet.getWeight()), label, value);
-            addRow(basic, "Microchip:", nullToEmpty(pet.getMicrochip()), label, value);
-            addRow(basic, "Owner:", nullToEmpty(pet.getOwner()), label, value);
-            addRow(basic, "Allergies:", nullToEmpty(pet.getAllergies()), label, value);
-            addRow(basic, "Chronic conditions:", nullToEmpty(pet.getChronicConditions()), label, value);
-            addRow(basic, "Known medications:", nullToEmpty(pet.getKnownMedications()), label, value);
+            PdfLayout.addKeyValueRow(basic, theme, "Pet ID", nullToEmpty(pet.getPetCode()));
+            PdfLayout.addKeyValueRow(basic, theme, "Pet name", nullToEmpty(pet.getName()));
+            PdfLayout.addKeyValueRow(basic, theme, "Species / Breed", nullToEmpty(pet.getSpecies()) + " / " + nullToEmpty(pet.getBreed()));
+            PdfLayout.addKeyValueRow(basic, theme, "Gender / Age", nullToEmpty(pet.getGender()) + " / " + PetAgeFormatter.format(pet));
+            PdfLayout.addKeyValueRow(basic, theme, "Date of birth", pet.getDateOfBirth() != null ? pet.getDateOfBirth().toString() : "N/A");
+            PdfLayout.addKeyValueRow(basic, theme, "Weight", nullToEmpty(pet.getWeight()));
+            PdfLayout.addKeyValueRow(basic, theme, "Microchip", nullToEmpty(pet.getMicrochip()));
+            PdfLayout.addKeyValueRow(basic, theme, "Owner", nullToEmpty(pet.getOwner()));
+            PdfLayout.addKeyValueRow(basic, theme, "Allergies", nullToEmpty(pet.getAllergies()));
+            PdfLayout.addKeyValueRow(basic, theme, "Chronic conditions", nullToEmpty(pet.getChronicConditions()));
+            PdfLayout.addKeyValueRow(basic, theme, "Known medications", nullToEmpty(pet.getKnownMedications()));
             document.add(basic);
 
             if (vaccinationSchedule != null && !vaccinationSchedule.isEmpty()) {
@@ -1542,28 +1439,24 @@ public class PdfService {
     }
 
     private static void addSectionTitle(Document document, String text, Font font) throws DocumentException {
-        Paragraph p = new Paragraph(text, font);
-        p.setSpacingBefore(14);
-        p.setSpacingAfter(8);
+        Paragraph p = new Paragraph(text, font != null ? font : PdfReportTheme.create().sectionHeading);
+        p.setSpacingBefore(PdfDesignTokens.BETWEEN_SECTIONS);
+        p.setSpacingAfter(PdfDesignTokens.SECTION_TO_TABLE);
         document.add(p);
-        LineSeparator line = new LineSeparator(1f, 100f, CLINIC_BLUE, Element.ALIGN_CENTER, -2);
-        document.add(new Chunk(line));
-        document.add(Chunk.NEWLINE);
     }
 
     private static void addTableHeader(PdfPTable table, String[] headers, Font font) {
+        Font headerFont = font != null && font.getColor() != null && Color.WHITE.equals(font.getColor())
+                ? font
+                : PdfReportTheme.create().tableHeader;
+        table.setHeaderRows(1);
         for (String h : headers) {
-            PdfPCell c = new PdfPCell(new Phrase(h, font));
-            c.setBackgroundColor(new Color(235, 243, 255));
-            c.setPadding(6);
-            table.addCell(c);
+            table.addCell(PdfLayout.headerCell(h, headerFont, Element.ALIGN_LEFT));
         }
     }
 
     private static PdfPCell cell(String text, Font font) {
-        PdfPCell c = new PdfPCell(new Phrase(text != null ? text : "", font));
-        c.setPadding(5);
-        return c;
+        return PdfLayout.bodyCell(text, font != null ? font : PdfReportTheme.create().tableBody, Element.ALIGN_LEFT, false);
     }
 
     private static String dateStr(LocalDate d) {
@@ -1584,6 +1477,468 @@ public class PdfService {
     private static String truncate(String s, int max) {
         if (s == null) return "";
         return s.length() <= max ? s : s.substring(0, max - 3) + "...";
+    }
+
+    /** Case Summary — restrained clinical palette. */
+    private static final Color CS_NAVY = new Color(0x17, 0x36, 0x5D);
+    private static final Color CS_SECONDARY = new Color(0x24, 0x5B, 0x8F);
+    private static final Color CS_INK = new Color(0x25, 0x2B, 0x33);
+    private static final Color CS_MUTED = new Color(0x66, 0x70, 0x85);
+    private static final Color CS_RULE = new Color(0xD5, 0xDC, 0xE5);
+
+    /**
+     * Clinical CASE SUMMARY PDF — lean medical report for a finished consultation.
+     * Only clinic header, case info, owner, patient, diagnosis, notes, and services.
+     */
+    public byte[] buildCaseSummaryPdf(com.bayport.entity.Consultation consultation,
+                                      Pet pet,
+                                      com.bayport.entity.Owner owner,
+                                      List<Procedure> procedures,
+                                      List<Prescription> prescriptions,
+                                      String vetLicenseNo) {
+        if (consultation == null) {
+            throw new IllegalArgumentException("Consultation cannot be null");
+        }
+        if (pet == null) {
+            throw new IllegalArgumentException("Pet cannot be null");
+        }
+
+        try {
+            Document document = new Document(PageSize.A4, 48, 48, 40, 52);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            PdfWriter writer = PdfWriter.getInstance(document, baos);
+            writer.setPageEvent(new CaseSummaryFooterEvent());
+
+            document.open();
+            document.addTitle("Case Summary — Bayport Veterinary Clinic");
+
+            BaseFont base;
+            try {
+                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.EMBEDDED);
+            } catch (Exception e) {
+                base = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.CP1252, BaseFont.EMBEDDED);
+            }
+
+            Font clinicNameFont = new Font(base, 16, Font.BOLD, CS_NAVY);
+            Font contactFont = new Font(base, 9, Font.NORMAL, CS_MUTED);
+            Font docTitleFont = new Font(base, 18, Font.BOLD, CS_NAVY);
+            Font sectionFont = new Font(base, 9.5f, Font.BOLD, CS_NAVY);
+            Font fieldLabelFont = new Font(base, 8.5f, Font.BOLD, CS_MUTED);
+            Font fieldValueFont = new Font(base, 9.5f, Font.NORMAL, CS_INK);
+            Font bodyFont = new Font(base, 10, Font.NORMAL, CS_INK);
+            Font metaLabelFont = new Font(base, 8.5f, Font.BOLD, CS_MUTED);
+            Font metaValueFont = new Font(base, 10, Font.NORMAL, CS_INK);
+
+            addCaseSummaryLetterhead(document, clinicNameFont, contactFont);
+
+            Paragraph title = new Paragraph("CASE SUMMARY", docTitleFont);
+            title.setSpacingBefore(14);
+            title.setSpacingAfter(8);
+            document.add(title);
+
+            String caseNo = consultation.getId() != null
+                    ? String.format("%06d", consultation.getId())
+                    : "N/A";
+            String consultDate = consultation.getConsultDate() != null
+                    ? consultation.getConsultDate().format(DateTimeFormatter.ofPattern("dd MMMM yyyy"))
+                    : "N/A";
+            String consultingVet = displayOrNa(consultation.getVet());
+
+            // Case information — 2×2 grid, keep together
+            PdfPTable meta = new PdfPTable(2);
+            meta.setWidthPercentage(100);
+            meta.setWidths(new float[]{1f, 1f});
+            meta.setSpacingAfter(4);
+            meta.setKeepTogether(true);
+            meta.addCell(caseSummaryMetaBlock("Case Number", caseNo, metaLabelFont, metaValueFont));
+            meta.addCell(caseSummaryMetaBlock("Consultation Date", consultDate, metaLabelFont, metaValueFont));
+            meta.addCell(caseSummaryMetaBlock("Consulting Veterinarian", consultingVet, metaLabelFont, metaValueFont));
+            // Referring veterinarian omitted — not collected in consultation workflow
+            meta.addCell(caseSummaryEmptyCell());
+            document.add(meta);
+            addCaseSummaryRule(document, CS_RULE, 0.7f, 10);
+
+            String ownerName = owner != null && stringHasText(owner.getFullName()) ? owner.getFullName().trim()
+                    : (stringHasText(pet.getOwner()) ? pet.getOwner().trim() : "N/A");
+            String ownerAddress = owner != null && stringHasText(owner.getAddress()) ? owner.getAddress().trim()
+                    : (stringHasText(pet.getAddress()) ? pet.getAddress().trim() : "N/A");
+            String ownerPhone = owner != null && stringHasText(owner.getPhone()) ? owner.getPhone().trim() : "N/A";
+            String ownerEmail = owner != null && stringHasText(owner.getEmail()) ? owner.getEmail().trim() : "N/A";
+
+            document.add(caseSummarySectionBlock("Owner Details", sectionFont, caseSummaryFieldGrid(2, new String[][]{
+                    {"Name", ownerName},
+                    {"Contact Number", ownerPhone},
+                    {"Address", ownerAddress},
+                    {"Email", ownerEmail}
+            }, fieldLabelFont, fieldValueFont)));
+
+            String ageText = PetAgeFormatter.format(pet);
+            String liveStatus = stringHasText(pet.getRecordStatus()) ? pet.getRecordStatus().trim() : "Active";
+            if ("ACTIVE".equalsIgnoreCase(liveStatus)) liveStatus = "Active";
+
+            java.util.List<String[]> patientFields = new java.util.ArrayList<>();
+            patientFields.add(new String[]{"Pet ID", displayOrNa(pet.getPetCode())});
+            patientFields.add(new String[]{"Pet Name", displayOrNa(pet.getName())});
+            patientFields.add(new String[]{"Age", ageText});
+            patientFields.add(new String[]{"Species", displayOrNa(pet.getSpecies())});
+            patientFields.add(new String[]{"Breed", displayOrNa(pet.getBreed())});
+            patientFields.add(new String[]{"Sex", displayOrNa(pet.getGender())});
+            patientFields.add(new String[]{"Pet Owner", displayOrNa(
+                    owner != null && stringHasText(owner.getFullName()) ? owner.getFullName().trim()
+                            : (stringHasText(pet.getOwner()) ? pet.getOwner().trim() : null))});
+            if (stringHasText(dateStr(pet.getDateOfBirth()))) {
+                patientFields.add(new String[]{"Date of Birth", dateStr(pet.getDateOfBirth())});
+            }
+            if (stringHasText(pet.getColor())) {
+                patientFields.add(new String[]{"Color", pet.getColor().trim()});
+            }
+            patientFields.add(new String[]{"Live Status", liveStatus});
+            if (stringHasText(pet.getWeight())) {
+                patientFields.add(new String[]{"Weight", pet.getWeight().trim()});
+            }
+
+            document.add(caseSummarySectionBlock("Patient Details", sectionFont,
+                    caseSummaryFieldGrid(3, patientFields.toArray(new String[0][]), fieldLabelFont, fieldValueFont)));
+
+            String diagnosis = stringHasText(consultation.getDiagnosis()) ? consultation.getDiagnosis().trim() : "N/A";
+            String notes = stringHasText(consultation.getNotes()) ? consultation.getNotes().trim() : "N/A";
+
+            // Keep heading + value together so diagnosis is never orphaned from its value
+            document.add(caseSummaryNarrativeBlock("Diagnosis / Impression", diagnosis, sectionFont, bodyFont));
+            document.add(caseSummaryRichNarrativeBlock("Clinical Findings / Notes", notes, sectionFont, bodyFont));
+
+            if (procedures != null && !procedures.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < procedures.size(); i++) {
+                    Procedure p = procedures.get(i);
+                    if (i > 0) sb.append('\n');
+                    // Description only — never prices. Prefer category label when available.
+                    String label = stringHasText(p.getName()) ? p.getName().trim() : "";
+                    String category = stringHasText(p.getCategory()) ? p.getCategory().trim() : "";
+                    if (stringHasText(category) && stringHasText(label)
+                            && !label.equalsIgnoreCase(category)) {
+                        sb.append(category).append(" — ").append(label);
+                    } else if (stringHasText(category)) {
+                        sb.append(category);
+                    } else if (stringHasText(label)) {
+                        sb.append(label);
+                    } else {
+                        sb.append("Service");
+                    }
+                }
+                document.add(caseSummaryNarrativeBlock(
+                        "Services / Procedures Performed", sb.toString(), sectionFont, bodyFont));
+            }
+
+            document.close();
+            return baos.toByteArray();
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("Unable to generate case summary PDF: " + e.getMessage(), e);
+        }
+    }
+
+    private void addCaseSummaryLetterhead(Document document, Font clinicNameFont, Font contactFont)
+            throws DocumentException {
+        PdfPTable top = new PdfPTable(2);
+        top.setWidthPercentage(100);
+        top.setWidths(new float[]{0.95f, 2.4f});
+        top.getDefaultCell().setBorder(Rectangle.NO_BORDER);
+        top.setSpacingAfter(6);
+
+        PdfPCell logoCell = new PdfPCell();
+        logoCell.setBorder(Rectangle.NO_BORDER);
+        logoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        logoCell.setPaddingRight(12);
+        logoCell.setPaddingTop(2);
+        logoCell.setPaddingBottom(2);
+        Image logo = tryLoadClinicLogo();
+        if (logo != null) {
+            logo.scaleToFit(78, 78);
+            logo.setAlignment(Image.ALIGN_LEFT);
+            logoCell.addElement(logo);
+        }
+        top.addCell(logoCell);
+
+        PdfPCell textCell = new PdfPCell();
+        textCell.setBorder(Rectangle.NO_BORDER);
+        textCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        textCell.setPaddingTop(4);
+        Paragraph clinic = new Paragraph(CLINIC_NAME_LINE, clinicNameFont);
+        clinic.setAlignment(Element.ALIGN_LEFT);
+        clinic.setSpacingAfter(5);
+        textCell.addElement(clinic);
+        Paragraph addr = new Paragraph(CLINIC_ADDRESS_LINE, contactFont);
+        addr.setLeading(12f);
+        addr.setSpacingAfter(1);
+        textCell.addElement(addr);
+        Paragraph phone = new Paragraph(CLINIC_PHONE_LINE, contactFont);
+        phone.setLeading(12f);
+        phone.setSpacingAfter(1);
+        textCell.addElement(phone);
+        Paragraph email = new Paragraph(CLINIC_EMAIL_LINE, contactFont);
+        email.setLeading(12f);
+        textCell.addElement(email);
+        top.addCell(textCell);
+        document.add(top);
+        addCaseSummaryRule(document, CS_NAVY, 0.9f, 0);
+    }
+
+    private static void addCaseSummaryRule(Document document, Color color, float thickness, float spacingAfter)
+            throws DocumentException {
+        LineSeparator rule = new LineSeparator(thickness, 100f, color, Element.ALIGN_CENTER, -1);
+        Paragraph wrap = new Paragraph();
+        wrap.add(new Chunk(rule));
+        wrap.setSpacingAfter(spacingAfter);
+        document.add(wrap);
+    }
+
+    /** Section heading + content table kept together for natural pagination. */
+    private static PdfPTable caseSummarySectionBlock(String title, Font sectionFont, PdfPTable content)
+            throws DocumentException {
+        PdfPTable wrap = new PdfPTable(1);
+        wrap.setWidthPercentage(100);
+        wrap.setSpacingBefore(4);
+        wrap.setSpacingAfter(4);
+        wrap.setKeepTogether(true);
+
+        PdfPCell head = new PdfPCell(new Phrase(title.toUpperCase(), sectionFont));
+        head.setBorder(Rectangle.BOTTOM);
+        head.setBorderColor(CS_RULE);
+        head.setBorderWidth(0.6f);
+        head.setPadding(0);
+        head.setPaddingBottom(4);
+        head.setPaddingTop(2);
+        wrap.addCell(head);
+
+        PdfPCell body = new PdfPCell();
+        body.setBorder(Rectangle.NO_BORDER);
+        body.setPadding(0);
+        body.setPaddingTop(6);
+        body.addElement(content);
+        wrap.addCell(body);
+        return wrap;
+    }
+
+    /** Narrative section (heading + body) kept together so values never orphan from headings. */
+    private static PdfPTable caseSummaryNarrativeBlock(String title, String body, Font sectionFont, Font bodyFont)
+            throws DocumentException {
+        return caseSummaryNarrativePhraseBlock(title,
+                new Phrase(stringHasText(body) ? body.trim() : "N/A", bodyFont),
+                sectionFont);
+    }
+
+    /** Narrative section that preserves basic rich-text (bold / italic / underline) from clinical notes HTML. */
+    private static PdfPTable caseSummaryRichNarrativeBlock(String title, String body, Font sectionFont, Font bodyFont)
+            throws DocumentException {
+        Phrase phrase = stringHasText(body)
+                ? parseSimpleRichText(body.trim(), bodyFont)
+                : new Phrase("N/A", bodyFont);
+        return caseSummaryNarrativePhraseBlock(title, phrase, sectionFont);
+    }
+
+    private static PdfPTable caseSummaryNarrativePhraseBlock(String title, Phrase bodyPhrase, Font sectionFont)
+            throws DocumentException {
+        PdfPTable wrap = new PdfPTable(1);
+        wrap.setWidthPercentage(100);
+        wrap.setSpacingBefore(6);
+        wrap.setSpacingAfter(2);
+        wrap.setKeepTogether(true);
+
+        PdfPCell head = new PdfPCell(new Phrase(title.toUpperCase(), sectionFont));
+        head.setBorder(Rectangle.BOTTOM);
+        head.setBorderColor(CS_RULE);
+        head.setBorderWidth(0.6f);
+        head.setPadding(0);
+        head.setPaddingBottom(4);
+        head.setPaddingTop(2);
+        wrap.addCell(head);
+
+        PdfPCell bodyCell = new PdfPCell(bodyPhrase != null ? bodyPhrase : new Phrase("N/A"));
+        bodyCell.setBorder(Rectangle.NO_BORDER);
+        bodyCell.setPadding(0);
+        bodyCell.setPaddingTop(5);
+        bodyCell.setLeading(13.5f, 0f);
+        wrap.addCell(bodyCell);
+        return wrap;
+    }
+
+    /**
+     * Parses a small HTML subset from the clinical notes editor: b/strong, i/em, u, br, p/div.
+     * Plain text (no tags) is returned as a single phrase.
+     */
+    static Phrase parseSimpleRichText(String input, Font baseFont) {
+        if (!stringHasText(input)) {
+            return new Phrase("N/A", baseFont);
+        }
+        String raw = input.trim();
+        if (!raw.contains("<") && !raw.contains("&")) {
+            return new Phrase(raw, baseFont);
+        }
+
+        BaseFont bf = baseFont.getBaseFont();
+        float size = baseFont.getSize();
+        Color color = baseFont.getColor() != null ? baseFont.getColor() : CS_INK;
+        Phrase phrase = new Phrase();
+        java.util.ArrayDeque<Integer> styles = new java.util.ArrayDeque<>();
+        styles.push(Font.NORMAL);
+
+        StringBuilder text = new StringBuilder();
+        int i = 0;
+        final int n = raw.length();
+        while (i < n) {
+            char c = raw.charAt(i);
+            if (c == '<') {
+                int close = raw.indexOf('>', i + 1);
+                if (close < 0) {
+                    text.append(c);
+                    i++;
+                    continue;
+                }
+                flushRichText(phrase, text, styles.peek(), bf, size, color);
+                String tag = raw.substring(i + 1, close).trim().toLowerCase();
+                boolean closing = tag.startsWith("/");
+                if (closing) {
+                    tag = tag.substring(1).trim();
+                }
+                // strip attributes: "br /" or "br/"
+                int space = tag.indexOf(' ');
+                if (space > 0) tag = tag.substring(0, space);
+                if (tag.endsWith("/")) tag = tag.substring(0, tag.length() - 1).trim();
+
+                if ("br".equals(tag)) {
+                    phrase.add(Chunk.NEWLINE);
+                } else if ("b".equals(tag) || "strong".equals(tag)) {
+                    if (closing) popStyle(styles, Font.BOLD);
+                    else styles.push(styles.peek() | Font.BOLD);
+                } else if ("i".equals(tag) || "em".equals(tag)) {
+                    if (closing) popStyle(styles, Font.ITALIC);
+                    else styles.push(styles.peek() | Font.ITALIC);
+                } else if ("u".equals(tag)) {
+                    if (closing) popStyle(styles, Font.UNDERLINE);
+                    else styles.push(styles.peek() | Font.UNDERLINE);
+                } else if ("p".equals(tag) || "div".equals(tag)) {
+                    if (closing && phrase.size() > 0) {
+                        phrase.add(Chunk.NEWLINE);
+                    }
+                }
+                // ignore other tags
+                i = close + 1;
+                continue;
+            }
+            if (c == '&') {
+                int semi = raw.indexOf(';', i + 1);
+                if (semi > i && semi - i <= 10) {
+                    String ent = raw.substring(i + 1, semi).toLowerCase();
+                    flushRichText(phrase, text, styles.peek(), bf, size, color);
+                    if ("nbsp".equals(ent) || "#160".equals(ent)) text.append(' ');
+                    else if ("amp".equals(ent)) text.append('&');
+                    else if ("lt".equals(ent)) text.append('<');
+                    else if ("gt".equals(ent)) text.append('>');
+                    else if ("quot".equals(ent)) text.append('"');
+                    else text.append(raw, i, semi + 1);
+                    i = semi + 1;
+                    continue;
+                }
+            }
+            text.append(c);
+            i++;
+        }
+        flushRichText(phrase, text, styles.peek(), bf, size, color);
+        if (phrase.size() == 0) {
+            return new Phrase(stripHtmlTags(raw), baseFont);
+        }
+        return phrase;
+    }
+
+    private static void flushRichText(Phrase phrase, StringBuilder text, Integer style,
+                                      BaseFont bf, float size, Color color) {
+        if (text.length() == 0) return;
+        int st = style != null ? style : Font.NORMAL;
+        phrase.add(new Chunk(text.toString(), new Font(bf, size, st, color)));
+        text.setLength(0);
+    }
+
+    private static void popStyle(java.util.ArrayDeque<Integer> styles, int bit) {
+        if (styles.size() <= 1) return;
+        // Prefer popping the matching push; otherwise just pop one level.
+        Integer top = styles.peek();
+        if (top != null && (top & bit) != 0) {
+            styles.pop();
+        } else if (styles.size() > 1) {
+            styles.pop();
+        }
+    }
+
+    private static String stripHtmlTags(String html) {
+        if (!stringHasText(html)) return "";
+        return html
+                .replaceAll("(?i)<br\\s*/?>", "\n")
+                .replaceAll("(?i)</?(p|div)[^>]*>", "\n")
+                .replaceAll("<[^>]+>", "")
+                .replace("&nbsp;", " ")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replaceAll("[ \\t]+\\n", "\n")
+                .replaceAll("\\n{3,}", "\n\n")
+                .trim();
+    }
+
+    private static PdfPCell caseSummaryMetaBlock(String label, String value, Font labelFont, Font valueFont) {
+        PdfPCell cell = new PdfPCell();
+        cell.setBorder(Rectangle.NO_BORDER);
+        cell.setPadding(0);
+        cell.setPaddingRight(14);
+        cell.setPaddingBottom(8);
+        Paragraph lab = new Paragraph(label.toUpperCase(), labelFont);
+        lab.setSpacingAfter(2);
+        cell.addElement(lab);
+        Paragraph val = new Paragraph(value != null ? value : "N/A", valueFont);
+        val.setLeading(13f);
+        cell.addElement(val);
+        return cell;
+    }
+
+    private static PdfPCell caseSummaryEmptyCell() {
+        PdfPCell cell = new PdfPCell(new Phrase(""));
+        cell.setBorder(Rectangle.NO_BORDER);
+        return cell;
+    }
+
+    private static PdfPTable caseSummaryFieldGrid(int columns, String[][] fields, Font labelFont, Font valueFont)
+            throws DocumentException {
+        PdfPTable table = new PdfPTable(columns);
+        table.setWidthPercentage(100);
+        table.getDefaultCell().setBorder(Rectangle.NO_BORDER);
+        for (String[] field : fields) {
+            PdfPCell cell = new PdfPCell();
+            cell.setBorder(Rectangle.NO_BORDER);
+            cell.setPadding(0);
+            cell.setPaddingRight(12);
+            cell.setPaddingBottom(8);
+            Paragraph lab = new Paragraph(field[0].toUpperCase(), labelFont);
+            lab.setSpacingAfter(2);
+            cell.addElement(lab);
+            Paragraph val = new Paragraph(displayOrNa(field[1]), valueFont);
+            val.setLeading(12.5f);
+            cell.addElement(val);
+            table.addCell(cell);
+        }
+        int remainder = fields.length % columns;
+        if (remainder != 0) {
+            for (int i = 0; i < columns - remainder; i++) {
+                table.addCell(caseSummaryEmptyCell());
+            }
+        }
+        return table;
+    }
+
+    private static String displayOrNa(String value) {
+        if (value == null || value.isBlank()) return "N/A";
+        return value.trim();
     }
     
     /**
@@ -1620,6 +1975,67 @@ public class PdfService {
             Phrase footer = new Phrase(footerText, footerFont);
             ColumnText.showTextAligned(cb, Element.ALIGN_CENTER, footer, 
                 (document.left() + document.right()) / 2, y, 0);
+        }
+    }
+
+    private static class CaseSummaryFooterEvent extends PdfPageEventHelper {
+        private PdfTemplate total;
+        private BaseFont baseFont;
+
+        @Override
+        public void onOpenDocument(PdfWriter writer, Document document) {
+            try {
+                this.baseFont = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.EMBEDDED);
+            } catch (Exception e) {
+                this.baseFont = null;
+            }
+            total = writer.getDirectContent().createTemplate(24, 12);
+        }
+
+        @Override
+        public void onEndPage(PdfWriter writer, Document document) {
+            PdfContentByte cb = writer.getDirectContent();
+            float y = document.bottom() - 16;
+            float left = document.left();
+            float right = document.right();
+
+            cb.setColorStroke(CS_RULE);
+            cb.setLineWidth(0.55f);
+            cb.moveTo(left, y + 11);
+            cb.lineTo(right, y + 11);
+            cb.stroke();
+
+            Font footerFont = new Font(Font.HELVETICA, 8, Font.NORMAL, CS_MUTED);
+            int pageNumber = writer.getCurrentPageNumber();
+            String prefix = "Bayport Veterinary Clinic  |  Confidential Clinical Record  |  Page "
+                    + pageNumber + " of ";
+            float textWidth = 0f;
+            try {
+                BaseFont measure = baseFont != null
+                        ? baseFont
+                        : BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.EMBEDDED);
+                textWidth = measure.getWidthPoint(prefix, 8);
+            } catch (Exception ignored) {}
+            float startX = (left + right - textWidth - 12) / 2f;
+            ColumnText.showTextAligned(cb, Element.ALIGN_LEFT, new Phrase(prefix, footerFont), startX, y, 0);
+            cb.addTemplate(total, startX + textWidth, y);
+        }
+
+        @Override
+        public void onCloseDocument(PdfWriter writer, Document document) {
+            try {
+                int totalPages = Math.max(1, writer.getPageNumber() - 1);
+                total.beginText();
+                BaseFont font = baseFont != null
+                        ? baseFont
+                        : BaseFont.createFont(BaseFont.HELVETICA, BaseFont.WINANSI, BaseFont.EMBEDDED);
+                total.setFontAndSize(font, 8);
+                total.setColorFill(CS_MUTED);
+                total.showText(String.valueOf(totalPages));
+                total.endText();
+            } catch (Exception ignored) {
+                // keep footer without total if template write fails
+            }
         }
     }
 }

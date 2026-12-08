@@ -92,14 +92,14 @@ public class NotificationService {
     public void notifyAdminsLoginOtp(String username) {
         notifyAdmins("MFA_LOGIN",
                 "Login verification email could not be sent for " + username
-                        + ". No code was stored. Configure email and ask them to try again.");
+                        + ". A code was saved but not emailed. Set SPRING_MAIL_PASSWORD in data/mail.env (Gmail App Password), restart, and ask them to try again.");
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyAdminsSignupOtp(String email) {
         notifyAdmins("MFA_SIGNUP",
                 "Account verification email could not be sent to " + email
-                        + ". No code was stored. Configure email and try again.");
+                        + ". A code was saved but not emailed. Set SPRING_MAIL_PASSWORD in data/mail.env (Gmail App Password), restart, and try again.");
     }
 
     private void notifyAdmins(String type, String message) {

@@ -4,15 +4,17 @@ import com.bayport.entity.InventoryItem;
 import com.bayport.repository.InventoryItemRepository;
 import com.bayport.repository.OwnerRepository;
 import com.bayport.repository.PetRepository;
+import com.bayport.service.pdf.PdfColumn;
+import com.bayport.service.pdf.PdfLayout;
+import com.bayport.service.pdf.PdfReportTheme;
 import com.lowagie.text.Document;
-import com.lowagie.text.Paragraph;
 import com.lowagie.text.pdf.PdfPTable;
-import com.lowagie.text.pdf.PdfWriter;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,22 +53,52 @@ public class ClinicDataService {
     public byte[] exportPdf(String kind) {
         List<String> headers = exportHeaders(kind);
         List<List<String>> rows = exportRows(kind);
+        String kindKey = kind == null ? "" : kind.toLowerCase(Locale.ROOT);
         try {
+            PdfReportTheme theme = PdfReportTheme.create();
+            boolean landscape = headers.size() >= 6;
+            Document document = landscape ? PdfLayout.createLandscapeDocument() : PdfLayout.createPortraitDocument();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            Document document = new Document();
-            PdfWriter.getInstance(document, out);
+            PdfLayout.openWriter(document, out, "Front Office", theme);
             document.open();
-            document.add(new Paragraph("Bayport Veterinary Clinic — " + kind));
-            PdfPTable table = new PdfPTable(headers.size());
-            for (String header : headers) {
-                table.addCell(header);
+
+            String title = switch (kindKey) {
+                case "owners" -> "PET RECORDS — OWNERS";
+                case "pets" -> "PET RECORDS — PETS";
+                case "appointments" -> "APPOINTMENT REPORT";
+                case "invoices" -> "BILLING — INVOICES";
+                case "prescriptions" -> "PRESCRIPTION RECORDS";
+                case "inventory" -> "INVENTORY — STOCK";
+                default -> "CLINIC DATA — " + PdfLayout.humanizeKind(kind).toUpperCase(Locale.ROOT);
+            };
+
+            PdfLayout.addHeader(document, theme);
+            PdfLayout.addDocumentTitle(document, theme, title);
+            Map<String, String> meta = new LinkedHashMap<>();
+            meta.put("Type", PdfLayout.humanizeKind(kind));
+            meta.put("Records Listed", String.valueOf(rows.size()));
+            PdfLayout.addMetadata(document, theme, PdfLayout.metadataWithGenerated(meta));
+
+            float equal = 100f / Math.max(1, headers.size());
+            PdfColumn[] columns = new PdfColumn[headers.size()];
+            for (int i = 0; i < headers.size(); i++) {
+                columns[i] = new PdfColumn(PdfLayout.humanizeKind(headers.get(i)), equal);
             }
-            for (List<String> row : rows) {
-                for (String value : row) {
-                    table.addCell(value == null ? "" : value);
+
+            if (rows.isEmpty()) {
+                PdfLayout.addEmptyNotice(document, theme, "No records to display.");
+            } else {
+                PdfPTable table = PdfLayout.createTable(theme, columns);
+                for (List<String> row : rows) {
+                    String[] values = new String[columns.length];
+                    for (int i = 0; i < columns.length; i++) {
+                        values[i] = i < row.size() && row.get(i) != null ? row.get(i) : "";
+                    }
+                    PdfLayout.addBodyRow(table, theme, columns, values);
                 }
+                document.add(table);
             }
-            document.add(table);
+
             document.close();
             return out.toByteArray();
         } catch (Exception ex) {
@@ -92,7 +124,7 @@ public class ClinicDataService {
     private List<String> exportHeaders(String kind) {
         return switch (kind == null ? "" : kind.toLowerCase(Locale.ROOT)) {
             case "owners" -> List.of("fullName", "phone", "email", "address");
-            case "pets" -> List.of("name", "species", "breed", "owner", "recordStatus");
+            case "pets" -> List.of("petCode", "name", "species", "breed", "owner", "recordStatus");
             case "appointments" -> List.of("date", "time", "vet", "owner", "status");
             case "invoices" -> List.of("id", "ownerName", "petName", "amount", "status");
             case "prescriptions" -> List.of("pet", "drug", "dosage", "prescriber", "date");
@@ -109,7 +141,7 @@ public class ClinicDataService {
                     .toList();
             case "pets" -> petRepository.findAll().stream()
                     .filter(pet -> pet.getDeleted() == null || !pet.getDeleted())
-                    .map(pet -> List.of(text(pet.getName()), text(pet.getSpecies()), text(pet.getBreed()), text(pet.getOwner()), text(pet.getRecordStatus())))
+                    .map(pet -> List.of(text(pet.getPetCode()), text(pet.getName()), text(pet.getSpecies()), text(pet.getBreed()), text(pet.getOwner()), text(pet.getRecordStatus())))
                     .toList();
             case "appointments" -> bayportService.getAllAppointments().stream()
                     .map(row -> List.of(String.valueOf(row.getDate()), text(row.getTime()), text(row.getVet()), text(row.getOwner()), text(row.getStatus())))

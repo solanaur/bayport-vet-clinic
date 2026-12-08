@@ -95,6 +95,10 @@ public class ClinicBackupService {
 
     @Scheduled(cron = "${bayport.backup.cron:0 15 2 * * *}")
     public void scheduledBackup() {
+        if (!BackupRules.supportsAppManagedDump(jdbcUrl)) {
+            log.info("Scheduled backup skipped: Postgres/Supabase uses host backups, not app dumps.");
+            return;
+        }
         try {
             createBackup("scheduled");
         } catch (IllegalStateException ex) {
@@ -104,6 +108,9 @@ public class ClinicBackupService {
 
     @Scheduled(cron = "0 5 * * * *")
     public void scheduledStaleCheck() {
+        if (!BackupRules.supportsAppManagedDump(jdbcUrl)) {
+            return;
+        }
         Map<String, Object> status = status();
         if (Boolean.TRUE.equals(status.get("ok"))) {
             return;
@@ -130,6 +137,10 @@ public class ClinicBackupService {
     }
 
     private BackupRun createBackupUnlocked(String reason) {
+        if (!BackupRules.supportsAppManagedDump(jdbcUrl)) {
+            throw new IllegalStateException(
+                    "This database type cannot be backed up by the app. Use Supabase (or host) backups for Postgres.");
+        }
         BackupRun run = new BackupRun();
         run.setStartedAt(LocalDateTime.now());
         run.setStatus("RUNNING");
@@ -353,9 +364,20 @@ public class ClinicBackupService {
 
     /**
      * Health-screen detail: requires a SUCCESS run whose zip still exists and passes archive checks.
+     * On Postgres/Supabase the app does not dump; report host-managed backups instead of failing.
      */
     public Map<String, Object> healthStatus() {
         Map<String, Object> body = new LinkedHashMap<>();
+        if (!BackupRules.supportsAppManagedDump(jdbcUrl)) {
+            body.put("ok", true);
+            body.put("found", true);
+            body.put("fileValid", true);
+            body.put("providerManaged", true);
+            body.put("finishedAt", null);
+            body.put("finishedAtDisplay", null);
+            body.put("message", "App dumps are not used on Postgres. Rely on Supabase project backups.");
+            return body;
+        }
         BackupRun latest = backupRunRepository.findFirstByStatusOrderByFinishedAtDesc("SUCCESS");
         if (latest == null || latest.getLocation() == null || latest.getLocation().isBlank()) {
             body.put("ok", false);
@@ -449,6 +471,10 @@ public class ClinicBackupService {
     }
 
     private String dumpDatabase(Path temp) throws Exception {
+        if (!BackupRules.supportsAppManagedDump(jdbcUrl)) {
+            throw new IllegalStateException(
+                    "This database type cannot be backed up by the app. Use Supabase (or host) backups for Postgres.");
+        }
         if (jdbcUrl.startsWith("jdbc:h2:")) {
             Path target = temp.resolve("database.zip");
             String sqlPath = target.toAbsolutePath().toString().replace('\\', '/').replace("'", "''");

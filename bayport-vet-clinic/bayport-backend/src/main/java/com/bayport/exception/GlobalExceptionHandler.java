@@ -84,13 +84,32 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleAllExceptions(Exception ex, WebRequest request) {
+        Throwable root = ex;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String rootMessage = root.getMessage();
+        if (rootMessage == null || rootMessage.isBlank()) {
+            rootMessage = ex.getMessage();
+        }
+        if (rootMessage == null || rootMessage.isBlank()) {
+            rootMessage = root.getClass().getSimpleName();
+        }
+        // Keep response useful for clinic debugging without dumping a stack trace.
+        String safeDetail = root.getClass().getSimpleName() + ": " + rootMessage;
+        if (safeDetail.length() > 400) {
+            safeDetail = safeDetail.substring(0, 400);
+        }
+
         Map<String, Object> body = new HashMap<>();
         body.put("timestamp", LocalDateTime.now().toString());
         body.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
         body.put("error", "Internal server error");
-        body.put("message", "Unexpected server error");
+        body.put("message", safeDetail);
         body.put("path", request.getDescription(false));
 
+        // WARN so it appears in Render's default log stream; ERROR keeps the stack.
+        log.warn("Unhandled exception at {}: {}", request.getDescription(false), safeDetail);
         log.error("Unhandled exception at {}: ", request.getDescription(false), ex);
 
         return new ResponseEntity<>(body, HttpStatus.INTERNAL_SERVER_ERROR);

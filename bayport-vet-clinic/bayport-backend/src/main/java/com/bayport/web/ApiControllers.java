@@ -6,7 +6,6 @@ import com.bayport.entity.*;
 import com.bayport.exception.ResourceNotFoundException;
 import com.bayport.service.PdfService;
 import com.bayport.service.BayportService;
-import com.bayport.service.EmailService;
 import com.bayport.service.InventoryService;
 import com.bayport.service.PosService;
 import com.bayport.service.ReportService;
@@ -42,8 +41,6 @@ public class ApiControllers {
     private final String uploadDir;
     private final FileStorageService fileStorageService;
     private final com.bayport.repository.UserRepository userRepository;
-    private final com.bayport.repository.OwnerRepository ownerRepository;
-    private final EmailService emailService;
     private final PosService posService;
     private final InventoryService inventoryService;
     private final RecordAccessService recordAccessService;
@@ -55,8 +52,6 @@ public class ApiControllers {
             PdfService pdfService,
             @Value("${bayport.upload-dir:uploads}") String uploadDir,
             com.bayport.repository.UserRepository userRepository,
-            com.bayport.repository.OwnerRepository ownerRepository,
-            EmailService emailService,
             PosService posService,
             InventoryService inventoryService,
             FileStorageService fileStorageService,
@@ -68,8 +63,6 @@ public class ApiControllers {
         this.pdfService = pdfService;
         this.uploadDir = (uploadDir == null || uploadDir.isBlank()) ? "uploads" : uploadDir;
         this.userRepository = userRepository;
-        this.ownerRepository = ownerRepository;
-        this.emailService = emailService;
         this.posService = posService;
         this.inventoryService = inventoryService;
         this.fileStorageService = fileStorageService;
@@ -202,6 +195,16 @@ public class ApiControllers {
         Pet updated = bayportService.updatePet(id, pet);
         auditLogService.log("PET_UPDATED", "Pet", String.valueOf(id), "Pet updated", null);
         return ResponseEntity.ok(updated);
+    }
+
+    @GetMapping("/pets/{id}/changes")
+    @PreAuthorize("hasAnyRole('ADMIN','FRONT_OFFICE','RECEPTIONIST','PHARMACIST','VET','STAFF')")
+    public ResponseEntity<?> getPetChanges(@PathVariable("id") long id) {
+        recordAccessService.requirePetAccess(id);
+        if (bayportService.getPetById(id).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(bayportService.getPetChangeHistory(id));
     }
 
 
@@ -521,41 +524,29 @@ public class ApiControllers {
     }
 
     /* --------- Health / Status --------- */
+    /**
+     * Public liveness for cold-start polling. Ops detail lives on {@code GET /api/admin/health}.
+     */
     @GetMapping("/health")
     public ResponseEntity<Map<String, Object>> health() {
         Map<String, Object> body = new HashMap<>();
         body.put("status", "UP");
         body.put("timestamp", java.time.Instant.now().toString());
-        body.put("mailConfigured", emailService.isConfigured());
-        body.put("canSendToAnyRecipient", emailService.canSendToAnyRecipient());
-        body.put("emailProvider", emailService.describeProvider());
-        body.put("resendSandbox", emailService.isResendSandbox());
-        if (emailService.usesBrevo()) {
-            body.put("brevoFrom", emailService.getBrevoFromEmail());
-        }
-        body.put("netlifyEmailRelay", emailService.usesNetlifyRelay());
-        if (emailService.isResendSandbox()) {
-            body.put("resendFrom", emailService.getResendFrom());
-            body.put("resendSandboxNote", emailService.resendSandboxNote());
-        }
-        body.put("renderSmtpBlocked", true);
-        body.put("mailHost", emailService.usesResend() ? "api.resend.com" : "smtp.gmail.com");
-        body.put("mailPort", emailService.usesResend() ? "443" : System.getenv().getOrDefault("SPRING_MAIL_PORT", "465"));
-        body.put("schedulingEnabled", true);
         try {
-            long petCount = bayportService.countActivePets();
+            bayportService.countActivePets();
             body.put("databaseConnected", true);
-            body.put("petCount", petCount);
         } catch (Exception dbEx) {
             body.put("databaseConnected", false);
-            body.put("databaseError", dbEx.getMessage());
         }
         return ResponseEntity.ok(body);
     }
 
     @GetMapping("/pets/search")
-    public ResponseEntity<List<Pet>> searchPets(@RequestParam(name = "name") String name) {
-        return ResponseEntity.ok(bayportService.findPetsByName(name));
+    public ResponseEntity<List<Pet>> searchPets(
+            @RequestParam(name = "name", required = false) String name,
+            @RequestParam(name = "q", required = false) String q) {
+        String query = (q != null && !q.isBlank()) ? q : name;
+        return ResponseEntity.ok(bayportService.searchPets(query));
     }
 
     @GetMapping(value = "/prescriptions/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
@@ -570,52 +561,6 @@ public class ApiControllers {
                             .header(HttpHeaders.CONTENT_DISPOSITION,
                                     "attachment; filename=Prescription_" + firstPrescription.getPet() + "_" + firstPrescription.getDate() + ".pdf")
                             .body(pdf);
-                })
-                .orElse(ResponseEntity.notFound().build());
-    }
-
-    @PostMapping("/prescriptions/{id}/email")
-    public ResponseEntity<Map<String, Object>> emailPrescriptionToOwner(@PathVariable long id,
-                                                                        @RequestParam(name = "group", required = false) String groupKey,
-                                                                        @RequestBody(required = false) Map<String, String> request) {
-        return bayportService.getPrescriptionById(id)
-                .map(firstPrescription -> {
-                    List<Prescription> prescriptions = resolvePrescriptionGroup(firstPrescription, groupKey);
-                    String to = request != null ? request.get("to") : null;
-                    if (to == null || to.isBlank()) {
-                        if (firstPrescription.getPetId() != null) {
-                            to = bayportService.getPetById(firstPrescription.getPetId())
-                                    .flatMap(p -> p.getOwnerId() == null ? Optional.empty() : ownerRepository.findById(p.getOwnerId()))
-                                    .map(Owner::getEmail)
-                                    .orElse(null);
-                        }
-                    }
-                    if (to == null || to.isBlank()) {
-                        throw new IllegalArgumentException("Owner email is not available for this prescription.");
-                    }
-                    String subject = (request != null && request.get("subject") != null && !request.get("subject").isBlank())
-                            ? request.get("subject")
-                            : "Prescription for " + Optional.ofNullable(firstPrescription.getPet()).orElse("your pet");
-                    String body = (request != null && request.get("message") != null && !request.get("message").isBlank())
-                            ? request.get("message")
-                            : buildPrescriptionEmailBody(prescriptions);
-                    try {
-                        emailService.sendEmail(to, subject, body);
-                    } catch (RuntimeException mailEx) {
-                        Map<String, Object> err = new HashMap<>();
-                        err.put("status", "failed");
-                        err.put("error", emailService.toClientMessage(mailEx));
-                        err.put("resendSandbox", emailService.isResendSandbox());
-                        if (emailService.isResendSandbox()) {
-                            err.put("resendSandboxNote", emailService.resendSandboxNote());
-                        }
-                        return ResponseEntity.status(502).body(err);
-                    }
-                    Map<String, Object> response = new HashMap<>();
-                    response.put("status", "sent");
-                    response.put("to", to);
-                    response.put("count", prescriptions.size());
-                    return ResponseEntity.ok(response);
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -669,29 +614,6 @@ public class ApiControllers {
                         firstPrescription.getPrescriber().equals(p.getPrescriber()))
                 .collect(java.util.stream.Collectors.toList());
         return grouped.isEmpty() ? java.util.Collections.singletonList(firstPrescription) : grouped;
-    }
-
-    private String buildPrescriptionEmailBody(List<Prescription> prescriptions) {
-        Prescription first = prescriptions.get(0);
-        StringBuilder body = new StringBuilder();
-        body.append("Hello ").append(Optional.ofNullable(first.getOwner()).orElse("Pet Owner")).append(",\n\n");
-        body.append("Please see your pet prescription details below:\n\n");
-        body.append("Pet: ").append(Optional.ofNullable(first.getPet()).orElse("N/A")).append("\n");
-        body.append("Date: ").append(first.getDate() != null ? first.getDate().toString() : "N/A").append("\n");
-        body.append("Prescriber: ").append(Optional.ofNullable(first.getPrescriber()).orElse("N/A")).append("\n\n");
-        body.append("Medicines:\n");
-        for (Prescription p : prescriptions) {
-            body.append("- ").append(Optional.ofNullable(p.getDrug()).orElse("N/A"));
-            if (p.getDosage() != null && !p.getDosage().isBlank()) {
-                body.append(" | Dosage: ").append(p.getDosage());
-            }
-            if (p.getDirections() != null && !p.getDirections().isBlank()) {
-                body.append(" | Instructions: ").append(p.getDirections());
-            }
-            body.append("\n");
-        }
-        body.append("\nThank you,\nBayport Veterinary Clinic");
-        return body.toString();
     }
 
     @GetMapping(value = "/reports/summary/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
