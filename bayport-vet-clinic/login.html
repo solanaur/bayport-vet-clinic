@@ -412,12 +412,21 @@
       }
 
       if (window.isHostedProductionSite && window.isHostedProductionSite() && typeof window.ensureBackendReady === "function") {
-        loginBtn.textContent = "Starting server…";
-        const ready = await window.ensureBackendReady(180000);
+        loginBtn.textContent = "Connecting…";
+        const ready = await window.ensureBackendReady(20000);
         if (!ready) {
           loginBtn.disabled = false;
           loginBtn.innerHTML = originalText;
-          showError("Cannot reach the clinic server yet. Wait a moment and click Log In again.", "error");
+          const host = (location.hostname || "").toLowerCase();
+          const corsHint = host.includes("bayportvc.org")
+            ? " Add https://bayportvc.org and https://www.bayportvc.org to Render SPRING_WEB_CORS_ALLOWED_ORIGINS, then restart the API."
+            : "";
+          showError(
+            (window.__bayportBackendCorsLikely
+              ? "Browser blocked the API (CORS)."
+              : "Cannot reach the clinic server yet.") + corsHint,
+            "error"
+          );
           return;
         }
         loginBtn.textContent = "Signing in…";
