@@ -528,6 +528,7 @@ window.Api = {
       body: { mfaToken },
     }),
     logout: () => ApiHttp("/auth/logout", { method: "POST", token: Api.token() }),
+    bindSession: () => ApiHttp("/me/session/bind", { method: "POST", token: Api.token() }),
     totpQr: (token) => ApiHttp("/me/totp-qr", { token }),
     confirmTotp: (token, code) => ApiHttp("/me/totp/confirm", {
       method: "POST",

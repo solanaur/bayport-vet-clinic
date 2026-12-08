@@ -55,6 +55,7 @@ public class SystemHealthService {
         body.put("database", databaseStatus());
         body.put("email", email);
         body.put("storage", storage);
+        body.put("uploads", uploadsPersistenceStatus());
         body.put("backup", clinicBackupService.healthStatus());
         body.put("checkedAt", checkedAt.toString());
         body.put("checkedAtDisplay", DISPLAY_TIME.format(checkedAt.atZone(ZoneId.systemDefault())));
@@ -62,6 +63,29 @@ public class SystemHealthService {
         body.put("mailConfigured", Boolean.TRUE.equals(email.get("configured")));
         body.put("diskFreeBytes", storage.get("freeBytes"));
         return body;
+    }
+
+    private Map<String, Object> uploadsPersistenceStatus() {
+        Map<String, Object> uploads = new LinkedHashMap<>();
+        String absolute = Path.of(uploadDir).toAbsolutePath().normalize().toString();
+        boolean onRender = System.getenv("RENDER") != null || System.getenv("RENDER_SERVICE_ID") != null;
+        boolean looksPersistent = absolute.startsWith("/var/data");
+        uploads.put("configuredPath", absolute);
+        uploads.put("onRender", onRender);
+        uploads.put("persistentDiskLikely", looksPersistent);
+        if (onRender && !looksPersistent) {
+            uploads.put("status", "Ephemeral");
+            uploads.put("message",
+                    "Pet photos will disappear on each Render redeploy. Attach a Disk mounted at /var/data/bayport "
+                            + "and set BAYPORT_UPLOAD_DIR=/var/data/bayport/uploads.");
+        } else if (looksPersistent) {
+            uploads.put("status", "Persistent path");
+            uploads.put("message", "Upload directory is under /var/data (Render disk mount expected).");
+        } else {
+            uploads.put("status", "Local path");
+            uploads.put("message", "Using " + absolute);
+        }
+        return uploads;
     }
 
     private String resolveVersion() {

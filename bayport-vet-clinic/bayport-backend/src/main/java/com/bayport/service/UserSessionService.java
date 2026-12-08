@@ -36,10 +36,11 @@ public class UserSessionService {
         session.setSessionKey(UUID.randomUUID().toString().replace("-", ""));
         session.setUser(user);
         String ua = truncate(header(request, "User-Agent"), 512);
+        String deviceId = truncate(header(request, "X-Bayport-Device-Id"), 80);
         session.setUserAgent(ua);
-        session.setDeviceLabel(describeDevice(ua, header(request, "X-Bayport-Client")));
+        session.setClientDeviceId(deviceId);
+        session.setDeviceLabel(describeDevice(ua, header(request, "X-Bayport-Client"), deviceId));
         session.setIpAddress(truncate(clientIpResolver.resolve(request), 64));
-        session.setClientDeviceId(truncate(header(request, "X-Bayport-Device-Id"), 80));
         session.setCreatedAt(now);
         session.setLastSeenAt(now);
         return userSessionRepository.save(session);
@@ -112,6 +113,7 @@ public class UserSessionService {
         row.put("id", session.getId());
         row.put("sessionKey", session.getSessionKey());
         row.put("deviceLabel", session.getDeviceLabel());
+        row.put("deviceId", session.getClientDeviceId() != null ? session.getClientDeviceId() : "");
         row.put("ipAddress", session.getIpAddress() != null ? session.getIpAddress() : "");
         row.put("createdAt", session.getCreatedAt() != null ? session.getCreatedAt().toString() : null);
         row.put("lastSeenAt", session.getLastSeenAt() != null ? session.getLastSeenAt().toString() : null);
@@ -134,32 +136,53 @@ public class UserSessionService {
     }
 
     static String describeDevice(String userAgent, String clientHint) {
+        return describeDevice(userAgent, clientHint, null);
+    }
+
+    static String describeDevice(String userAgent, String clientHint, String deviceId) {
+        String base;
         if (clientHint != null && !clientHint.isBlank()) {
             String hint = clientHint.trim().toLowerCase(Locale.ROOT);
             if (hint.contains("desktop") || hint.contains("electron")) {
-                return "Bayport Desktop";
+                base = "Bayport Desktop";
+            } else {
+                base = null;
             }
+        } else {
+            base = null;
         }
-        String ua = userAgent == null ? "" : userAgent;
-        String lower = ua.toLowerCase(Locale.ROOT);
-        String browser = "Web Browser";
-        if (lower.contains("edg/")) browser = "Edge";
-        else if (lower.contains("chrome/") && !lower.contains("edg/")) browser = "Chrome";
-        else if (lower.contains("safari/") && !lower.contains("chrome/")) browser = "Safari";
-        else if (lower.contains("firefox/")) browser = "Firefox";
+        if (base == null) {
+            String ua = userAgent == null ? "" : userAgent;
+            String lower = ua.toLowerCase(Locale.ROOT);
+            String browser = "Web Browser";
+            if (lower.contains("edg/")) browser = "Edge";
+            else if (lower.contains("chrome/") && !lower.contains("edg/")) browser = "Chrome";
+            else if (lower.contains("safari/") && !lower.contains("chrome/")) browser = "Safari";
+            else if (lower.contains("firefox/")) browser = "Firefox";
 
-        String device = "Computer";
-        if (lower.contains("iphone")) device = "iPhone";
-        else if (lower.contains("ipad")) device = "iPad";
-        else if (lower.contains("android")) device = "Android";
-        else if (lower.contains("mac os") || lower.contains("macintosh")) device = "Mac";
-        else if (lower.contains("windows")) device = "Windows";
-        else if (lower.contains("linux")) device = "Linux";
+            String device = "Computer";
+            if (lower.contains("iphone")) device = "iPhone";
+            else if (lower.contains("ipad")) device = "iPad";
+            else if (lower.contains("android")) device = "Android";
+            else if (lower.contains("mac os") || lower.contains("macintosh")) device = "Mac";
+            else if (lower.contains("windows")) device = "Windows";
+            else if (lower.contains("linux")) device = "Linux";
 
-        if ("Computer".equals(device)) {
-            return browser + " — Web Browser";
+            base = "Computer".equals(device) ? (browser + " — Web Browser") : (device + " · " + browser);
         }
-        return device + " · " + browser;
+        String suffix = deviceSuffix(deviceId);
+        return suffix == null ? base : base + " · " + suffix;
+    }
+
+    private static String deviceSuffix(String deviceId) {
+        if (deviceId == null || deviceId.isBlank()) {
+            return null;
+        }
+        String cleaned = deviceId.replaceAll("[^A-Za-z0-9]", "");
+        if (cleaned.length() < 4) {
+            return null;
+        }
+        return cleaned.substring(cleaned.length() - 4).toUpperCase(Locale.ROOT);
     }
 
     private static String header(HttpServletRequest request, String name) {

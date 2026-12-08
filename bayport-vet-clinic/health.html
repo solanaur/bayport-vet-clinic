@@ -141,11 +141,15 @@
         const emailExtra = data.email && data.email.provider
           ? (email.hint ? email.hint + " · " : "") + "provider " + data.email.provider
           : email.hint;
+        const uploads = data.uploads || {};
+        const uploadsTone = uploads.persistentDiskLikely ? "green"
+          : uploads.onRender ? "amber" : "gray";
         box.innerHTML = [
           row("Application Version", esc(data.version || "unknown"), "", "gray"),
           row("Database Connection", esc(dbStatus), "", dbOk ? "green" : "red"),
           row("Email Service", esc(email.value), emailExtra, emailTone),
           row("Available Storage", storage.value, storage.hint, storageTone),
+          row("Pet photo storage", esc(uploads.status || "—"), esc(uploads.message || ""), uploadsTone),
           row("Last Successful Backup", backup.value, backup.hint, backupTone),
           row("Last System Check", esc(data.checkedAtDisplay || data.checkedAt || "—"), "", "gray"),
         ].join("");
