@@ -6,6 +6,7 @@ import com.bayport.repository.MfaCodeRepository;
 import com.bayport.repository.MfaRecoveryCodeRepository;
 import com.bayport.repository.RoleRepository;
 import com.bayport.repository.UserRepository;
+import com.bayport.repository.UserSessionRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ public class DevBypassAccountService {
     private final PasswordEncoder passwordEncoder;
     private final MfaCodeRepository mfaCodeRepository;
     private final MfaRecoveryCodeRepository recoveryCodeRepository;
+    private final UserSessionRepository userSessionRepository;
 
     public DevBypassAccountService(
             @Value("${bayport.dev.bypass-logins:false}") boolean enabled,
@@ -31,13 +33,15 @@ public class DevBypassAccountService {
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
             MfaCodeRepository mfaCodeRepository,
-            MfaRecoveryCodeRepository recoveryCodeRepository) {
+            MfaRecoveryCodeRepository recoveryCodeRepository,
+            UserSessionRepository userSessionRepository) {
         this.enabled = enabled;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.mfaCodeRepository = mfaCodeRepository;
         this.recoveryCodeRepository = recoveryCodeRepository;
+        this.userSessionRepository = userSessionRepository;
     }
 
     public boolean allows(String username, String password) {
@@ -113,6 +117,7 @@ public class DevBypassAccountService {
         mfaCodeRepository.deleteByUser(user);
         if (user.getId() != null) {
             recoveryCodeRepository.deleteByUserId(user.getId());
+            userSessionRepository.deleteByUserId(user.getId());
         }
         userRepository.delete(user);
     }

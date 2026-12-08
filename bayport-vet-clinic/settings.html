@@ -20,9 +20,8 @@
     <main class="flex-1 p-5 lg:p-8 min-w-0 overflow-y-auto">
       <div class="max-w-4xl mx-auto space-y-6">
         <div>
-          <h1 class="bp-page-title">Settings</h1>
-          <p class="bp-page-desc">Administration, audit, backups, and signed-in devices — in one place.</p>
-        </div>
+            <h1 class="bp-page-title">Settings</h1>
+          </div>
 
         <section>
           <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Administration</h2>
@@ -49,11 +48,14 @@
 
   <script src="assets/deploy-env.js"></script>
   <script src="assets/api.js"></script>
-  <script src="assets/app.js"></script>
+  <script src="assets/app.js?v=20261209a"></script>
+  <script src="assets/app-header.js?v=20261105c"></script>
   <script>
     ensureLoggedIn();
     guard("settings");
-    renderAppHeader(document.getElementById("bpAppHeader"));
+    if (typeof initBayportAppHeader === "function") {
+      initBayportAppHeader(document.getElementById("bpAppHeader"), { accent: "soft-teal" });
+    }
     renderSidebar(document.getElementById("sidebarNav"), getRole(), "settings.html");
 
     function card(title, href, blurb, iconKey) {
@@ -72,10 +74,12 @@
       btn.type = "button";
       btn.className =
         "text-left w-full rounded-xl border border-slate-200 bg-white px-4 py-4 hover:border-[var(--bp-primary,#0F5CC0)]/40 hover:bg-slate-50 transition flex gap-3 items-start";
+      const sub = blurb
+        ? `<span class="block text-xs text-slate-500 mt-0.5 leading-snug">${blurb}</span>`
+        : "";
       btn.innerHTML =
         `<span class="mt-0.5 text-[var(--bp-primary,#0F5CC0)] shrink-0">${svg}</span>` +
-        `<span class="min-w-0"><span class="block font-semibold text-slate-900 text-sm">${title}</span>` +
-        `<span class="block text-xs text-slate-500 mt-0.5 leading-snug">${blurb}</span></span>`;
+        `<span class="min-w-0"><span class="block font-semibold text-slate-900 text-sm">${title}</span>${sub}</span>`;
       btn.onclick = () => { location.href = href; };
       return btn;
     }
@@ -94,7 +98,7 @@
       card("SMS / Semaphore", "sms.html", "Credits, recent texts, pause outbound SMS", "sms"),
     );
     document.getElementById("securityLinks").append(
-      card("Access & Devices", "access-devices.html", "Where Bayport is signed in — and which account", "access-devices"),
+      card("Access & Devices", "access-devices.html", "", "access-devices"),
     );
   </script>
 </body>
