@@ -11,6 +11,10 @@ public class ConsultationCreateRequest {
     private String diagnosis;
     private String notes;
     private String vet;
+    /** Optional follow-up visit date (yyyy-MM-dd). */
+    private String followUpDate;
+    /** Days before follow-up to notify: 0, 1, 3, 5, or 7. */
+    private Integer followUpAdvanceDays;
     private List<ConsultationServiceRequest> services = new ArrayList<>();
 
     public Long getPetId() { return petId; }
@@ -33,6 +37,14 @@ public class ConsultationCreateRequest {
 
     public String getVet() { return vet; }
     public void setVet(String vet) { this.vet = vet; }
+
+    public String getFollowUpDate() { return followUpDate; }
+    public void setFollowUpDate(String followUpDate) { this.followUpDate = followUpDate; }
+
+    public Integer getFollowUpAdvanceDays() { return followUpAdvanceDays; }
+    public void setFollowUpAdvanceDays(Integer followUpAdvanceDays) {
+        this.followUpAdvanceDays = followUpAdvanceDays;
+    }
 
     public List<ConsultationServiceRequest> getServices() { return services; }
     public void setServices(List<ConsultationServiceRequest> services) {

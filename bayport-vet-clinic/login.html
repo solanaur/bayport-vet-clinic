@@ -115,9 +115,10 @@
           </div>
 
           <div id="otpSection" class="auth-otp-section">
-            <label for="otpCode" id="otpCodeLabel">Google Authenticator or recovery code</label>
-            <input id="otpCode" type="text" maxlength="12" inputmode="text" placeholder="000000" autocomplete="one-time-code"/>
-            <p id="otpHint" class="auth-otp-hint">After your password is set, enter the 6-digit Google Authenticator code.</p>
+            <label for="otpCode" id="otpCodeLabel">Verification code</label>
+            <input id="otpCode" type="text" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="one-time-code"/>
+            <p id="otpHint" class="auth-otp-hint">Enter the 6-digit code sent to your email.</p>
+            <button type="button" id="resendOtpBtn" class="auth-forgot" style="display:none;margin-top:8px;background:none;border:0;padding:0;cursor:pointer;">Resend code</button>
             <button type="button" id="viewQrBtn" class="auth-forgot" style="display:none;margin-top:8px;background:none;border:0;padding:0;cursor:pointer;">View QR code for Google Authenticator</button>
             <div class="auth-tos-row">
               <input type="checkbox" id="tosCheckbox"/>
@@ -281,6 +282,12 @@
     let mfaSetupToken = null;
     let pendingTotpUri = "";
     let pendingSession = null;
+    let resendBusy = false;
+
+    function otpDeliveryHint(emailSent, smsSent, fallback) {
+      if (emailSent) return "We sent a 6-digit code to your email.";
+      return fallback || "Enter the 6-digit code sent to your email.";
+    }
 
     function paintLoginQr(uri) {
       const host = document.getElementById("qrHost");
@@ -462,40 +469,31 @@
       } else if (res.msg === "PASSWORD_CHANGE_REQUIRED") {
         const modal = document.getElementById("passwordChangeModal");
         const err = document.getElementById("passwordChangeError");
-        if (err) err.textContent = res.message || "";
+        if (err) {
+          err.textContent = "";
+          err.classList.remove("is-visible", "is-error", "is-info");
+        }
         modal.classList.add("is-open");
         document.getElementById("replaceNewPassword").focus();
       } else if (res.msg === "MFA_SETUP_REQUIRED") {
-        mfaSetupToken = res.mfaSetupToken || "";
-        mfaToken = null;
-        otpSection.classList.add("is-visible");
-        document.getElementById("username").disabled = true;
-        document.getElementById("password").disabled = true;
-        document.getElementById("otpCodeLabel").textContent = "Google Authenticator code (6 digits)";
-        otpCodeInput.maxLength = 6;
-        otpCodeInput.placeholder = "000000";
-        document.getElementById("viewQrBtn").style.display = "inline";
-        showError(res.message || "Scan the QR code in Google Authenticator, then enter the 6-digit code.", "info");
-        document.getElementById("otpHint").textContent = "This code is required before a session is created. Save the recovery codes shown after it matches.";
-        try {
-          const qr = await Api.auth.totpQr(mfaSetupToken);
-          if (qr && qr.otpauthUri) openQrModal(qr.otpauthUri);
-        } catch (err) {
-          showError(err.message || "Could not open the Google Authenticator QR code.", "error");
-        }
-        otpCodeInput.focus();
+        // Login uses email/SMS OTP only; Authenticator setup is not part of sign-in.
+        showError(res.message || "Authenticator setup is not used for login. Contact an administrator.", "error");
       } else if (res.msg === "MFA_REQUIRED") {
         mfaToken = res.mfaToken || "";
         mfaSetupToken = null;
         otpSection.classList.add("is-visible");
         document.getElementById("username").disabled = true;
         document.getElementById("password").disabled = true;
-        document.getElementById("otpCodeLabel").textContent = "Google Authenticator or recovery code";
-        otpCodeInput.maxLength = 12;
+        document.getElementById("otpCodeLabel").textContent = "Verification code";
+        otpCodeInput.maxLength = 6;
         otpCodeInput.placeholder = "000000";
         document.getElementById("viewQrBtn").style.display = "none";
-        showError(res.mfaMessage || "Enter the 6-digit code from Google Authenticator, or a one-time recovery code.", "info");
-        document.getElementById("otpHint").textContent = "Open Google Authenticator, or use one saved recovery code.";
+        const resendBtn = document.getElementById("resendOtpBtn");
+        if (resendBtn) resendBtn.style.display = "inline";
+        const hint = otpDeliveryHint(res.emailSent, res.smsSent, res.mfaMessage);
+        showError(hint, "info");
+        document.getElementById("otpHint").textContent = "Check your email inbox, then enter the 6-digit code. Codes expire after a few minutes.";
+        otpCodeInput.value = "";
         otpCodeInput.focus();
       } else if (res.msg === "TOS_REQUIRED") {
         showError("Please accept the Terms and Conditions to continue.", "error");
@@ -511,11 +509,41 @@
 
     loginForm.addEventListener("submit", doLogin);
 
+    document.getElementById("resendOtpBtn").addEventListener("click", async () => {
+      if (!mfaToken || resendBusy) return;
+      resendBusy = true;
+      const btn = document.getElementById("resendOtpBtn");
+      const prev = btn.textContent;
+      btn.textContent = "Sending…";
+      btn.disabled = true;
+      try {
+        const payload = await Api.auth.resendMfa(mfaToken);
+        const hint = otpDeliveryHint(payload.emailSent, payload.smsSent, payload.message);
+        showError(hint || "A new code was sent.", "info");
+        otpCodeInput.value = "";
+        otpCodeInput.focus();
+      } catch (err) {
+        showError(err.message || "Could not resend the code. Try signing in again.", "error");
+      } finally {
+        btn.textContent = prev;
+        btn.disabled = false;
+        resendBusy = false;
+      }
+    });
+
     document.getElementById("replacePasswordBtn").addEventListener("click", async () => {
       const next = document.getElementById("replaceNewPassword").value;
       const confirm = document.getElementById("replaceConfirmPassword").value;
       const err = document.getElementById("passwordChangeError");
-      const show = (text) => { if (err) err.textContent = text || ""; };
+      const show = (text) => {
+        if (!err) return;
+        const msg = String(text || "").trim();
+        err.textContent = msg;
+        err.classList.toggle("is-visible", !!msg);
+        err.classList.toggle("is-error", !!msg);
+        err.classList.remove("is-info");
+      };
+      show("");
       if (!next || next.length < 10) {
         show("New password must be at least 10 characters.");
         return;
@@ -524,21 +552,26 @@
         show("Passwords do not match.");
         return;
       }
+      const username = document.getElementById("username").value.trim();
+      const currentPassword = document.getElementById("password").value;
+      if (!username || !currentPassword) {
+        show("Sign in with the current password first, then choose a new one.");
+        return;
+      }
       const btn = document.getElementById("replacePasswordBtn");
       btn.disabled = true;
+      btn.textContent = "Saving…";
       try {
-        await Api.auth.replaceDefaultPassword(
-          document.getElementById("username").value.trim(),
-          document.getElementById("password").value,
-          next
-        );
+        await Api.auth.replaceDefaultPassword(username, currentPassword, next);
         document.getElementById("password").value = "";
         document.getElementById("passwordChangeModal").classList.remove("is-open");
+        show("");
         showError("Password updated. Sign in with the new password.", "info");
       } catch (e) {
         show(e.message || "Could not update the password.");
       } finally {
         btn.disabled = false;
+        btn.textContent = "Save password";
       }
     });
 

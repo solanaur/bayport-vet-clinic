@@ -8,7 +8,9 @@ import com.bayport.entity.ReminderType;
 import com.bayport.repository.OwnerRepository;
 import com.bayport.repository.PetRepository;
 import com.bayport.repository.ReminderRepository;
+import com.bayport.service.ReminderDispatchPolicy;
 import com.bayport.service.ReminderScheduler;
+import com.bayport.util.ClinicTime;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -61,7 +63,8 @@ public class ReminderController {
         }
 
         String ownerEmail = owner != null ? owner.getEmail() : null;
-        return ReminderDTO.from(r, petCode, petName, ownerName, ownerEmail);
+        String ownerPhone = owner != null ? owner.getPhone() : null;
+        return ReminderDTO.from(r, petCode, petName, ownerName, ownerEmail, ownerPhone);
     }
 
     @GetMapping
@@ -138,7 +141,7 @@ public class ReminderController {
             target.setTitle(petTitle != null && !petTitle.isBlank() ? petTitle : null);
         } else {
             validateGeneralDates(notificationDate, contentDate);
-            if (notificationDate.isBefore(LocalDate.now())) {
+            if (notificationDate.isBefore(ClinicTime.today())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Notification date cannot be in the past");
             }
             String title = body.getTitle() != null ? body.getTitle().trim() : target.getTitle();
@@ -219,7 +222,7 @@ public class ReminderController {
         if (sendDate == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Notification date is required");
         }
-        if (sendDate.isBefore(LocalDate.now())) {
+        if (sendDate.isBefore(ClinicTime.today())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Notification date cannot be in the past");
         }
         if (sendDate.isAfter(serviceDate)) {
@@ -245,7 +248,9 @@ public class ReminderController {
 
     /** Manually trigger delivery of all due pet reminders (same logic as the hourly scheduler). */
     @PostMapping("/dispatch-due")
-    public Map<String, Object> dispatchDue() {
-        return reminderScheduler.sendDueReminders();
+    public Map<String, Object> dispatchDue(@RequestBody(required = false) Map<String, String> body) {
+        ReminderDispatchPolicy.Channel channel = ReminderDispatchPolicy.Channel.from(
+                body != null ? body.get("channels") : null);
+        return reminderScheduler.sendDueReminders(channel);
     }
 }

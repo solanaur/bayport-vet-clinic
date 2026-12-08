@@ -7,10 +7,12 @@ public class ReminderDTO {
     private Long id;
     private Long petId;
     private Long ownerId;
+    private Long consultationId;
     private String petCode;
     private String petName;
     private String ownerName;
     private String ownerEmail;
+    private String ownerPhone;
     private String date;
     private String serviceDate;
     /** Optional create/update hint: notificationDate = serviceDate - advanceDays. */
@@ -44,6 +46,13 @@ public class ReminderDTO {
     }
     public void setOwnerId(Long ownerId) {
         this.ownerId = ownerId;
+    }
+
+    public Long getConsultationId() {
+        return consultationId;
+    }
+    public void setConsultationId(Long consultationId) {
+        this.consultationId = consultationId;
     }
 
     public String getPetCode() {
@@ -136,6 +145,9 @@ public class ReminderDTO {
     public String getOwnerEmail() { return ownerEmail; }
     public void setOwnerEmail(String ownerEmail) { this.ownerEmail = ownerEmail; }
 
+    public String getOwnerPhone() { return ownerPhone; }
+    public void setOwnerPhone(String ownerPhone) { this.ownerPhone = ownerPhone; }
+
     public String getSentAt() { return sentAt; }
     public void setSentAt(String sentAt) { this.sentAt = sentAt; }
 
@@ -143,14 +155,20 @@ public class ReminderDTO {
     public void setTargetEmail(String targetEmail) { this.targetEmail = targetEmail; }
 
     public static ReminderDTO from(Reminder r, String petName, String ownerName, String ownerEmail) {
-        return from(r, null, petName, ownerName, ownerEmail);
+        return from(r, null, petName, ownerName, ownerEmail, null);
     }
 
     public static ReminderDTO from(Reminder r, String petCode, String petName, String ownerName, String ownerEmail) {
+        return from(r, petCode, petName, ownerName, ownerEmail, null);
+    }
+
+    public static ReminderDTO from(Reminder r, String petCode, String petName, String ownerName,
+                                   String ownerEmail, String ownerPhone) {
         ReminderDTO dto = new ReminderDTO();
         dto.setId(r.getId());
         dto.setPetId(r.getPetId());
         dto.setOwnerId(r.getOwnerId());
+        dto.setConsultationId(r.getConsultationId());
         dto.setDate(r.getDate() != null ? r.getDate().toString() : null);
         dto.setServiceDate(r.getServiceDate() != null ? r.getServiceDate().toString() : null);
         dto.setMessage(r.getMessage());
@@ -163,6 +181,7 @@ public class ReminderDTO {
         dto.setPetName(petName);
         dto.setOwnerName(ownerName);
         dto.setOwnerEmail(ownerEmail);
+        dto.setOwnerPhone(ownerPhone);
         dto.setType(r.getType() != null ? r.getType().name() : null);
         dto.setSentAt(r.getSentAt() != null ? r.getSentAt().toString() : null);
         dto.setTargetEmail(r.getTargetEmail());

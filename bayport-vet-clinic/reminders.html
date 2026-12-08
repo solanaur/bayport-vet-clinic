@@ -46,7 +46,7 @@
     .reminders-summary {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.75rem;
+      gap: 12px;
     }
     @media (max-width: 900px) {
       .reminders-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -57,11 +57,11 @@
     .reminders-summary-card {
       background: #fff;
       border: 1px solid var(--bp-border);
-      border-radius: 10px;
-      padding: 0.875rem 1rem;
+      border-radius: 12px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 0.2rem;
+      gap: 0.25rem;
       text-align: left;
       cursor: pointer;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -87,7 +87,7 @@
     }
     .reminders-summary-card--pending .reminders-summary-value { color: #b45309; }
     .reminders-summary-card--sent .reminders-summary-value { color: #047857; }
-    .reminders-summary-card--overdue .reminders-summary-value { color: #b91c1c; }
+    .reminders-summary-card--failed .reminders-summary-value { color: #b91c1c; }
     .rem-action-menu { position: relative; display: inline-flex; }
     .rem-action-menu-panel {
       display: none;
@@ -133,7 +133,7 @@
     .reminders-columns {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 1rem;
+      gap: 20px;
       align-items: start;
     }
     @media (min-width: 1024px) {
@@ -142,7 +142,7 @@
     .reminders-card {
       background: #fff;
       border: 1px solid var(--bp-border);
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -152,7 +152,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      padding: 0.75rem 1rem;
+      padding: 16px;
       border-bottom: 1px solid var(--bp-border);
       background: #fff;
     }
@@ -182,15 +182,62 @@
       display: flex;
       flex-direction: column;
     }
+    .reminder-status-group + .reminder-status-group {
+      border-top: 1px solid #e8eef5;
+    }
+    .reminder-status-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid #eef2f7;
+    }
+    .reminder-status-group-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #64748b;
+    }
+    .reminder-status-group-count {
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .reminder-status-group--pending .reminder-status-group-label { color: #b45309; }
+    .reminder-status-group--failed .reminder-status-group-label { color: #b91c1c; }
+    .reminder-status-group--sent .reminder-status-group-label { color: #047857; }
+    .reminder-status-group--sent .reminder-row {
+      opacity: 0.92;
+    }
+    .reminder-view-more {
+      display: block;
+      width: 100%;
+      margin-top: 0.25rem;
+      padding: 0.55rem 0.75rem;
+      border: 0;
+      border-top: 1px solid #eef2f7;
+      background: #f8fafc;
+      color: #0F5CC0;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+    }
+    .reminder-view-more:hover {
+      background: #eff6ff;
+    }
     .reminder-row {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: 0.75rem 1rem;
-      padding: 0.75rem 1rem;
+      padding: 12px 16px;
       border-bottom: 1px solid #f3f4f6;
     }
-    .reminder-row:last-child { border-bottom: none; }
+    .reminder-status-group .reminder-row:last-child { border-bottom: none; }
     .reminder-row-main {
       display: flex;
       align-items: flex-start;
@@ -403,6 +450,57 @@
       color: #111827;
       background: #fff;
     }
+    .rem-channel-options {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .rem-channel-options label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      width: fit-content;
+      max-width: 100%;
+      font-size: 14px;
+      color: #374151;
+      cursor: pointer;
+    }
+    .rem-field input[type="radio"],
+    .rem-channel-options input[type="radio"] {
+      width: auto;
+      min-width: 1rem;
+      height: 1rem;
+      margin: 0;
+      padding: 0;
+      border: none;
+      box-shadow: none;
+      flex-shrink: 0;
+      accent-color: #0F5CC0;
+    }
+    .rem-dest-list {
+      max-height: 220px;
+      overflow: auto;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      background: #f9fafb;
+    }
+    .rem-dest-item {
+      padding: 0.65rem 0.75rem;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 13px;
+      color: #374151;
+    }
+    .rem-dest-item:last-child { border-bottom: 0; }
+    .rem-dest-item strong {
+      display: block;
+      color: #111827;
+      font-size: 13px;
+      margin-bottom: 0.15rem;
+    }
+    .rem-dest-meta {
+      color: #6b7280;
+      line-height: 1.4;
+    }
     .rem-field input:focus,
     .rem-field select:focus,
     .rem-field textarea:focus {
@@ -550,6 +648,160 @@
       font-weight: 500;
       color: #4b5563;
     }
+    .due-today-card {
+      display: none;
+      background: #fff;
+      border: 1px solid var(--bp-border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .due-today-card.is-visible { display: block; }
+    .due-today-card-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      width: 100%;
+      text-align: left;
+      background: #fff;
+      border: 0;
+      cursor: pointer;
+    }
+    .due-today-card-head:hover { background: #f8fafc; }
+    .due-today-card-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: #eff6ff;
+      color: #0F5CC0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .due-today-card-copy {
+      min-width: 0;
+      flex: 1;
+    }
+    .due-today-card-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--bp-text);
+      line-height: 1.3;
+    }
+    .due-today-card-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--bp-text-secondary);
+      line-height: 1.35;
+    }
+    .due-today-card-chevron {
+      width: 20px;
+      height: 20px;
+      color: #94a3b8;
+      flex-shrink: 0;
+      transition: transform 0.18s ease;
+    }
+    .due-today-card.is-open .due-today-card-chevron {
+      transform: rotate(180deg);
+    }
+    .due-today-card-body {
+      display: none;
+      border-top: 1px solid #eef2f7;
+      padding: 0 16px 16px;
+      background: #fbfcfe;
+    }
+    .due-today-card.is-open .due-today-card-body {
+      display: block;
+    }
+    .due-today-list {
+      list-style: none;
+      margin: 12px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .due-today-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid #e8eef5;
+      border-radius: 10px;
+      background: #fff;
+    }
+    .due-today-item-main {
+      min-width: 0;
+    }
+    .due-today-item-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #111827;
+      line-height: 1.3;
+    }
+    .due-today-item-meta {
+      margin-top: 2px;
+      font-size: 12px;
+      color: #64748b;
+      line-height: 1.35;
+    }
+    .due-today-item-status {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 600;
+      color: #b45309;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 999px;
+      padding: 2px 8px;
+      line-height: 1.4;
+    }
+    .due-today-item-status.is-failed {
+      color: #b91c1c;
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+    .due-today-card-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+    #dispatchDueBtn {
+      height: 36px;
+      padding: 0 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid #0F5CC0;
+      background: #0F5CC0;
+      color: #fff;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    #dispatchDueBtn:hover { background: #0d4fa6; }
+    #dispatchDueBtn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    #emailStatusBanner {
+      transition: opacity 0.35s ease, transform 0.35s ease, max-height 0.35s ease, margin 0.35s ease, padding 0.35s ease;
+    }
+    #emailStatusBanner.is-fading {
+      opacity: 0;
+      transform: translateY(-4px);
+      max-height: 0 !important;
+      margin: 0 !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      border-width: 0 !important;
+      overflow: hidden;
+      pointer-events: none;
+    }
   </style>
 </head>
 
@@ -562,14 +814,13 @@
   </aside>
 
   <main class="flex-1 p-5 lg:p-8 min-w-0 overflow-y-auto">
-    <div class="w-full space-y-5">
+    <div class="w-full" style="display:flex;flex-direction:column;gap:20px;">
       <div class="reminders-page-header">
         <div>
           <h1 class="bp-page-title">Reminders</h1>
-          <p class="reminders-page-desc">Manage pet and clinic reminders.</p>
+          <p class="reminders-page-desc">Manage pet and clinic reminders. Auto-send runs on the server (Asia/Manila).</p>
         </div>
         <div class="reminders-page-actions">
-          <a href="reminders-calendar.html" class="bp-btn-secondary">Calendar View</a>
           <div class="rem-action-menu" id="createReminderMenu">
             <button id="createReminderBtn" type="button" class="bp-btn-primary">+ Create Reminder</button>
             <div class="rem-action-menu-panel" id="createReminderPanel" role="menu">
@@ -580,7 +831,6 @@
           <div class="rem-action-menu" id="moreActionsMenu">
             <button id="moreActionsBtn" type="button" class="bp-btn-secondary">More Actions</button>
             <div class="rem-action-menu-panel" id="moreActionsPanel" role="menu">
-              <button type="button" id="dispatchDueBtn" class="hidden" role="menuitem">Send Due Reminders Now</button>
               <button type="button" id="smsAnnouncementBtn" role="menuitem">SMS Announcement</button>
             </div>
           </div>
@@ -589,22 +839,43 @@
 
       <div class="reminders-summary" aria-label="Reminder summary">
         <button type="button" class="reminders-summary-card" data-status-filter="ALL" id="summaryCardTotal">
-          <span class="reminders-summary-label">Total Reminders</span>
+          <span class="reminders-summary-label">All</span>
           <span class="reminders-summary-value" id="summaryTotal">0</span>
         </button>
         <button type="button" class="reminders-summary-card reminders-summary-card--pending" data-status-filter="PENDING" id="summaryCardPending">
           <span class="reminders-summary-label">Pending</span>
           <span class="reminders-summary-value" id="summaryPending">0</span>
         </button>
-        <button type="button" class="reminders-summary-card reminders-summary-card--overdue" data-status-filter="OVERDUE" id="summaryCardOverdue">
-          <span class="reminders-summary-label">Overdue</span>
-          <span class="reminders-summary-value" id="summaryOverdue">0</span>
-        </button>
         <button type="button" class="reminders-summary-card reminders-summary-card--sent" data-status-filter="SENT" id="summaryCardSent">
           <span class="reminders-summary-label">Sent</span>
           <span class="reminders-summary-value" id="summarySent">0</span>
         </button>
+        <button type="button" class="reminders-summary-card reminders-summary-card--failed" data-status-filter="FAILED" id="summaryCardFailed">
+          <span class="reminders-summary-label">Failed</span>
+          <span class="reminders-summary-value" id="summaryFailed">0</span>
+        </button>
       </div>
+
+      <section id="dueTodayCard" class="due-today-card" aria-hidden="true">
+        <button type="button" class="due-today-card-head" id="dueTodayToggle" aria-expanded="false" aria-controls="dueTodayPanel">
+          <span class="due-today-card-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          </span>
+          <span class="due-today-card-copy">
+            <p class="due-today-card-title" id="dueTodayBannerText">Reminders ready to send</p>
+            <p class="due-today-card-sub" id="dueTodayBannerSub">Expand to review, then send.</p>
+          </span>
+          <svg class="due-today-card-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/>
+          </svg>
+        </button>
+        <div class="due-today-card-body" id="dueTodayPanel" hidden>
+          <ul class="due-today-list" id="dueTodayList"></ul>
+          <div class="due-today-card-actions">
+            <button type="button" id="dispatchDueBtn">Send Pending Reminders</button>
+          </div>
+        </div>
+      </section>
 
       <div id="emailStatusBanner" class="hidden rounded-[10px] border px-4 py-3 text-sm" aria-hidden="true"></div>
 
@@ -674,7 +945,7 @@
   const generalCountLabel = document.getElementById('generalReminderCount');
   const summaryTotal = document.getElementById('summaryTotal');
   const summaryPending = document.getElementById('summaryPending');
-  const summaryOverdue = document.getElementById('summaryOverdue');
+  const summaryFailed = document.getElementById('summaryFailed');
   const summarySent = document.getElementById('summarySent');
   const petsById = new Map();
 
@@ -729,7 +1000,8 @@
         const data = await res.json();
         status.textContent = data.configured
           ? ('SMS is ready (' + (data.provider || 'provider') + '). ' + (data.ownersWithPhone || 0) + ' owners have a mobile number.')
-          : 'SMS is not configured yet. Set BAYPORT_SMS_ENABLED=true and the provider key in data/sms.env, then restart the app.';
+          : (data.detail
+            || 'SMS is not configured yet. Set BAYPORT_SMS_ENABLED=true and BAYPORT_SMS_API_KEY (Semaphore) in data/sms.env or on Render, then restart/redeploy.');
       } catch (err) {
         status.textContent = 'Could not check SMS setup.';
       }
@@ -763,14 +1035,22 @@
   })();
 
   const emailStatusBanner = document.getElementById('emailStatusBanner');
+  const dueTodayCard = document.getElementById('dueTodayCard');
+  const dueTodayToggle = document.getElementById('dueTodayToggle');
+  const dueTodayPanel = document.getElementById('dueTodayPanel');
+  const dueTodayBannerText = document.getElementById('dueTodayBannerText');
+  const dueTodayBannerSub = document.getElementById('dueTodayBannerSub');
+  const dueTodayList = document.getElementById('dueTodayList');
   const dispatchDueBtn = document.getElementById('dispatchDueBtn');
+  let dueTodayOpen = false;
+  let emailStatusHideTimer = null;
 
   function isDemoEmailMode() {
     // Opt-in only — never pretend email succeeded when delivery fails.
     return localStorage.getItem('bayport_reminders_demo') === '1';
   }
 
-  let statusFilter = 'ALL';
+  let statusFilter = 'ALL'; // ALL | PENDING | SENT | FAILED
 
   function markReminderSentLocally(reminderId) {
     const r = remindersData.find((x) => x.id === reminderId);
@@ -813,7 +1093,7 @@
             </div>
             <div class="min-w-0">
               <h3 class="text-base font-semibold text-[#111827]">Email sent</h3>
-              <p class="text-sm text-[#6B7280] mt-0.5">${batchCount > 0 ? `${batchCount} reminder${batchCount === 1 ? '' : 's'} queued for delivery.` : 'Your reminder was sent successfully.'}</p>
+              <p class="text-sm text-[#6B7280] mt-0.5">${batchCount > 0 ? `${batchCount} reminder${batchCount === 1 ? '' : 's'} queued for delivery on the channel you selected.` : 'Your reminder was sent on the channel you selected.'}</p>
             </div>
           </div>
           <div class="px-5 py-4 space-y-3 text-sm">
@@ -829,13 +1109,24 @@
       </div>`;
   }
 
-  async function loadEmailStatus() {
-    if (getRole() === 'admin') {
-      dispatchDueBtn.classList.remove('hidden');
-      dispatchDueBtn.disabled = false;
-      dispatchDueBtn.title = 'Send all due pet reminders now';
-    }
+  function hideEmailStatusBannerSoon(ms = 3500) {
     if (!emailStatusBanner) return;
+    if (emailStatusHideTimer) clearTimeout(emailStatusHideTimer);
+    emailStatusHideTimer = setTimeout(() => {
+      emailStatusBanner.classList.add('is-fading');
+      setTimeout(() => {
+        emailStatusBanner.classList.add('hidden');
+        emailStatusBanner.classList.remove('is-fading');
+        emailStatusBanner.setAttribute('aria-hidden', 'true');
+        emailStatusBanner.textContent = '';
+      }, 380);
+    }, ms);
+  }
+
+  async function loadEmailStatus() {
+    if (!emailStatusBanner) return;
+    if (emailStatusHideTimer) clearTimeout(emailStatusHideTimer);
+    emailStatusBanner.classList.remove('is-fading');
     try {
       const status = await Api.email.status();
       const configured = !!status.configured;
@@ -847,8 +1138,10 @@
           'rounded-[10px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900';
         emailStatusBanner.textContent =
           'Email ready (' + (status.provider || status.status || 'configured') + '). '
-          + (detail || 'OTP, reminders, and password-reset mail can send.');
+          + (detail || 'SMTP connection succeeded.');
+        hideEmailStatusBannerSoon(3500);
       } else {
+        // Keep misconfiguration visible so staff can fix mail setup.
         emailStatusBanner.className =
           'rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950';
         emailStatusBanner.textContent =
@@ -868,11 +1161,82 @@
     const today = todayIsoDate();
     return remindersData.filter((r) => {
       if ((r.type || 'PET').toUpperCase() !== 'PET') return false;
-      if (reminderStatus(r) === 'Sent') return false;
+      // Eligible = Pending or Failed with notification date <= today. Never Sent or future-dated.
+      const status = reminderStatus(r);
+      if (status === 'Sent' || r.sent === true) return false;
+      if (status !== 'Pending' && status !== 'Failed') return false;
       if (!r.date) return false;
       return String(r.date).slice(0, 10) <= today;
     });
   }
+
+  function setDueTodayExpanded(open) {
+    dueTodayOpen = !!open;
+    if (!dueTodayCard || !dueTodayToggle || !dueTodayPanel) return;
+    dueTodayCard.classList.toggle('is-open', dueTodayOpen);
+    dueTodayToggle.setAttribute('aria-expanded', dueTodayOpen ? 'true' : 'false');
+    dueTodayPanel.hidden = !dueTodayOpen;
+  }
+
+  function updateDueTodayBanner() {
+    if (!dueTodayCard || !dueTodayBannerText || !dispatchDueBtn) return;
+    const due = dueRemindersForDispatch();
+    const count = due.length;
+    if (count === 0) {
+      dueTodayCard.classList.remove('is-visible');
+      dueTodayCard.setAttribute('aria-hidden', 'true');
+      setDueTodayExpanded(false);
+      if (dueTodayList) dueTodayList.innerHTML = '';
+      return;
+    }
+
+    dueTodayBannerText.textContent = count === 1
+      ? '1 reminder ready to send'
+      : `${count} reminders ready to send`;
+    if (dueTodayBannerSub) {
+      dueTodayBannerSub.textContent = dueTodayOpen
+        ? 'Review the list below, then send.'
+        : 'Click to review what will be sent today.';
+    }
+
+    if (dueTodayList) {
+      dueTodayList.innerHTML = due.map((r) => {
+        const pet = typeof petForReminder === 'function' ? petForReminder(r) : null;
+        const petName = (pet?.name || r.petName || 'Pet').trim();
+        const petId = typeof petIdLabel === 'function' ? petIdLabel(r, pet) : (r.petCode || r.petId || '');
+        const title = typeof reminderTitle === 'function' ? reminderTitle(r) : (r.title || 'Reminder');
+        const notify = typeof formatDueDate === 'function' ? formatDueDate(r.date) : String(r.date || '').slice(0, 10);
+        const status = reminderStatus(r);
+        const statusCls = status === 'Failed' ? 'due-today-item-status is-failed' : 'due-today-item-status';
+        return `
+          <li class="due-today-item">
+            <div class="due-today-item-main">
+              <div class="due-today-item-title">${escAttr(petName)}</div>
+              <div class="due-today-item-meta">
+                ${petId ? `${escAttr(petId)} · ` : ''}${escAttr(title)} · Notify ${escAttr(notify)}
+              </div>
+            </div>
+            <span class="${statusCls}">${escAttr(status)}</span>
+          </li>`;
+      }).join('');
+    }
+
+    dueTodayCard.classList.add('is-visible');
+    dueTodayCard.setAttribute('aria-hidden', 'false');
+    setDueTodayExpanded(dueTodayOpen);
+    dispatchDueBtn.disabled = false;
+    dispatchDueBtn.textContent = count === 1 ? 'Send Reminder' : `Send ${count} Reminders`;
+    dispatchDueBtn.title = 'Send all pending/failed pet reminders whose notification date is today or earlier (Asia/Manila)';
+  }
+
+  dueTodayToggle?.addEventListener('click', () => {
+    setDueTodayExpanded(!dueTodayOpen);
+    if (dueTodayBannerSub) {
+      dueTodayBannerSub.textContent = dueTodayOpen
+        ? 'Review the list below, then send.'
+        : 'Click to review what will be sent today.';
+    }
+  });
 
   function showDispatchResult(result, demo = false) {
     const sent = result.sentCount || 0;
@@ -895,22 +1259,91 @@
     });
   }
 
-  dispatchDueBtn.addEventListener('click', async () => {
+  function reminderDestinationSummary(r) {
+    const owner = (r.ownerName || '').trim() || 'Owner not set';
+    const email = (r.ownerEmail || r.targetEmail || '').trim();
+    const phone = (r.ownerPhone || '').trim();
+    const parts = [];
+    if (email) parts.push(email);
+    if (phone) parts.push(phone);
+    return {
+      owner,
+      email: email || 'No email on file',
+      phone: phone || 'No mobile on file',
+      line: parts.length ? parts.join(' · ') : 'No email or mobile on file',
+    };
+  }
+
+  function pickDispatchChannels(dueList) {
+    const due = Array.isArray(dueList) ? dueList : [];
+    const destHtml = due.length
+      ? due.map((r) => {
+          const pet = (r.petName || 'Pet').trim();
+          const dest = reminderDestinationSummary(r);
+          return `<div class="rem-dest-item">
+            <strong>${escAttr(pet)} · ${escAttr(dest.owner)}</strong>
+            <div class="rem-dest-meta">Email: ${escAttr(dest.email)}</div>
+            <div class="rem-dest-meta">Mobile: ${escAttr(dest.phone)}</div>
+          </div>`;
+        }).join('')
+      : `<div class="rem-dest-item rem-dest-meta">No destinations to show.</div>`;
+
+    return new Promise((resolve) => {
+      modalRoot.innerHTML = `
+        <div class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-[200]">
+          <div class="rem-modal-shell" role="dialog" aria-modal="true">
+            <div class="rem-modal-header"><h3>Send Pending Reminders</h3></div>
+            <div class="rem-modal-body space-y-3">
+              <p class="text-sm text-gray-600">Choose how to deliver ${due.length} due pending/failed pet reminder${due.length === 1 ? '' : 's'}. Already-sent and future-dated reminders stay untouched.</p>
+              <div>
+                <div class="text-sm font-medium text-gray-800 mb-1.5">Recipients</div>
+                <div class="rem-dest-list">${destHtml}</div>
+              </div>
+              <fieldset class="rem-field" style="margin-bottom:0;">
+                <legend class="text-sm font-medium text-gray-800 mb-1.5">Send via</legend>
+                <div class="rem-channel-options">
+                  <label><input type="radio" name="dispatchChannels" value="EMAIL" checked> Email only</label>
+                  <label><input type="radio" name="dispatchChannels" value="SMS"> SMS only</label>
+                  <label><input type="radio" name="dispatchChannels" value="BOTH"> Email and SMS</label>
+                </div>
+              </fieldset>
+            </div>
+            <div class="rem-modal-footer">
+              <button type="button" id="dispatchChannelCancel" class="px-4 py-2 border rounded-md text-sm">Cancel</button>
+              <button type="button" id="dispatchChannelConfirm" class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white text-sm font-medium">Continue</button>
+            </div>
+          </div>
+        </div>`;
+      document.getElementById('dispatchChannelCancel').onclick = () => { closeModal(); resolve(null); };
+      document.getElementById('dispatchChannelConfirm').onclick = () => {
+        const picked = document.querySelector('input[name="dispatchChannels"]:checked');
+        const value = (picked && picked.value) || 'EMAIL';
+        closeModal();
+        resolve(value);
+      };
+    });
+  }
+
+  dispatchDueBtn?.addEventListener('click', async () => {
     const due = dueRemindersForDispatch();
     const count = due.length;
     if (count === 0) {
-      alert('There are no due Pending or Failed pet reminders to send.');
+      updateDueTodayBanner();
+      alert('There are no eligible pending or failed pet reminders due today or earlier.');
       return;
     }
+    const channels = await pickDispatchChannels(due);
+    if (!channels) return;
+    const channelLabel = channels === 'SMS' ? 'SMS only' : (channels === 'BOTH' ? 'email and SMS' : 'email only');
     const ok = await window.bayportConfirm(
-      `Send ${count} due pet reminder${count === 1 ? '' : 's'} now? Future-dated reminders will be skipped.`
+      `Send ${count} pending reminder${count === 1 ? '' : 's'} (${channelLabel}) due today or earlier?`
     );
     if (!ok) return;
 
     dispatchDueBtn.disabled = true;
     dispatchDueBtn.textContent = 'Sending…';
     try {
-      const result = await Api.reminders.dispatchDue();
+      const result = await Api.reminders.dispatchDue({ channels });
       showDispatchResult(result, false);
       await refreshReminders();
     } catch (err) {
@@ -922,8 +1355,7 @@
         alert('Could not send reminders: ' + (err.message || 'Unknown error'));
       }
     } finally {
-      dispatchDueBtn.disabled = false;
-      dispatchDueBtn.textContent = 'Send Due Reminders Now';
+      updateDueTodayBanner();
     }
   });
 
@@ -940,8 +1372,18 @@
     return `${y}-${m}-${d}`;
   }
 
+  /** Clinic calendar date in Asia/Manila (matches server scheduler). */
   function todayIsoDate() {
-    return formatIsoLocal(new Date());
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Manila',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+    } catch (_) {
+      return formatIsoLocal(new Date());
+    }
   }
 
   function normalizeIsoDate(raw) {
@@ -986,12 +1428,11 @@
 
   function reminderStatus(r) {
     if (!r) return 'Pending';
+    // Sent only after successful provider delivery (never merely because the date arrived).
     if (r.sent === true || r.status === 'Sent') return 'Sent';
     if (r.failed === true || r.status === 'Failed' || String(r.status || '').toUpperCase() === 'FAILED') {
       return 'Failed';
     }
-    const notify = String(r.date || '').slice(0, 10);
-    if (notify && notify < todayIsoDate()) return 'Overdue';
     return 'Pending';
   }
 
@@ -1000,7 +1441,6 @@
       Pending: 'bp-badge bp-badge--pending',
       Sent: 'bp-badge bp-badge--completed',
       Failed: 'bp-badge bp-badge--failed',
-      Overdue: 'bp-badge bp-badge--overdue',
     };
     const cls = map[status] || 'bp-badge bp-badge--muted';
     return `<span class="${cls}">${status}</span>`;
@@ -1008,19 +1448,30 @@
 
   function matchesStatusFilter(r) {
     if (statusFilter === 'ALL') return true;
-    const status = reminderStatus(r);
-    if (statusFilter === 'SENT') return status === 'Sent';
-    if (statusFilter === 'OVERDUE') return status === 'Overdue';
-    if (statusFilter === 'PENDING') return status === 'Pending' || status === 'Failed';
-    return status.toUpperCase() === statusFilter;
+    return reminderStatus(r).toUpperCase() === statusFilter;
+  }
+
+  function matchesReminderFilters(r) {
+    return matchesStatusFilter(r);
+  }
+
+  function syncFilterCardActiveState() {
+    document.querySelectorAll('.reminders-summary-card[data-status-filter]').forEach((card) => {
+      card.classList.toggle('is-active', card.getAttribute('data-status-filter') === statusFilter);
+    });
   }
 
   function setStatusFilter(next) {
     statusFilter = next || 'ALL';
-    document.querySelectorAll('.reminders-summary-card[data-status-filter]').forEach((card) => {
-      card.classList.toggle('is-active', card.getAttribute('data-status-filter') === statusFilter);
-    });
+    syncFilterCardActiveState();
     renderReminderSections();
+  }
+
+  function petIdLabel(r, pet) {
+    const code = (pet?.petCode || r.petCode || '').trim();
+    if (code) return code;
+    if (r.petId != null) return String(r.petId);
+    return '';
   }
 
   function formatDueDate(dateVal) {
@@ -1103,7 +1554,9 @@
   function reminderTitle(r) {
     if (!r) return 'REMINDER';
     if (r.title && String(r.title).trim()) {
-      return getTemplateTitle(cleanDisplayText(r.title));
+      const rawTitle = cleanDisplayText(r.title).trim();
+      if (rawTitle.toUpperCase() === 'FOLLOW-UP REMINDER') return 'FOLLOW-UP REMINDER';
+      return getTemplateTitle(rawTitle);
     }
     const subject = extractSubject(r.message || '');
     const cleaned = cleanDisplayText(replacePlaceholders(subject, r));
@@ -1146,18 +1599,18 @@
   function updateSummaryCounts(list) {
     const total = list.length;
     let pending = 0;
-    let overdue = 0;
     let sent = 0;
+    let failed = 0;
     list.forEach((r) => {
       const status = reminderStatus(r);
       if (status === 'Sent') sent += 1;
-      else if (status === 'Overdue') overdue += 1;
-      else pending += 1; // Pending + Failed
+      else if (status === 'Failed') failed += 1;
+      else pending += 1;
     });
     if (summaryTotal) summaryTotal.textContent = String(total);
     if (summaryPending) summaryPending.textContent = String(pending);
-    if (summaryOverdue) summaryOverdue.textContent = String(overdue);
     if (summarySent) summarySent.textContent = String(sent);
+    if (summaryFailed) summaryFailed.textContent = String(failed);
   }
 
   async function refreshReminders(){
@@ -1178,25 +1631,111 @@
     }
   }
 
+  function reminderNotifyKey(r) {
+    return String(r?.date || '').slice(0, 10);
+  }
+
+  function sortRemindersForDisplay(list) {
+    return (list || []).slice().sort((a, b) => {
+      const statusRank = (r) => {
+        const s = reminderStatus(r);
+        if (s === 'Failed') return 0;
+        if (s === 'Pending') return 1;
+        return 2; // Sent
+      };
+      const rankDiff = statusRank(a) - statusRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      const da = reminderNotifyKey(a);
+      const db = reminderNotifyKey(b);
+      // Actionable first by soonest notify date; sent history by newest first.
+      if (reminderStatus(a) === 'Sent') return db.localeCompare(da);
+      return da.localeCompare(db) || Number(b.id || 0) - Number(a.id || 0);
+    });
+  }
+
+  const REMINDER_VISIBLE_CAP = 3;
+  const expandedReminderGroups = new Set();
+
+  function cappedReminderRows(scope, groupKey, items, rowRenderer) {
+    const expandKey = `${scope}:${groupKey}`;
+    const expanded = expandedReminderGroups.has(expandKey);
+    const visible = expanded ? items : items.slice(0, REMINDER_VISIBLE_CAP);
+    const hidden = Math.max(0, items.length - REMINDER_VISIBLE_CAP);
+    const moreBtn = !expanded && hidden > 0
+      ? `<button type="button" class="reminder-view-more" data-expand-group="${escAttr(expandKey)}">View ${hidden} more</button>`
+      : (expanded && items.length > REMINDER_VISIBLE_CAP
+        ? `<button type="button" class="reminder-view-more" data-collapse-group="${escAttr(expandKey)}">Show less</button>`
+        : '');
+    return `${visible.map(rowRenderer).join('')}${moreBtn}`;
+  }
+
+  function renderGroupedReminderRows(list, rowRenderer, scope) {
+    const sorted = sortRemindersForDisplay(list);
+    if (!sorted.length) return '';
+    // When a single status filter is active, skip group headers — the filter already scopes the list.
+    if (statusFilter !== 'ALL') {
+      return cappedReminderRows(scope || 'list', statusFilter, sorted, rowRenderer);
+    }
+    const groups = [
+      { key: 'Failed', cls: 'reminder-status-group--failed', items: [] },
+      { key: 'Pending', cls: 'reminder-status-group--pending', items: [] },
+      { key: 'Sent', cls: 'reminder-status-group--sent', items: [] },
+    ];
+    sorted.forEach((r) => {
+      const status = reminderStatus(r);
+      const group = groups.find((g) => g.key === status) || groups[1];
+      group.items.push(r);
+    });
+    return groups
+      .filter((g) => g.items.length)
+      .map((g) => `
+        <div class="reminder-status-group ${g.cls}">
+          <div class="reminder-status-group-head">
+            <span class="reminder-status-group-label">${g.key}</span>
+            <span class="reminder-status-group-count">${g.items.length}</span>
+          </div>
+          ${cappedReminderRows(scope || 'list', g.key, g.items, rowRenderer)}
+        </div>`)
+      .join('');
+  }
+
   function renderReminderSections(){
     updateSummaryCounts(remindersData);
-    const petReminders = remindersData.filter(r => (r.type||'PET').toUpperCase()==='PET' && matchesStatusFilter(r));
-    const generalReminders = remindersData.filter(r => (r.type||'PET').toUpperCase()==='GENERAL' && matchesStatusFilter(r));
+    updateDueTodayBanner();
+    const petReminders = remindersData.filter(r => (r.type||'PET').toUpperCase()==='PET' && matchesReminderFilters(r));
+    const generalReminders = remindersData.filter(r => (r.type||'PET').toUpperCase()==='GENERAL' && matchesReminderFilters(r));
     const petTotal = remindersData.filter(r => (r.type||'PET').toUpperCase()==='PET').length;
     const generalTotal = remindersData.filter(r => (r.type||'PET').toUpperCase()==='GENERAL').length;
-    petCountLabel.textContent = statusFilter === 'ALL'
+    const filterActive = statusFilter !== 'ALL';
+    petCountLabel.textContent = !filterActive
       ? `${petTotal} reminder${petTotal===1?'':'s'}`
       : `${petReminders.length} of ${petTotal}`;
-    generalCountLabel.textContent = statusFilter === 'ALL'
+    generalCountLabel.textContent = !filterActive
       ? `${generalTotal} reminder${generalTotal===1?'':'s'}`
       : `${generalReminders.length} of ${generalTotal}`;
     petSection.innerHTML = petReminders.length
-      ? petReminders.map((r) => renderPetReminderRow(r)).join('')
-      : `<div class="reminders-empty"><p>${statusFilter === 'ALL' ? 'No pet-specific reminders yet.' : 'No pet reminders match this filter.'}</p></div>`;
+      ? renderGroupedReminderRows(petReminders, renderPetReminderRow, 'pet')
+      : `<div class="reminders-empty"><p>${!filterActive ? 'No pet-specific reminders yet.' : 'No pet reminders match this filter.'}</p></div>`;
     generalSection.innerHTML = generalReminders.length
-      ? generalReminders.map((r) => renderGeneralReminderRow(r)).join('')
-      : `<div class="reminders-empty"><p>${statusFilter === 'ALL' ? 'No general reminders yet.' : 'No general reminders match this filter.'}</p></div>`;
+      ? renderGroupedReminderRows(generalReminders, renderGeneralReminderRow, 'general')
+      : `<div class="reminders-empty"><p>${!filterActive ? 'No general reminders yet.' : 'No general reminders match this filter.'}</p></div>`;
   }
+
+  function onReminderExpandClick(e) {
+    const expandBtn = e.target.closest('[data-expand-group]');
+    const collapseBtn = e.target.closest('[data-collapse-group]');
+    if (expandBtn) {
+      expandedReminderGroups.add(expandBtn.getAttribute('data-expand-group'));
+      renderReminderSections();
+      return;
+    }
+    if (collapseBtn) {
+      expandedReminderGroups.delete(collapseBtn.getAttribute('data-collapse-group'));
+      renderReminderSections();
+    }
+  }
+  petSection?.addEventListener('click', onReminderExpandClick);
+  generalSection?.addEventListener('click', onReminderExpandClick);
 
   function cleanDisplayText(text) {
     if (!text) return text;
@@ -1364,10 +1903,15 @@
   function reminderActionButtons(r) {
     const status = reminderStatus(r);
     const sendLabel = status === 'Failed' ? 'Retry' : (status === 'Sent' ? 'Resend' : 'Send');
+    const type = (r.type || 'PET').toUpperCase();
+    const editBtn = status === 'Sent'
+      ? ''
+      : `<button type="button" class="reminder-btn-view" onclick="openReminderModal('${type}', ${r.id})">Edit</button>`;
     return `
       <div class="reminder-row-actions">
-        <button type="button" class="reminder-btn-view" onclick="viewReminderMessage(${r.id})">View</button>
         <button type="button" class="reminder-btn-send" onclick="openSendEmailModal(${r.id})">${sendLabel}</button>
+        <button type="button" class="reminder-btn-view" onclick="viewReminderMessage(${r.id})">View</button>
+        ${editBtn}
         <button type="button" class="reminder-btn-delete" onclick="deleteReminder(${r.id})">Delete</button>
       </div>`;
   }
@@ -1379,6 +1923,7 @@
     const visit = formatDueDate(contentDateOf(r));
     const notify = formatDueDate(r.date);
     const titleHint = reminderTitle(r);
+    const petIdText = petIdLabel(r, pet);
     return `
       <div class="reminder-row">
         <div class="reminder-row-main">
@@ -1388,7 +1933,7 @@
               <span class="reminder-row-title">${escAttr(petName)}</span>
               ${statusBadgeHtml(status)}
             </div>
-            ${(pet?.petCode || r.petCode) ? `<div class="reminder-row-type" style="color:#1D5FA7;font-weight:600;">${escAttr(pet?.petCode || r.petCode)}</div>` : ''}
+            ${petIdText ? `<div class="reminder-row-type" style="color:#1D5FA7;font-weight:600;">Pet ID: ${escAttr(petIdText)}</div>` : ''}
             <div class="reminder-row-type">${escAttr(titleHint)}</div>
             <div class="reminder-row-meta">
               <span>Visit: ${escAttr(visit)}</span>
@@ -2024,6 +2569,7 @@
       return;
     }
     const isGeneralBroadcast = (reminder.type || 'PET').toUpperCase() === 'GENERAL' && !reminder.ownerId;
+    const dest = reminderDestinationSummary(reminder);
     const recipient = isGeneralBroadcast ? '' : (reminder.ownerEmail || reminder.targetEmail || '');
     const hasContent = reminderHasAssignedContent(reminder);
     const draft = await buildReminderEmailDraft(reminder);
@@ -2031,17 +2577,32 @@
       <div class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-[200]">
         <div class="rem-modal-shell" role="dialog" aria-modal="true">
           <div class="rem-modal-header">
-            <h3>Send Reminder Email</h3>
+            <h3>Send Reminder</h3>
           </div>
           <div class="rem-modal-body">
             <div class="space-y-3">
               ${isGeneralBroadcast
-                ? `<div class="text-sm text-gray-600">To: <span class="font-medium text-gray-900">All pet owners with an email address on file</span></div>`
-                : `<div class="text-sm text-gray-600">To: <span class="font-medium text-gray-900">${escAttr(recipient || 'Enter email below')}</span></div>
+                ? `<div class="text-sm text-gray-600">To: <span class="font-medium text-gray-900">All pet owners with contact details on file</span></div>`
+                : `<div class="rem-dest-list">
+                    <div class="rem-dest-item">
+                      <strong>${escAttr(dest.owner)}</strong>
+                      <div class="rem-dest-meta">Email: ${escAttr(dest.email)}</div>
+                      <div class="rem-dest-meta">Mobile: ${escAttr(dest.phone)}</div>
+                    </div>
+                  </div>
               ${recipient ? '' : `
                 <label class="rem-field"><span>Recipient Email</span>
                   <input id="reminderEmailTo" type="email" placeholder="owner@example.com">
                 </label>`}`}
+              <fieldset class="rem-field">
+                <legend class="text-sm font-medium text-gray-800 mb-1.5">Send via</legend>
+                <div class="rem-channel-options">
+                  <label><input type="radio" name="reminderChannels" value="EMAIL" checked> Email only</label>
+                  <label><input type="radio" name="reminderChannels" value="SMS"> SMS only</label>
+                  <label><input type="radio" name="reminderChannels" value="BOTH"> Email and SMS</label>
+                </div>
+                <p class="text-xs text-gray-500 mt-1.5">Choose one channel to avoid sending the same reminder twice.</p>
+              </fieldset>
               <div class="text-sm text-gray-600">Template: <span class="font-medium text-gray-900">${escAttr(draft.templateLabel)}</span></div>
               ${hasContent ? '' : `
                 <div class="rem-schedule-warn" id="reminderEmailTemplateWarn">
@@ -2057,10 +2618,15 @@
           </div>
           <div class="rem-modal-footer">
             <button type="button" class="px-4 py-2 border rounded-md text-sm" onclick="closeModal()">Cancel</button>
-            <button type="button" id="reminderEmailSendBtn" class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white text-sm font-medium" onclick="sendReminderEmail(${reminderId})" ${hasContent ? '' : 'disabled'}>Send Email</button>
+            <button type="button" id="reminderEmailSendBtn" class="px-5 py-2 rounded-md bg-[var(--soft-teal)] text-white text-sm font-medium" onclick="sendReminderEmail(${reminderId})" ${hasContent ? '' : 'disabled'}>Send Reminder</button>
           </div>
         </div>
       </div>`;
+  }
+
+  function selectedReminderChannels() {
+    const picked = document.querySelector('input[name="reminderChannels"]:checked');
+    return (picked && picked.value) || 'EMAIL';
   }
 
   async function sendReminderEmail(reminderId){
@@ -2081,24 +2647,26 @@
       alert('Message body is required.');
       return;
     }
+    const channels = selectedReminderChannels();
     const manualRecipientInput = document.getElementById('reminderEmailTo');
     const isGeneralBroadcast = (reminder.type || 'PET').toUpperCase() === 'GENERAL' && !reminder.ownerId;
     const to = isGeneralBroadcast
       ? null
       : (manualRecipientInput ? manualRecipientInput.value.trim() : (reminder.ownerEmail || reminder.targetEmail));
-    if(!isGeneralBroadcast && !to && !isDemoEmailMode()){
-      alert('Recipient email is required.');
+    if (!isGeneralBroadcast && channels !== 'SMS' && !to && !isDemoEmailMode()) {
+      alert('Recipient email is required for email delivery.');
       return;
     }
+    const channelLabel = channels === 'SMS' ? 'SMS only' : (channels === 'BOTH' ? 'email and SMS' : 'email only');
     const confirmed = await window.bayportConfirm(
       isGeneralBroadcast
-        ? 'Send this general reminder to all pet owners with an email on file?'
-        : `Send this reminder email to ${to}?`
+        ? `Send this general reminder (${channelLabel}) to matching pet owners?`
+        : `Send this reminder (${channelLabel}) to ${to || reminder.ownerName || 'the owner'}?`
     );
     if (!confirmed) return;
 
     const recipientLabel = isGeneralBroadcast
-      ? 'All pet owners with an email on file'
+      ? `All matching pet owners (${channelLabel})`
       : (to || reminder.ownerName || 'Pet owner');
 
     const sendBtn = document.getElementById('reminderEmailSendBtn')
@@ -2109,18 +2677,22 @@
     }
 
     let demo = false;
+    const wasAlreadySent = reminderStatus(reminder) === 'Sent';
     try {
       // Send the reminder's own content (editable draft), not a different system template.
-      const payload = { template: body, subject };
-      if (!isGeneralBroadcast) payload.to = to;
+      const payload = { template: body, subject, channels };
+      if (!isGeneralBroadcast && to) payload.to = to;
+      if (wasAlreadySent) payload.allowResend = 'true';
       await Api.reminders.sendEmail(reminderId, payload);
       markReminderSentLocally(reminderId);
     } catch (err) {
-      markReminderFailedLocally(reminderId, err.message || 'Sending failed');
+      if (!wasAlreadySent) {
+        markReminderFailedLocally(reminderId, err.message || 'Sending failed');
+      }
       renderReminderSections();
       if (!isDemoEmailMode()) {
-        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = 'Send Email'; }
-        alert('Unable to send email: ' + (err.message || 'Unknown error'));
+        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = wasAlreadySent ? 'Resend' : 'Send Email'; }
+        alert('Unable to send reminder: ' + (err.message || 'Unknown error'));
         await refreshReminders();
         return;
       }
@@ -2155,8 +2727,10 @@
     if(!r) return;
     const isPet = (r.type || 'PET').toUpperCase() === 'PET';
     const status = reminderStatus(r);
-    const petName = (r.petName || 'Unassigned pet').trim();
+    const pet = petForReminder(r);
+    const petName = (r.petName || pet?.name || 'Unassigned pet').trim();
     const ownerName = (r.ownerName || '—').trim();
+    const petIdText = petIdLabel(r, pet);
     const templateLabel = reminderTitle(r);
     const heading = isPet ? petName : ((r.title && String(r.title).trim()) || templateLabel);
     // Use the saved message as source of truth; only fill any leftover placeholders.
@@ -2177,6 +2751,10 @@
             <dl class="space-y-3 text-sm">
               ${isPet ? `
               <div>
+                <dt class="text-xs text-gray-500">Pet ID</dt>
+                <dd class="font-medium text-gray-900" style="color:#1D5FA7;">${escAttr(petIdText || '—')}</dd>
+              </div>
+              <div>
                 <dt class="text-xs text-gray-500">Pet owner</dt>
                 <dd class="font-medium text-gray-900">${escAttr(ownerName)}</dd>
               </div>` : ''}
@@ -2194,6 +2772,7 @@
                 <dd class="font-medium text-gray-900">${escAttr(formatDueDate(notifyIso))}</dd>
               </div>
               ${r.sentAt ? `<div><dt class="text-xs text-gray-500">Sent at</dt><dd class="font-medium text-gray-900">${escAttr(formatSentDate(r.sentAt))}</dd></div>` : ''}
+              ${r.lastError && status !== 'Sent' ? `<div><dt class="text-xs text-gray-500">Last error</dt><dd class="font-medium text-red-700">${escAttr(r.lastError)}</dd></div>` : ''}
             </dl>
             <div class="mt-4">
               <p class="text-xs text-gray-500 mb-1">Message</p>
@@ -2267,9 +2846,7 @@
       setStatusFilter(statusFilter === next && next !== 'ALL' ? 'ALL' : next);
     });
   });
-  document.querySelectorAll('.reminders-summary-card[data-status-filter]').forEach((card) => {
-    card.classList.toggle('is-active', card.getAttribute('data-status-filter') === 'ALL');
-  });
+  syncFilterCardActiveState();
 
   refreshReminders();
 </script>

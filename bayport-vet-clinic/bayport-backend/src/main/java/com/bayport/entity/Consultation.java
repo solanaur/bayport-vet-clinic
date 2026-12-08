@@ -48,6 +48,17 @@ public class Consultation {
     @Column(name = "deleted_by", length = 100)
     private String deletedBy;
 
+    /** Optional scheduled follow-up visit date (date-only). */
+    @Column(name = "follow_up_date")
+    private LocalDate followUpDate;
+
+    /**
+     * Days before {@link #followUpDate} to notify (0 = same day).
+     * Allowed values: 0, 1, 3, 5, 7.
+     */
+    @Column(name = "follow_up_advance_days")
+    private Integer followUpAdvanceDays;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -81,4 +92,12 @@ public class Consultation {
     public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
     public String getDeletedBy() { return deletedBy; }
     public void setDeletedBy(String deletedBy) { this.deletedBy = deletedBy; }
+
+    public LocalDate getFollowUpDate() { return followUpDate; }
+    public void setFollowUpDate(LocalDate followUpDate) { this.followUpDate = followUpDate; }
+
+    public Integer getFollowUpAdvanceDays() { return followUpAdvanceDays; }
+    public void setFollowUpAdvanceDays(Integer followUpAdvanceDays) {
+        this.followUpAdvanceDays = followUpAdvanceDays;
+    }
 }

@@ -1,6 +1,7 @@
 package com.bayport.service;
 
 import com.bayport.dto.ConsultationCreateRequest;
+import com.bayport.dto.ConsultationFollowUpRequest;
 import com.bayport.dto.ConsultationSaveResponse;
 import com.bayport.dto.ConsultationServiceRequest;
 import com.bayport.entity.BillingRecord;
@@ -9,6 +10,7 @@ import com.bayport.entity.Owner;
 import com.bayport.entity.Pet;
 import com.bayport.entity.Prescription;
 import com.bayport.entity.Procedure;
+import com.bayport.entity.Reminder;
 import com.bayport.exception.ResourceNotFoundException;
 import com.bayport.repository.ConsultationRepository;
 import com.bayport.repository.OwnerRepository;
@@ -40,6 +42,7 @@ public class ConsultationService {
     private final BayportService bayportService;
     private final BillingService billingService;
     private final PdfService pdfService;
+    private final FollowUpReminderService followUpReminderService;
 
     public ConsultationService(ConsultationRepository consultationRepository,
                                ProcedureRepository procedureRepository,
@@ -48,7 +51,8 @@ public class ConsultationService {
                                PrescriptionRepository prescriptionRepository,
                                BayportService bayportService,
                                BillingService billingService,
-                               PdfService pdfService) {
+                               PdfService pdfService,
+                               FollowUpReminderService followUpReminderService) {
         this.consultationRepository = consultationRepository;
         this.procedureRepository = procedureRepository;
         this.petRepository = petRepository;
@@ -57,6 +61,7 @@ public class ConsultationService {
         this.bayportService = bayportService;
         this.billingService = billingService;
         this.pdfService = pdfService;
+        this.followUpReminderService = followUpReminderService;
     }
 
     public ConsultationSaveResponse saveConsultation(ConsultationCreateRequest request) {
@@ -83,6 +88,7 @@ public class ConsultationService {
         consultation.setDiagnosis(trimToNull(request.getDiagnosis()));
         consultation.setNotes(trimToNull(request.getNotes()));
         consultation.setVet(trimToNull(request.getVet()));
+        applyFollowUpFields(consultation, request.getFollowUpDate(), request.getFollowUpAdvanceDays());
         consultation.setCreatedAt(LocalDateTime.now());
         Consultation saved = consultationRepository.save(consultation);
 
@@ -104,11 +110,27 @@ public class ConsultationService {
         Pet billedPet = petRepository.findById(pet.getId()).orElse(pet);
         BillingRecord invoice = billingService.billConsultation(billedPet, saved, procedures);
 
+        Reminder followUpReminder = followUpReminderService.syncForConsultation(saved);
+
         ConsultationSaveResponse response = new ConsultationSaveResponse();
         response.setConsultation(saved);
         response.setProcedures(procedures);
         response.setInvoice(invoice);
+        response.setFollowUpReminder(followUpReminder);
         return response;
+    }
+
+    /**
+     * Updates follow-up scheduling on an existing consultation and syncs the linked pending reminder.
+     */
+    public Consultation updateFollowUp(Long consultationId, ConsultationFollowUpRequest request) {
+        Consultation consultation = getConsultation(consultationId);
+        String rawDate = request != null ? request.getFollowUpDate() : null;
+        Integer advance = request != null ? request.getFollowUpAdvanceDays() : null;
+        applyFollowUpFields(consultation, rawDate, advance);
+        Consultation saved = consultationRepository.save(consultation);
+        followUpReminderService.syncForConsultation(saved);
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -169,10 +191,35 @@ public class ConsultationService {
             return LocalDate.now();
         }
         try {
-            return LocalDate.parse(raw.trim());
+            return parseDateOnly(raw.trim(), "Consultation date");
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("Consultation date must be yyyy-MM-dd");
         }
+    }
+
+    private static void applyFollowUpFields(Consultation consultation, String rawDate, Integer advanceDays) {
+        if (!StringUtils.hasText(rawDate)) {
+            consultation.setFollowUpDate(null);
+            consultation.setFollowUpAdvanceDays(null);
+            return;
+        }
+        LocalDate followUpDate;
+        try {
+            followUpDate = parseDateOnly(rawDate.trim(), "Follow-up date");
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Follow-up date must be yyyy-MM-dd");
+        }
+        consultation.setFollowUpDate(followUpDate);
+        consultation.setFollowUpAdvanceDays(advanceDays != null ? advanceDays : 0);
+    }
+
+    /** Strict date-only parse (yyyy-MM-dd) to avoid timezone shifts from datetime strings. */
+    private static LocalDate parseDateOnly(String raw, String label) {
+        String trimmed = raw == null ? "" : raw.trim();
+        if (trimmed.length() >= 10 && trimmed.charAt(4) == '-' && trimmed.charAt(7) == '-') {
+            return LocalDate.parse(trimmed.substring(0, 10));
+        }
+        throw new DateTimeParseException(label + " must be yyyy-MM-dd", trimmed, 0);
     }
 
     private static String sharedNotes(Consultation consultation, ConsultationServiceRequest service) {

@@ -303,7 +303,12 @@
       const panelCls = isDot
         ? 'absolute right-0 top-full mt-1 w-48 z-[80]'
         : 'absolute left-0 right-0 top-full mt-0.5 z-[80]';
-      return `<details class="${wrapCls}" onclick="event.stopPropagation()"><summary class="${sumCls}">${isDot ? '⋯' : '<span>Actions</span><span class="text-[10px] font-normal text-gray-400">▼</span>'}</summary><div class="${panelCls} rounded-lg border border-gray-200 bg-white py-1 shadow-xl text-xs"><a href="pet-profile.html?id=${p.id}" class="block w-full px-3 py-2.5 text-left font-semibold text-gray-900 hover:bg-gray-50 border-b border-gray-100">View profile</a>${consultRow}<hr class="my-0.5 border-gray-100"><button type="button" class="block w-full text-left px-3 py-2 text-gray-600 hover:bg-gray-50" onclick="openForm(${p.id})">Edit record</button><button type="button" class="block w-full text-left px-3 py-2 text-gray-600 hover:bg-gray-50" onclick="printPetProfile(${p.id})">Print PDF</button><button type="button" class="block w-full text-left px-3 py-2 text-red-600 hover:bg-red-50" onclick="delPet(${p.id})">Delete</button></div></details>`;
+      const canDelete = typeof window.canSoftDeleteClinicRecords === "function"
+        && window.canSoftDeleteClinicRecords(window.getRole());
+      const deleteRow = canDelete
+        ? `<button type="button" class="block w-full text-left px-3 py-2 text-red-600 hover:bg-red-50" onclick="delPet(${p.id})">Delete</button>`
+        : "";
+      return `<details class="${wrapCls}" onclick="event.stopPropagation()"><summary class="${sumCls}">${isDot ? '⋯' : '<span>Actions</span><span class="text-[10px] font-normal text-gray-400">▼</span>'}</summary><div class="${panelCls} rounded-lg border border-gray-200 bg-white py-1 shadow-xl text-xs"><a href="pet-profile.html?id=${p.id}" class="block w-full px-3 py-2.5 text-left font-semibold text-gray-900 hover:bg-gray-50 border-b border-gray-100">View profile</a>${consultRow}<hr class="my-0.5 border-gray-100"><button type="button" class="block w-full text-left px-3 py-2 text-gray-600 hover:bg-gray-50" onclick="openForm(${p.id})">Edit record</button><button type="button" class="block w-full text-left px-3 py-2 text-gray-600 hover:bg-gray-50" onclick="printPetProfile(${p.id})">Print PDF</button>${deleteRow}</div></details>`;
     }
 
     function speciesMatchesMulti(p) {
@@ -369,11 +374,8 @@
         typeof renderPetPhotoHtml === 'function'
           ? renderPetPhotoHtml(p.photo, 'relative h-28 w-full shrink-0', 'object-cover w-full h-full')
           : `<div class="relative h-28 w-full shrink-0 bg-slate-200"></div>`;
-      const breed = p.breed ? String(p.breed) : (p.species || '');
       const owner = p._ownerName || p.owner || '';
       const nm = p.name || 'Unnamed';
-      const ageDisp = typeof window.formatPetAge === "function" ? window.formatPetAge(p) || "" : p.age != null && String(p.age).trim() !== "" ? String(p.age) : "";
-      const metaBits = [breed, ageDisp].filter(Boolean).join(' · ');
       return `
 <div class="bp-pet-card relative flex h-full flex-col overflow-visible group cursor-pointer" title="Open pet profile" onclick="viewPet(${p.id})">
   <div class="relative h-28 shrink-0 w-full rounded-t-[7px]">
@@ -387,7 +389,6 @@
     <h4 class="truncate text-sm font-semibold text-[var(--bp-text)] leading-snug">${nm}</h4>
     ${p.petCode ? `<p class="truncate text-xs font-medium text-[var(--bp-blue-700,#1D5FA7)] mt-0.5 leading-snug" title="Unique Pet ID">${p.petCode}</p>` : ''}
     <p class="truncate text-sm text-[var(--bp-text-secondary)] mt-0.5 leading-snug">${owner || 'No owner'}</p>
-    ${metaBits ? `<p class="truncate text-sm text-[var(--bp-text-muted)] mt-1 leading-snug">${metaBits}</p>` : ''}
   </div>
 </div>`;
     }

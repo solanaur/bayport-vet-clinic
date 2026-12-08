@@ -15,6 +15,7 @@ class TokenScopesTest {
         assertFalse(TokenScopes.allowed(TokenScopes.MFA_SETUP, "GET", "/api/pets"));
         assertFalse(TokenScopes.allowed(TokenScopes.MFA_SETUP, "POST", "/api/me/totp/reenroll"));
         assertTrue(TokenScopes.allowed(TokenScopes.MFA, "POST", "/api/auth/mfa/verify"));
+        assertTrue(TokenScopes.allowed(TokenScopes.MFA, "POST", "/api/auth/mfa/resend"));
         assertFalse(TokenScopes.allowed(TokenScopes.MFA, "GET", "/api/me/totp-qr"));
         assertFalse(TokenScopes.allowed(null, "GET", "/api/health"));
     }

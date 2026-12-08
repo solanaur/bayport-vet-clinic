@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SMS / Semaphore - Bayport</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
+</head>
+<body class="min-h-screen flex flex-col" style="background-color: var(--bp-bg);">
+  <header id="bpAppHeader"></header>
+  <div class="flex flex-1 min-h-0">
+    <aside class="w-64 lg:w-72 bg-white border-r border-gray-200 p-5 shrink-0 hidden md:block">
+      <nav id="sidebarNav" class="flex flex-col gap-1"></nav>
+    </aside>
+    <main class="flex-1 p-5 lg:p-8 min-w-0 overflow-y-auto">
+      <div class="max-w-5xl mx-auto space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 class="bp-page-title">SMS / Semaphore</h1>
+            <p class="bp-page-desc">Track credits, recent deliveries, and pause outbound texts without removing your API key.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="refreshBtn" class="bp-btn-secondary" type="button">Refresh</button>
+            <button id="toggleBtn" class="bp-btn-primary" type="button" disabled>…</button>
+          </div>
+        </div>
+
+        <p id="pageError" class="hidden text-sm text-rose-600"></p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bp-dash-stat bp-dash-stat--blue">
+            <div class="bp-dash-stat-inner">
+              <div>
+                <div id="statStatus" class="bp-dash-stat-value text-xl">—</div>
+                <div class="bp-dash-stat-label">Outbound status</div>
+              </div>
+            </div>
+          </div>
+          <div class="bp-dash-stat bp-dash-stat--green">
+            <div class="bp-dash-stat-inner">
+              <div>
+                <div id="statCredits" class="bp-dash-stat-value">—</div>
+                <div class="bp-dash-stat-label">Semaphore credits</div>
+              </div>
+            </div>
+          </div>
+          <div class="bp-dash-stat">
+            <div class="bp-dash-stat-inner">
+              <div>
+                <div id="statAccepted" class="bp-dash-stat-value">—</div>
+                <div class="bp-dash-stat-label">Accepted this run</div>
+              </div>
+            </div>
+          </div>
+          <div class="bp-dash-stat">
+            <div class="bp-dash-stat-inner">
+              <div>
+                <div id="statOwners" class="bp-dash-stat-value">—</div>
+                <div class="bp-dash-stat-label">Owners with phone</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <section class="bp-card p-5 space-y-3">
+          <h2 class="text-sm font-semibold text-slate-900">Provider</h2>
+          <dl id="providerRows" class="text-sm space-y-3"></dl>
+        </section>
+
+        <section class="bp-card p-5 space-y-3">
+          <h2 class="text-sm font-semibold text-slate-900">Where SMS is used</h2>
+          <ul id="usesList" class="text-sm text-slate-600 space-y-1.5 list-disc pl-5"></ul>
+        </section>
+
+        <section class="bp-card p-5 space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-sm font-semibold text-slate-900">Recent Semaphore messages</h2>
+            <span class="text-xs text-slate-400">Numbers are masked</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+              <thead>
+                <tr class="text-left text-xs text-[#667085] border-b border-gray-100">
+                  <th class="py-2 pr-3 font-medium">When</th>
+                  <th class="py-2 pr-3 font-medium">To</th>
+                  <th class="py-2 pr-3 font-medium">Status</th>
+                  <th class="py-2 pr-3 font-medium">Network</th>
+                  <th class="py-2 font-medium">Message</th>
+                </tr>
+              </thead>
+              <tbody id="messagesBody" class="divide-y divide-gray-50"></tbody>
+            </table>
+          </div>
+          <p id="messagesEmpty" class="hidden text-sm text-slate-500">No recent Semaphore messages yet.</p>
+        </section>
+
+        <section class="bp-card p-5 space-y-3">
+          <h2 class="text-sm font-semibold text-slate-900">Clinic SMS activity</h2>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+              <thead>
+                <tr class="text-left text-xs text-[#667085] border-b border-gray-100">
+                  <th class="py-2 pr-3 font-medium">When</th>
+                  <th class="py-2 pr-3 font-medium">Action</th>
+                  <th class="py-2 pr-3 font-medium">User</th>
+                  <th class="py-2 font-medium">Details</th>
+                </tr>
+              </thead>
+              <tbody id="activityBody" class="divide-y divide-gray-50"></tbody>
+            </table>
+          </div>
+          <p id="activityEmpty" class="hidden text-sm text-slate-500">No OTP or SMS activity logged yet.</p>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="assets/deploy-env.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/app.js?v=20261105c"></script>
+  <script src="assets/app-header.js?v=20261105c"></script>
+  <script>
+    guard("sms");
+    if (typeof initBayportAppHeader === "function") initBayportAppHeader(document.getElementById("bpAppHeader"), { accent: "soft-teal" });
+    renderSidebar(document.getElementById("sidebarNav"), getRole(), "sms.html");
+
+    let snapshot = null;
+
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function row(label, value, hint) {
+      const extra = hint
+        ? `<div class="text-xs font-normal text-slate-400 mt-0.5">${esc(hint)}</div>`
+        : "";
+      return `<div class="flex justify-between gap-4 border-b border-gray-100 pb-2.5 last:border-0 last:pb-0">
+        <dt class="text-[13px] text-[#667085]">${esc(label)}</dt>
+        <dd class="text-sm font-semibold text-right text-slate-900">${value}${extra}</dd>
+      </div>`;
+    }
+
+    function setBusy(on) {
+      const refresh = document.getElementById("refreshBtn");
+      const toggle = document.getElementById("toggleBtn");
+      refresh.disabled = !!on;
+      refresh.textContent = on ? "Refreshing…" : "Refresh";
+      if (on) toggle.disabled = true;
+    }
+
+    function paintToggle() {
+      const btn = document.getElementById("toggleBtn");
+      if (!snapshot || !snapshot.envConfigured) {
+        btn.disabled = true;
+        btn.textContent = "Configure SMS first";
+        btn.className = "bp-btn-secondary";
+        return;
+      }
+      btn.disabled = false;
+      if (snapshot.outboundEnabled) {
+        btn.textContent = "Pause outbound SMS";
+        btn.className = "bp-btn-primary";
+      } else {
+        btn.textContent = "Resume outbound SMS";
+        btn.className = "bp-btn-primary";
+      }
+    }
+
+    function paintMessages(rows) {
+      const body = document.getElementById("messagesBody");
+      const empty = document.getElementById("messagesEmpty");
+      body.innerHTML = "";
+      if (!rows || !rows.length) {
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+      body.innerHTML = rows.map((m) => `<tr>
+        <td class="py-2.5 pr-3 whitespace-nowrap text-slate-600">${esc(m.createdAt || "—")}</td>
+        <td class="py-2.5 pr-3 whitespace-nowrap">${esc(m.recipient || "—")}</td>
+        <td class="py-2.5 pr-3 whitespace-nowrap">${esc(m.status || "—")}</td>
+        <td class="py-2.5 pr-3 whitespace-nowrap">${esc(m.network || "—")}</td>
+        <td class="py-2.5 text-slate-700">${esc(m.message || "")}</td>
+      </tr>`).join("");
+    }
+
+    function paintActivity(rows) {
+      const body = document.getElementById("activityBody");
+      const empty = document.getElementById("activityEmpty");
+      body.innerHTML = "";
+      if (!rows || !rows.length) {
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+      body.innerHTML = rows.map((a) => `<tr>
+        <td class="py-2.5 pr-3 whitespace-nowrap text-slate-600">${esc(a.timestampDisplay || a.timestamp || "—")}</td>
+        <td class="py-2.5 pr-3 whitespace-nowrap font-medium">${esc(a.action || "—")}</td>
+        <td class="py-2.5 pr-3 whitespace-nowrap">${esc(a.username || "—")}</td>
+        <td class="py-2.5 text-slate-700">${esc(a.details || "")}</td>
+      </tr>`).join("");
+    }
+
+    function paint(data) {
+      snapshot = data || {};
+      const account = snapshot.account || {};
+      const err = document.getElementById("pageError");
+      err.classList.add("hidden");
+      err.textContent = "";
+
+      document.getElementById("statStatus").textContent = snapshot.statusLabel || "—";
+      document.getElementById("statCredits").textContent =
+        account.creditBalance != null ? String(account.creditBalance) : "—";
+      document.getElementById("statAccepted").textContent = String(snapshot.acceptedSinceStart ?? 0);
+      document.getElementById("statOwners").textContent = String(snapshot.ownersWithPhone ?? 0);
+
+      const senderNames = Array.isArray(account.senderNames)
+        ? account.senderNames.map((s) => (s.name || "") + (s.status ? " (" + s.status + ")" : "")).filter(Boolean).join(", ")
+        : "";
+      document.getElementById("providerRows").innerHTML = [
+        row("Provider", esc(snapshot.provider || "—")),
+        row("Configured sender", esc(snapshot.sender || "—")),
+        row("Credentials in env", snapshot.envConfigured ? "Ready" : "Missing",
+          snapshot.envEnabled === false ? "BAYPORT_SMS_ENABLED is false or the API key is empty" : ""),
+        row("Admin outbound switch", snapshot.outboundEnabled ? "Sending allowed" : "Paused"),
+        row("Semaphore account", esc(account.accountName || "—"),
+          account.reachable
+            ? ("Status: " + (account.status || "—") + (account.stale || account.cached ? " · cached" : ""))
+            : (account.detail || "")),
+        row("Sender names", esc(senderNames || "—")),
+        row("Staff with phone", esc(String(snapshot.staffWithPhone ?? 0))),
+        row("Failed this run", esc(String(snapshot.failedSinceStart ?? 0))),
+      ].join("");
+
+      const uses = document.getElementById("usesList");
+      uses.innerHTML = (snapshot.uses || []).map((u) => `<li>${esc(u)}</li>`).join("")
+        || "<li>No usage notes returned.</li>";
+
+      paintMessages(snapshot.recentMessages);
+      paintActivity(snapshot.recentActivity);
+      paintToggle();
+    }
+
+    async function loadStatus() {
+      setBusy(true);
+      try {
+        const data = await Api.admin.smsStatus();
+        paint(data);
+      } catch (e) {
+        document.getElementById("pageError").textContent =
+          (e && e.message ? e.message : "Could not load SMS status").slice(0, 200);
+        document.getElementById("pageError").classList.remove("hidden");
+        document.getElementById("toggleBtn").disabled = true;
+      } finally {
+        setBusy(false);
+        paintToggle();
+      }
+    }
+
+    document.getElementById("refreshBtn").onclick = () => loadStatus();
+    document.getElementById("toggleBtn").onclick = async () => {
+      if (!snapshot || !snapshot.envConfigured) return;
+      const next = !snapshot.outboundEnabled;
+      const label = next ? "resume" : "pause";
+      if (!confirm(next
+        ? "Resume outbound SMS? Login OTPs, reminders, and announcements can send texts again."
+        : "Pause outbound SMS? Login OTPs, reminders, and announcements will stop sending texts until you resume.")) {
+        return;
+      }
+      setBusy(true);
+      try {
+        await Api.admin.smsOutbound(next);
+        await loadStatus();
+      } catch (e) {
+        document.getElementById("pageError").textContent =
+          (e && e.message ? e.message : "Could not " + label + " SMS").slice(0, 200);
+        document.getElementById("pageError").classList.remove("hidden");
+        setBusy(false);
+        paintToggle();
+      }
+    };
+
+    loadStatus();
+  </script>
+</body>
+</html>

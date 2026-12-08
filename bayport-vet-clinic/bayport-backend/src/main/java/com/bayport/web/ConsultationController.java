@@ -1,6 +1,7 @@
 package com.bayport.web;
 
 import com.bayport.dto.ConsultationCreateRequest;
+import com.bayport.dto.ConsultationFollowUpRequest;
 import com.bayport.dto.ConsultationSaveResponse;
 import com.bayport.entity.Consultation;
 import com.bayport.security.RecordAccessService;
@@ -13,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -48,6 +50,15 @@ public class ConsultationController {
         Consultation consultation = consultationService.getConsultation(id);
         recordAccessService.requirePetAccess(consultation.getPetId());
         return consultation;
+    }
+
+    @PutMapping("/{id}/follow-up")
+    @PreAuthorize("hasAnyRole('ADMIN','FRONT_OFFICE','RECEPTIONIST','PHARMACIST','VET','VETERINARIAN','STAFF')")
+    public Consultation updateFollowUp(@PathVariable("id") long id,
+                                       @RequestBody ConsultationFollowUpRequest request) {
+        Consultation existing = consultationService.getConsultation(id);
+        recordAccessService.requirePetAccess(existing.getPetId());
+        return consultationService.updateFollowUp(id, request);
     }
 
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)

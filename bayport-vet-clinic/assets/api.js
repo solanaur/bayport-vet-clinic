@@ -74,7 +74,16 @@ function readStoredApiBase() {
       return sameOrigin;
     }
   }
-  const raw = (window.BAYPORT_API_BASE || localStorage.getItem(API_BASE_STORAGE_KEY) || "").trim();
+  // Prefer the build-time deploy URL over a stale localStorage override.
+  const deployRaw = (window.BAYPORT_API_BASE || "").trim();
+  const storedRaw = (() => {
+    try {
+      return (localStorage.getItem(API_BASE_STORAGE_KEY) || "").trim();
+    } catch (_) {
+      return "";
+    }
+  })();
+  const raw = deployRaw || storedRaw;
   if (!raw) return "";
   if (!window.isValidApiBase(raw)) {
     try {
@@ -94,11 +103,22 @@ function readStoredApiBase() {
       && window.isStaticHostedSite()
     ) {
       localStorage.removeItem(API_BASE_STORAGE_KEY);
-      const deployBase = window.normalizeApiBase((window.BAYPORT_API_BASE || "").trim());
+      const deployBase = window.normalizeApiBase(deployRaw);
       return window.isValidApiBase(deployBase) ? deployBase : "";
     }
+    // Drop cached same-origin / wrong-host overrides when deploy-env has a real API.
+    if (
+      deployRaw
+      && storedRaw
+      && window.normalizeApiBase(storedRaw) !== window.normalizeApiBase(deployRaw)
+      && window.isStaticHostedSite
+      && window.isStaticHostedSite()
+    ) {
+      localStorage.removeItem(API_BASE_STORAGE_KEY);
+      return window.normalizeApiBase(deployRaw);
+    }
   } catch (_) {}
-  if (!(window.BAYPORT_API_BASE || "").trim() && isStaleLocalStaticApi(normalized)) {
+  if (!deployRaw && isStaleLocalStaticApi(normalized)) {
     try {
       localStorage.removeItem(API_BASE_STORAGE_KEY);
     } catch (_) {}
@@ -463,6 +483,12 @@ window.Api = {
 
   admin: {
     health: () => ApiHttp("/admin/health", { token: Api.token() }),
+    smsStatus: () => ApiHttp("/admin/sms", { token: Api.token() }),
+    smsOutbound: (enabled) => ApiHttp("/admin/sms/outbound", {
+      method: "POST",
+      token: Api.token(),
+      body: { enabled: !!enabled },
+    }),
   },
 
   auth: {
@@ -473,6 +499,10 @@ window.Api = {
     verifyMfa: (mfaToken, code) => ApiHttp("/auth/mfa/verify", {
       method: "POST",
       body: { mfaToken, code },
+    }),
+    resendMfa: (mfaToken) => ApiHttp("/auth/mfa/resend", {
+      method: "POST",
+      body: { mfaToken },
     }),
     logout: () => ApiHttp("/auth/logout", { method: "POST", token: Api.token() }),
     totpQr: (token) => ApiHttp("/me/totp-qr", { token }),
@@ -665,9 +695,10 @@ window.Api = {
         timeoutMs: 120000,
       });
     },
-    dispatchDue() {
+    dispatchDue(payload) {
       return ApiHttp("/reminders/dispatch-due", {
         method: "POST",
+        body: payload && typeof payload === "object" ? payload : {},
         token: Api.token(),
       });
     },
@@ -789,6 +820,12 @@ window.Api = {
     create: (body) => ApiHttp("/consultations", { method: "POST", body, token: Api.token() })
       .then((r) => { window.Api.invalidatePetsCache(); return r; }),
     get: (id) => ApiHttp(`/consultations/${id}`, { token: Api.token() }),
+    updateFollowUp: (id, body) =>
+      ApiHttp(`/consultations/${encodeURIComponent(id)}/follow-up`, {
+        method: "PUT",
+        body,
+        token: Api.token(),
+      }),
     downloadPdf: (id) =>
       window.downloadBayportPdf(
         `/consultations/${encodeURIComponent(id)}/pdf`,

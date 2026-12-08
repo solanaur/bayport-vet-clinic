@@ -2500,6 +2500,7 @@ async function sendReminderEmail(reminderId){
     await Api.reminders.sendEmail(reminderId, {
       template: templateBody,
       subject,
+      channels: 'EMAIL',
     });
     markReminderSentLocally(reminderId);
   } catch (err) {

@@ -243,7 +243,9 @@ public final class ActivityLogRules {
         return a.equals("IMPORT")
                 || a.equals("EXPORT")
                 || a.startsWith("SYSTEM_")
-                || a.equals("SMS_ANNOUNCEMENT");
+                || a.equals("SMS_ANNOUNCEMENT")
+                || a.equals("SMS_PAUSED")
+                || a.equals("SMS_RESUMED");
     }
 
     private static boolean isPetEntity(String e) {
