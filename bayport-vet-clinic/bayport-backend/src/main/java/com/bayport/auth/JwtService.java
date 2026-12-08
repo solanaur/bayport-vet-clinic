@@ -40,15 +40,23 @@ public class JwtService {
     }
 
     public String generateAccessToken(String username, int tokenVersion) {
-        return build(username, TokenScopes.ACCESS, expirationMs, tokenVersion);
+        return generateAccessToken(username, tokenVersion, null);
+    }
+
+    public String generateAccessToken(String username, int tokenVersion, String sessionKey) {
+        return build(username, TokenScopes.ACCESS, expirationMs, tokenVersion, sessionKey);
     }
 
     public String generateMfaToken(String username) {
-        return build(username, TokenScopes.MFA, MFA_TOKEN_MS, null);
+        return build(username, TokenScopes.MFA, MFA_TOKEN_MS, null, null);
     }
 
     public String generateMfaSetupToken(String username) {
-        return build(username, TokenScopes.MFA_SETUP, MFA_SETUP_TOKEN_MS, null);
+        return build(username, TokenScopes.MFA_SETUP, MFA_SETUP_TOKEN_MS, null, null);
+    }
+
+    public String extractSessionKey(String token) {
+        return extractClaim(token, claims -> claims.get("sid", String.class));
     }
 
     public String extractUsername(String token) {
@@ -115,7 +123,7 @@ public class JwtService {
         }
     }
 
-    private String build(String username, String scope, long ttlMs, Integer tokenVersion) {
+    private String build(String username, String scope, long ttlMs, Integer tokenVersion, String sessionKey) {
         var builder = Jwts.builder()
                 .subject(username)
                 .claim("scope", scope)
@@ -123,6 +131,9 @@ public class JwtService {
                 .expiration(new Date(System.currentTimeMillis() + ttlMs));
         if (tokenVersion != null) {
             builder.claim("tv", tokenVersion);
+        }
+        if (sessionKey != null && !sessionKey.isBlank()) {
+            builder.claim("sid", sessionKey);
         }
         return builder.signWith(signingKey).compact();
     }

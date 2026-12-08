@@ -345,12 +345,23 @@ window.ApiHttp = async function apiHttp(
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
+  const deviceHeaders = {};
+  try {
+    if (typeof window.getDeviceId === "function") {
+      deviceHeaders["X-Bayport-Device-Id"] = window.getDeviceId();
+    }
+    if (window.desktopBridge && window.desktopBridge.isDesktopApp) {
+      deviceHeaders["X-Bayport-Client"] = "desktop";
+    }
+  } catch (_) {}
+
   const res = await fetch(buildApiUrl(path), {
     method,
     headers: {
       Accept: "application/json",
       ...(body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...deviceHeaders,
       ...headers,
     },
     body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
@@ -495,6 +506,11 @@ window.Api = {
       method: "POST",
       token: Api.token(),
       body: { enabled: !!enabled },
+    }),
+    sessions: () => ApiHttp("/admin/sessions", { token: Api.token() }),
+    revokeSession: (id) => ApiHttp(`/admin/sessions/${encodeURIComponent(id)}/revoke`, {
+      method: "POST",
+      token: Api.token(),
     }),
   },
 

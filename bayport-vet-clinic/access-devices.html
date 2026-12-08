@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" href="favicon.ico" sizes="any"/>
+  <link rel="icon" type="image/png" href="assets/favicon.png"/>
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png"/>
+  <title>Access &amp; Devices - Bayport</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
+</head>
+<body class="min-h-screen flex flex-col" style="background-color: var(--bp-bg);">
+  <header id="bpAppHeader"></header>
+  <div class="flex flex-1 min-h-0">
+    <aside class="w-64 lg:w-72 bg-white border-r border-gray-200 p-5 shrink-0 hidden md:block">
+      <nav id="sidebarNav" class="flex flex-col gap-1"></nav>
+    </aside>
+    <main class="flex-1 p-5 lg:p-8 min-w-0 overflow-y-auto">
+      <div class="max-w-2xl mx-auto space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="text-xs text-slate-500 mb-1">
+              <a href="settings.html" class="text-[var(--bp-primary,#0F5CC0)] hover:underline">Settings</a>
+              <span class="mx-1 text-slate-300">/</span>
+              Access &amp; Devices
+            </p>
+            <h1 class="bp-page-title">Manage access and devices</h1>
+            <p class="bp-page-desc">See which staff account is signed in on each device. Sign out anything unfamiliar.</p>
+          </div>
+          <button id="refreshBtn" class="bp-btn-secondary" type="button">Refresh</button>
+        </div>
+
+        <p id="pageError" class="hidden text-sm text-rose-600"></p>
+        <p id="pageEmpty" class="hidden text-sm text-slate-500">No active sessions yet. New sign-ins after this update will appear here.</p>
+        <div id="sessionList" class="space-y-3"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/deploy-env.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/app.js"></script>
+  <script>
+    ensureLoggedIn();
+    guard("access-devices");
+    renderAppHeader(document.getElementById("bpAppHeader"));
+    renderSidebar(document.getElementById("sidebarNav"), getRole(), "access-devices.html");
+
+    const esc = (s) => (typeof bpEscHtml === "function" ? bpEscHtml(s) : String(s ?? "")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"));
+
+    function roleLabel(role) {
+      const r = String(role || "").toLowerCase();
+      if (r === "admin" || r === "administrator") return "Administrator";
+      if (r === "vet" || r === "veterinarian") return "Vet";
+      if (r === "front_office" || r === "receptionist" || r === "pharmacist") return "Front Office";
+      return r ? r.replace(/_/g, " ") : "Staff";
+    }
+
+    function formatWhen(iso) {
+      if (!iso) return "—";
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        return d.toLocaleString(undefined, {
+          month: "numeric", day: "numeric", year: "2-digit",
+          hour: "numeric", minute: "2-digit",
+        });
+      } catch {
+        return String(iso);
+      }
+    }
+
+    function initials(name) {
+      const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return "?";
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function paint(sessions) {
+      const list = document.getElementById("sessionList");
+      const empty = document.getElementById("pageEmpty");
+      list.innerHTML = "";
+      if (!sessions || !sessions.length) {
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      sessions.forEach((s) => {
+        const account = s.account || {};
+        const name = account.name || account.username || "Staff";
+        const detailsId = "sess-" + s.id;
+        const wrap = document.createElement("details");
+        wrap.className = "group rounded-xl border border-slate-200 bg-white overflow-hidden";
+        wrap.innerHTML = `
+          <summary class="cursor-pointer list-none flex items-start gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+            <span class="mt-0.5 h-10 w-10 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-semibold shrink-0">${esc(initials(name))}</span>
+            <span class="min-w-0 flex-1">
+              <span class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold text-slate-900 text-sm">${esc(s.deviceLabel || "Device")}</span>
+                ${s.current ? '<span class="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">Current device</span>' : ""}
+              </span>
+              <span class="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                ${esc(formatWhen(s.lastSeenAt))}
+              </span>
+              <span class="mt-2 flex items-center gap-2 text-xs text-slate-700">
+                <span class="h-6 w-6 rounded-full bg-[var(--bp-primary,#0F5CC0)]/10 text-[var(--bp-primary,#0F5CC0)] flex items-center justify-center text-[10px] font-semibold">${esc(initials(name))}</span>
+                <span>${esc(name)} · ${esc(roleLabel(account.role))}</span>
+              </span>
+            </span>
+            <span class="text-slate-300 text-xs mt-1 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <div class="border-t border-slate-100 px-4 py-3 space-y-2 bg-slate-50/60">
+            <dl class="text-xs text-slate-600 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dt class="text-slate-400">Account</dt><dd>${esc(account.username || "—")}</dd>
+              <dt class="text-slate-400">IP</dt><dd>${esc(s.ipAddress || "—")}</dd>
+              <dt class="text-slate-400">Signed in</dt><dd>${esc(formatWhen(s.createdAt))}</dd>
+            </dl>
+            ${s.current
+              ? '<p class="text-xs text-slate-500">This is the device you are using now. Use Log out in the header to end it.</p>'
+              : `<button type="button" data-revoke="${s.id}" class="bp-btn-primary text-sm">Sign out</button>`}
+          </div>`;
+        list.appendChild(wrap);
+      });
+
+      list.querySelectorAll("[data-revoke]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-revoke");
+          if (!confirm("Sign this device out? That account will need to log in again on that device.")) return;
+          btn.disabled = true;
+          try {
+            await Api.admin.revokeSession(id);
+            await load();
+          } catch (e) {
+            document.getElementById("pageError").textContent =
+              (e && e.message ? e.message : "Could not sign out device").slice(0, 200);
+            document.getElementById("pageError").classList.remove("hidden");
+            btn.disabled = false;
+          }
+        });
+      });
+    }
+
+    async function load() {
+      const err = document.getElementById("pageError");
+      err.classList.add("hidden");
+      err.textContent = "";
+      const btn = document.getElementById("refreshBtn");
+      btn.disabled = true;
+      btn.textContent = "Loading…";
+      try {
+        const data = await Api.admin.sessions();
+        paint(data.sessions || []);
+      } catch (e) {
+        err.textContent = (e && e.message ? e.message : "Could not load sessions").slice(0, 200);
+        err.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Refresh";
+      }
+    }
+
+    document.getElementById("refreshBtn").onclick = () => load();
+    load();
+  </script>
+</body>
+</html>
