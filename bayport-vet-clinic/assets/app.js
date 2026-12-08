@@ -827,6 +827,32 @@ window.setClinicSettings = function(settings) {
 window.ensureLoggedIn = function(){
   if(!localStorage.getItem("role")) location.href="login.html";
   if (typeof window.enforceDeviceAuthorization === "function") window.enforceDeviceAuthorization();
+  if (typeof window.ensureAccessDeviceSession === "function") {
+    window.ensureAccessDeviceSession();
+  }
+};
+
+/** Register this browser in admin Access & Devices (including pre-feature JWTs). */
+window.ensureAccessDeviceSession = function () {
+  if (window.__bayportSessionBindStarted) return;
+  const token = localStorage.getItem("jwt") || localStorage.getItem("token");
+  if (!token) return;
+  if (!window.Api || !Api.auth || typeof Api.auth.bindSession !== "function") return;
+  window.__bayportSessionBindStarted = true;
+  Api.auth.bindSession()
+    .then((payload) => {
+      if (!payload) return;
+      if (payload.token) {
+        localStorage.setItem("token", payload.token);
+        localStorage.setItem("jwt", payload.token);
+      }
+      if (payload.sessionId) {
+        localStorage.setItem("bayport_session_id", payload.sessionId);
+      }
+    })
+    .catch(() => {
+      window.__bayportSessionBindStarted = false;
+    });
 };
 
 /** Unified Front Office + legacy role checks (for cloud JWT `front_office`). */

@@ -302,6 +302,37 @@ public class AuthController {
         }
     }
 
+    /**
+     * Registers (or refreshes) an Access & Devices row for the current browser.
+     * Needed when the access JWT was issued before session tracking existed.
+     */
+    @PostMapping("/me/session/bind")
+    public ResponseEntity<?> bindSession(HttpServletRequest httpRequest) {
+        User user = currentAccessUser();
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Sign in again."));
+        }
+        String bearer = httpRequest.getHeader("Authorization");
+        if (bearer != null && bearer.startsWith("Bearer ")) {
+            try {
+                String existing = jwtService.extractSessionKey(bearer.substring(7).trim());
+                if (existing != null && !existing.isBlank() && userSessionService.isActive(existing)) {
+                    userSessionService.touch(existing);
+                    Map<String, Object> ok = new HashMap<>(toPayload(user));
+                    ok.put("token", bearer.substring(7).trim());
+                    ok.put("sessionId", existing);
+                    ok.put("bound", false);
+                    return ResponseEntity.ok(ok);
+                }
+            } catch (RuntimeException ignored) {
+                // Issue a fresh session below.
+            }
+        }
+        Map<String, Object> payload = new HashMap<>(sessionPayload(user, httpRequest));
+        payload.put("bound", true);
+        return ResponseEntity.ok(payload);
+    }
+
     @PostMapping("/auth/logout")
     public ResponseEntity<?> logout(HttpServletRequest httpRequest) {
         User user = currentAccessUser();
