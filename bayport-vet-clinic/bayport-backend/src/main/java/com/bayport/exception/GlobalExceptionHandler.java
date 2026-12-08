@@ -1,5 +1,7 @@
 package com.bayport.exception;
 
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -80,6 +82,18 @@ public class GlobalExceptionHandler {
         body.put("message", "Not found");
         body.put("path", request.getDescription(false));
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler({ExpiredJwtException.class, JwtException.class})
+    public ResponseEntity<Map<String, Object>> handleJwt(JwtException ex, WebRequest request) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", LocalDateTime.now().toString());
+        body.put("status", HttpStatus.UNAUTHORIZED.value());
+        body.put("error", "Unauthorized");
+        body.put("message", "Sign in again. Your verification session expired.");
+        body.put("path", request.getDescription(false));
+        log.warn("JWT rejected at {}: {}", request.getDescription(false), ex.getClass().getSimpleName());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
     }
 
     @ExceptionHandler(Exception.class)

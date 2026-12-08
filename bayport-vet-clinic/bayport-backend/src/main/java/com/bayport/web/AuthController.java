@@ -214,12 +214,15 @@ public class AuthController {
                 return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                         .body(Map.of("error", "Could not resend the verification code."));
             }
+            // Fresh MFA JWT so Resend stays usable for the full OTP window.
+            String freshMfaToken = jwtService.generateMfaToken(user.getUsername());
             auditLogService.log("OTP_RESENT", "User", String.valueOf(user.getId()),
                     "Login OTP resent by email", httpRequest);
             Map<String, Object> payload = new HashMap<>();
             payload.put("status", "OK");
             payload.put("emailSent", true);
             payload.put("smsSent", false);
+            payload.put("mfaToken", freshMfaToken);
             payload.put("message", "A new code was sent to your email.");
             return ResponseEntity.ok(payload);
         } catch (ResponseStatusException rse) {

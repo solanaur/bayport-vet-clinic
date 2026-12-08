@@ -1,7 +1,13 @@
 package com.bayport.auth;
 
 import com.bayport.security.TokenScopes;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,5 +43,21 @@ class JwtServiceTest {
         assertEquals("ada", jwt.extractUsername(setup));
         assertTrue(jwt.extractExpiration(mfa).getTime() - System.currentTimeMillis() <= JwtService.MFA_TOKEN_MS);
         assertTrue(jwt.extractExpiration(setup).getTime() - System.currentTimeMillis() <= JwtService.MFA_SETUP_TOKEN_MS);
+    }
+
+    @Test
+    void expiredMfaTokenIsInvalidWithoutThrowing() {
+        SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+        String expired = Jwts.builder()
+                .subject("ada")
+                .claim("scope", TokenScopes.MFA)
+                .issuedAt(new Date(System.currentTimeMillis() - 120_000))
+                .expiration(new Date(System.currentTimeMillis() - 90_000))
+                .signWith(key)
+                .compact();
+
+        JwtService jwt = new JwtService(SECRET, 60_000);
+        assertFalse(jwt.isScopedTokenValid(expired, TokenScopes.MFA));
+        assertEquals("ada", jwt.extractUsername(expired));
     }
 }

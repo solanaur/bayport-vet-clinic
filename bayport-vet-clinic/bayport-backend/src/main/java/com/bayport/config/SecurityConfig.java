@@ -86,6 +86,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/").permitAll()
                 .requestMatchers("/auth/**", "/api/auth/**").permitAll()
+                // Pet photos are served as cross-origin <img> from Vercel/.org — auth + CORS
+                // Authorization fetch was dropping most thumbnails. GET is public; writes go via API.
+                .requestMatchers(HttpMethod.GET, "/uploads/**", "/legacy-uploads/**").permitAll()
                 .requestMatchers("/uploads/**", "/legacy-uploads/**").authenticated()
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers("/api/admin/**", "/admin/**").hasRole("ADMIN")

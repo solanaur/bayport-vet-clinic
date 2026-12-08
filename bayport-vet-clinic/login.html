@@ -539,12 +539,24 @@
       btn.disabled = true;
       try {
         const payload = await Api.auth.resendMfa(mfaToken);
+        if (payload && payload.mfaToken) {
+          mfaToken = payload.mfaToken;
+        }
         const hint = otpDeliveryHint(payload.emailSent, payload.smsSent, payload.message);
         showError(hint || "A new code was sent.", "info");
         otpCodeInput.value = "";
         otpCodeInput.focus();
       } catch (err) {
-        showError(err.message || "Could not resend the code. Try signing in again.", "error");
+        const msg = String(err && err.message ? err.message : "");
+        if (/expired|sign in again|verification session/i.test(msg)) {
+          mfaToken = null;
+          otpSection.classList.remove("is-visible");
+          document.getElementById("username").disabled = false;
+          document.getElementById("password").disabled = false;
+          showError("Your verification session expired. Enter your password again to get a new code.", "error");
+        } else {
+          showError(msg || "Could not resend the code. Try signing in again.", "error");
+        }
       } finally {
         btn.textContent = prev;
         btn.disabled = false;
