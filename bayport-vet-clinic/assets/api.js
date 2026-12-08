@@ -57,7 +57,14 @@ window.isStaticHostedSite = function isStaticHostedSite() {
   if (window.BAYPORT_USE_SAME_ORIGIN_API) return true;
   try {
     const h = (window.location.hostname || "").toLowerCase();
-    if (h.includes("netlify.app") || h.includes("vercel.app")) return true;
+    if (
+      h.includes("netlify.app")
+      || h.includes("vercel.app")
+      || h === "bayportvc.org"
+      || h.endsWith(".bayportvc.org")
+    ) {
+      return true;
+    }
   } catch (_) {}
   return false;
 };

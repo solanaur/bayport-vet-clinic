@@ -3,8 +3,9 @@ package com.bayport.auth;
 import com.bayport.security.SecretRequirements;
 import com.bayport.security.TokenScopes;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtParser;
+import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -16,11 +17,15 @@ import java.util.function.Function;
 @Service
 public class JwtService {
 
-    public static final long MFA_TOKEN_MS = 5L * 60L * 1000L;
-    public static final long MFA_SETUP_TOKEN_MS = 10L * 60L * 1000L;
+    /** Login OTP window — long enough to check email and resend without re-entering password. */
+    public static final long MFA_TOKEN_MS = 15L * 60L * 1000L;
+    public static final long MFA_SETUP_TOKEN_MS = 20L * 60L * 1000L;
+    /** Tolerate minor Render / client clock drift so near-expiry tokens do not 500. */
+    public static final long CLOCK_SKEW_SECONDS = 60L;
 
     private final SecretKey signingKey;
     private final long expirationMs;
+    private final JwtParser parser;
 
     public JwtService(
             @Value("${jwt.secret:}") String secret,
@@ -28,6 +33,10 @@ public class JwtService {
         byte[] keyBytes = SecretRequirements.requireAtLeast32Bytes(secret, "JWT_SECRET");
         this.signingKey = Keys.hmacShaKeyFor(keyBytes);
         this.expirationMs = expirationMs;
+        this.parser = Jwts.parser()
+                .verifyWith(signingKey)
+                .clockSkewSeconds(CLOCK_SKEW_SECONDS)
+                .build();
     }
 
     public String generateAccessToken(String username, int tokenVersion) {
@@ -68,7 +77,13 @@ public class JwtService {
     }
 
     public boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
+        Date exp = extractExpiration(token);
+        if (exp == null) {
+            return true;
+        }
+        // Mirror parser skew: still valid until exp + skew.
+        long skewMs = CLOCK_SKEW_SECONDS * 1000L;
+        return exp.getTime() + skewMs < System.currentTimeMillis();
     }
 
     public boolean isAccessTokenValid(String token, String username, int currentVersion) {
@@ -86,11 +101,18 @@ public class JwtService {
     }
 
     public boolean isScopedTokenValid(String token, String expectedScope) {
-        if (isTokenExpired(token)) {
+        if (token == null || token.isBlank() || expectedScope == null) {
             return false;
         }
-        String username = extractUsername(token);
-        return username != null && !username.isBlank() && expectedScope.equals(extractScope(token));
+        try {
+            if (isTokenExpired(token)) {
+                return false;
+            }
+            String username = extractUsername(token);
+            return username != null && !username.isBlank() && expectedScope.equals(extractScope(token));
+        } catch (RuntimeException ex) {
+            return false;
+        }
     }
 
     private String build(String username, String scope, long ttlMs, Integer tokenVersion) {
@@ -105,10 +127,15 @@ public class JwtService {
         return builder.signWith(signingKey).compact();
     }
 
+    /**
+     * Parse claims without turning an expired token into an unhandled 500.
+     * Expired tokens still yield claims so callers can return a clean 401.
+     */
     private Claims extractAllClaims(String token) {
-        JwtParser parser = Jwts.parser()
-                .verifyWith(signingKey)
-                .build();
-        return parser.parseSignedClaims(token).getPayload();
+        try {
+            return parser.parseSignedClaims(token).getPayload();
+        } catch (ExpiredJwtException expired) {
+            return expired.getClaims();
+        }
     }
 }

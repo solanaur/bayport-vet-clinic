@@ -1182,18 +1182,17 @@ window.resolveAssetUrl = function resolveAssetUrl(value){
 
 window.loadProtectedImage = async function loadProtectedImage(img, url) {
   if (!img || !url) return;
-  const token = localStorage.getItem("jwt") || localStorage.getItem("token");
-  if (!token || !String(url).includes("/uploads/")) {
+  // GET /uploads is public so cross-origin <img> from bayportvc.org / Vercel works
+  // without an Authorization CORS round-trip (which was blanking most pet photos).
+  if (!String(url).includes("/uploads/")) {
     img.src = url;
     return;
   }
-  const response = await fetch(url, { headers: { Authorization: "Bearer " + token } });
-  if (!response.ok) {
+  try {
+    img.src = url;
+  } catch (_) {
     img.dispatchEvent(new Event("error"));
-    return;
   }
-  const blob = await response.blob();
-  img.src = URL.createObjectURL(blob);
 };
 
 (function installProtectedImages() {
