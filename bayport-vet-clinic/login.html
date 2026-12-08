@@ -153,7 +153,7 @@
   </footer>
 
   <div id="warmupBanner" class="auth-warmup-banner hidden">
-    Waking up server… first visit may take up to a minute on free hosting.
+    Connecting to the clinic server…
   </div>
 
   <div id="passwordChangeModal" class="auth-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="passwordChangeTitle">
@@ -257,19 +257,28 @@
     (function loginWarmupBanner() {
       const banner = document.getElementById("warmupBanner");
       if (!banner || !window.isHostedProductionSite || !window.isHostedProductionSite()) return;
-      banner.classList.remove("hidden");
       const hide = () => banner.classList.add("hidden");
-      if (window.__bayportBackendReady) hide();
+      const show = () => banner.classList.remove("hidden");
+      // Paid Render should stay awake — only show this if the API is still slow after a short wait.
+      if (window.__bayportBackendReady) {
+        hide();
+        return;
+      }
+      const slowTimer = setTimeout(() => {
+        if (!window.__bayportBackendReady) show();
+      }, 1200);
       const poll = setInterval(() => {
         if (window.__bayportBackendReady) {
           clearInterval(poll);
+          clearTimeout(slowTimer);
           hide();
         }
-      }, 500);
+      }, 400);
       setTimeout(() => {
         clearInterval(poll);
+        clearTimeout(slowTimer);
         hide();
-      }, 95000);
+      }, 60000);
       if (typeof window.warmBackend === "function") window.warmBackend();
     })();
 
@@ -408,7 +417,7 @@
         if (!ready) {
           loginBtn.disabled = false;
           loginBtn.innerHTML = originalText;
-          showError("Server is still waking up (Render free tier). Wait 30 seconds and click Log In again.", "error");
+          showError("Cannot reach the clinic server yet. Wait a moment and click Log In again.", "error");
           return;
         }
         loginBtn.textContent = "Signing in…";

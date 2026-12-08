@@ -268,7 +268,7 @@ window.tryLogin = async function(username, password, role, otp) {
     if (raw.includes("Failed to fetch") || raw.includes("Cannot connect to backend")) {
       msg = "Cannot connect to backend server. The server may still be starting — wait a moment and try again.";
     } else if (raw.includes("timeout") || raw.includes("Abort")) {
-      msg = "Server is still starting (Render free tier). Wait 30 seconds and click Log In again.";
+      msg = "Clinic server is taking longer than usual. Wait a moment and click Log In again.";
     } else if (raw.includes("401") && raw.length < 80) {
       msg = "Invalid username or password.";
     }
