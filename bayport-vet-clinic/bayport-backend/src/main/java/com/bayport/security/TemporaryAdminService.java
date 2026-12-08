@@ -6,6 +6,7 @@ import com.bayport.repository.MfaCodeRepository;
 import com.bayport.repository.MfaRecoveryCodeRepository;
 import com.bayport.repository.RoleRepository;
 import com.bayport.repository.UserRepository;
+import com.bayport.repository.UserSessionRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,18 +30,21 @@ public class TemporaryAdminService {
     private final PasswordEncoder passwordEncoder;
     private final MfaCodeRepository mfaCodeRepository;
     private final MfaRecoveryCodeRepository recoveryCodeRepository;
+    private final UserSessionRepository userSessionRepository;
 
     public TemporaryAdminService(
             UserRepository userRepository,
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
             MfaCodeRepository mfaCodeRepository,
-            MfaRecoveryCodeRepository recoveryCodeRepository) {
+            MfaRecoveryCodeRepository recoveryCodeRepository,
+            UserSessionRepository userSessionRepository) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.mfaCodeRepository = mfaCodeRepository;
         this.recoveryCodeRepository = recoveryCodeRepository;
+        this.userSessionRepository = userSessionRepository;
     }
 
     @Transactional
@@ -66,6 +70,7 @@ public class TemporaryAdminService {
             mfaCodeRepository.deleteByUser(user);
             if (user.getId() != null) {
                 recoveryCodeRepository.deleteByUserId(user.getId());
+                userSessionRepository.deleteByUserId(user.getId());
             }
             removed.add(user.getUsername());
             userRepository.delete(user);

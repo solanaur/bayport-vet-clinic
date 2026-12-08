@@ -88,6 +88,9 @@ public class BayportService {
     @Autowired(required = false)
     private MfaCodeRepository mfaCodeRepository;
 
+    @Autowired(required = false)
+    private com.bayport.repository.UserSessionRepository userSessionRepository;
+
     @Autowired
     private VaccineReminderService vaccineReminderService;
 
@@ -1161,9 +1164,12 @@ public class BayportService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         
-        // Delete MFA codes first to avoid foreign key constraint violation
+        // Delete MFA codes / sessions first to avoid foreign key constraint violation
         if (mfaCodeRepository != null) {
             mfaCodeRepository.deleteByUser(user);
+        }
+        if (userSessionRepository != null) {
+            userSessionRepository.deleteByUserId(id);
         }
         
         // If user is a vet, deactivate the corresponding doctor record

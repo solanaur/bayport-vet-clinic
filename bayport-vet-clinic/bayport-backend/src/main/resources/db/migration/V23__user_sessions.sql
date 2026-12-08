@@ -15,5 +15,5 @@ CREATE TABLE IF NOT EXISTS user_sessions (
   UNIQUE KEY uk_user_sessions_key (session_key),
   KEY idx_user_sessions_user_active (user_id, revoked_at),
   KEY idx_user_sessions_last_seen (last_seen_at),
-  CONSTRAINT fk_user_sessions_user FOREIGN KEY (user_id) REFERENCES users (id)
+  CONSTRAINT fk_user_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );

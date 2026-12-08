@@ -406,7 +406,7 @@ window.logout = async function() {
 const CONFIG = {
   admin:        ["dashboard","pet-records","appointments","consultations","inventory","billing","reports","reminders","activity-logs","recycle-bin","backups","health","sms","manage-users","settings","access-devices"],
   /** Clinical focus: no billing, inventory, or reports in nav (billing still flows from consultations). */
-  vet:          ["dashboard","pet-records","appointments","consultations"],
+  vet:          ["dashboard","pet-records","appointments","consultations","reminders"],
   // Front Office = reception + pharmacy — no Consultations module (vet/clinical only).
   front_office: ["dashboard","pet-records","appointments","inventory","billing","reminders"],
   receptionist: ["dashboard","pet-records","appointments","inventory","billing","reminders"],
@@ -503,12 +503,12 @@ const _SIDEBAR_FRONT_OFFICE = [
 const SIDEBAR_GROUPS = {
   admin: [
     { label: "Overview", open: true, keys: ["dashboard"] },
-    { label: "Patient care", open: true, keys: ["pet-records", "reminders"] },
+    { label: "Patient care", open: true, keys: ["pet-records", "consultations", "reminders"] },
     { label: "Clinic Management", open: true, keys: ["billing", "inventory"] },
     { label: "Clinic settings", open: true, keys: ["settings"] }
   ],
   vet: [
-    { label: "Core workflow", open: true, keys: ["dashboard", "pet-records", "appointments", "consultations"] }
+    { label: "Core workflow", open: true, keys: ["dashboard", "pet-records", "appointments", "consultations", "reminders"] }
   ],
   front_office: _SIDEBAR_FRONT_OFFICE,
   receptionist: _SIDEBAR_FRONT_OFFICE,
@@ -1322,7 +1322,8 @@ window.renderQuickActions = function (el, role) {
     vet: [
       make("Start consultation", "consultations.html", "clipboard", { primary: true, subtitle: "Step-by-step visit workflow" }),
       make("Appointments", "appointments.html", "calendar", { subtitle: "Today and upcoming" }),
-      make("Pet profiles", "pet-records.html", "book", { subtitle: "Medical history and reminders" })
+      make("Pet profiles", "pet-records.html", "book", { subtitle: "Medical history and reminders" }),
+      make("Reminders", "reminders.html", "bell", { subtitle: "Vaccination and follow-up notices" })
     ],
     front_office: [
       make("Create appointment", "appointments.html", "calendar", { primary: true, subtitle: "Book visits and manage queue" }),

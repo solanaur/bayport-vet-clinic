@@ -20,4 +20,6 @@ public interface UserSessionRepository extends JpaRepository<UserSession, Long> 
     List<UserSession> findActiveWithUser();
 
     List<UserSession> findByUserIdAndRevokedAtIsNullOrderByLastSeenAtDesc(Long userId);
+
+    void deleteByUserId(Long userId);
 }
