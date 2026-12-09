@@ -925,6 +925,72 @@ details.sidebar-group:not([open]) > :not(summary) {
   animation: bp-module-loading-pulse 1.2s ease-in-out infinite;
 }
 
+/* ——— Route-level loading (soft nav: shell stays, main swaps) ——— */
+.bp-route-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: min(28rem, calc(100dvh - 8rem));
+  padding: 2rem 1.25rem;
+}
+
+.bp-route-loading-card {
+  width: min(22rem, 100%);
+  text-align: center;
+}
+
+.bp-route-loading-spinner {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0 auto 1rem;
+  border-radius: 9999px;
+  border: 2px solid #dbe3f0;
+  border-top-color: var(--bp-primary, #0f5cc0);
+  animation: bp-route-spin 0.7s linear infinite;
+}
+
+@keyframes bp-route-spin {
+  to { transform: rotate(360deg); }
+}
+
+.bp-route-loading-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--bp-text, #0f172a);
+  margin-bottom: 0.25rem;
+}
+
+.bp-route-loading-sub {
+  font-size: 0.8125rem;
+  color: var(--bp-text-secondary, #64748b);
+}
+
+.bp-route-loading-skeleton {
+  margin: 1.25rem auto 0;
+  width: min(36rem, 100%);
+  display: grid;
+  gap: 0.65rem;
+}
+
+.bp-route-loading-skeleton span {
+  display: block;
+  height: 0.65rem;
+  border-radius: 0.4rem;
+  background: linear-gradient(90deg, #e8eef6 0%, #f5f7fa 50%, #e8eef6 100%);
+  background-size: 200% 100%;
+  animation: bp-route-shimmer 1.2s ease-in-out infinite;
+}
+
+.bp-route-loading-skeleton span:nth-child(1) { width: 42%; height: 0.9rem; }
+.bp-route-loading-skeleton span:nth-child(2) { width: 100%; }
+.bp-route-loading-skeleton span:nth-child(3) { width: 92%; }
+.bp-route-loading-skeleton span:nth-child(4) { width: 78%; }
+
+@keyframes bp-route-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
 /* ——— Empty states ——— */
 .bp-empty-state {
   display: flex;
