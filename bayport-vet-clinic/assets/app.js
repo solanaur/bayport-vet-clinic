@@ -125,7 +125,7 @@ window.bayportFitPreviewFrame = function bayportFitPreviewFrame(frame) {
     const link = document.createElement("link");
     link.id = "bayport-design-css";
     link.rel = "stylesheet";
-    link.href = "assets/bayport-design.css?v=20261209d";
+    link.href = "assets/bayport-design.css?v=20261209e";
     (document.head || document.documentElement).appendChild(link);
   } catch (_) {}
   try {
@@ -978,7 +978,7 @@ window.renderSidebar = function (container, role, activeFile) {
         if (`${key}.html` === activeFile && key !== "prescriptions") return;
         const parentDet = btn.closest("details.sidebar-group");
         if (parentDet) parentDet.open = true;
-        // Instant highlight + hide current module body so the old page doesn't flash under the new nav.
+        // Instant highlight so the click feels immediate while the next HTML page loads.
         container.querySelectorAll("button[data-sidebar-active='1']").forEach((b) => {
           b.dataset.sidebarActive = "0";
           b.className =
@@ -987,13 +987,6 @@ window.renderSidebar = function (container, role, activeFile) {
         btn.dataset.sidebarActive = "1";
         btn.className =
           "w-full text-left px-3 py-2 text-sm rounded-lg bg-[var(--bp-primary,#0F5CC0)] text-white font-medium flex items-center gap-2.5 overflow-hidden";
-        try {
-          const main = document.querySelector("main");
-          if (main) {
-            main.style.visibility = "hidden";
-            main.setAttribute("aria-busy", "true");
-          }
-        } catch (_) {}
         location.assign(href);
       };
       btn.addEventListener("pointerdown", go);
