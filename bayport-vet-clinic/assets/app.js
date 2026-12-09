@@ -125,7 +125,7 @@ window.bayportFitPreviewFrame = function bayportFitPreviewFrame(frame) {
     const link = document.createElement("link");
     link.id = "bayport-design-css";
     link.rel = "stylesheet";
-    link.href = "assets/bayport-design.css?v=20261209b";
+    link.href = "assets/bayport-design.css?v=20261209c";
     (document.head || document.documentElement).appendChild(link);
   } catch (_) {}
   try {
@@ -834,33 +834,6 @@ window.ensureLoggedIn = function(){
   if (typeof window.warmBayportApi === "function") window.warmBayportApi();
 };
 
-/** Soft full-page cover while the next module HTML loads (avoids stutter / wrong highlight flash). */
-window.showBayportNavCover = function (label) {
-  try {
-    let el = document.getElementById("bpNavCover");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "bpNavCover";
-      el.setAttribute("role", "status");
-      el.setAttribute("aria-live", "polite");
-      el.style.cssText =
-        "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;" +
-        "background:var(--bp-bg,#F5F7FA);font-family:inherit;";
-      document.body.appendChild(el);
-    }
-    const title = String(label || "Loading").trim() || "Loading";
-    const safe =
-      typeof window.bpEscHtml === "function"
-        ? window.bpEscHtml(title)
-        : title.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-    el.innerHTML =
-      `<div style="text-align:center;padding:1.5rem">` +
-      `<div style="font-size:0.9375rem;font-weight:600;color:#0f172a;margin-bottom:0.35rem">${safe}</div>` +
-      `<div style="font-size:0.8125rem;color:#64748b">Loading…</div></div>`;
-    el.hidden = false;
-  } catch (_) {}
-};
-
 /** Compact loading copy for module content areas while cloud data fetches. */
 window.bpModuleLoadingHtml = function (message) {
   const msg = String(message || "Loading…");
@@ -1005,10 +978,15 @@ window.renderSidebar = function (container, role, activeFile) {
         if (`${key}.html` === activeFile && key !== "prescriptions") return;
         const parentDet = btn.closest("details.sidebar-group");
         if (parentDet) parentDet.open = true;
-        // Cover the current page immediately so the old module doesn't flicker under a new highlight.
-        if (typeof window.showBayportNavCover === "function") {
-          window.showBayportNavCover(SIDEBAR_LABEL[key] || LABEL[key] || "Loading");
-        }
+        // Instant highlight so the click feels immediate while the next HTML page loads.
+        container.querySelectorAll("button[data-sidebar-active='1']").forEach((b) => {
+          b.dataset.sidebarActive = "0";
+          b.className =
+            "w-full text-left px-3 py-2 text-sm rounded-lg text-[#374151] hover:bg-[#EFF6FF] flex items-center gap-2.5 overflow-hidden";
+        });
+        btn.dataset.sidebarActive = "1";
+        btn.className =
+          "w-full text-left px-3 py-2 text-sm rounded-lg bg-[var(--bp-primary,#0F5CC0)] text-white font-medium flex items-center gap-2.5 overflow-hidden";
         location.assign(href);
       };
       btn.addEventListener("pointerdown", go);
