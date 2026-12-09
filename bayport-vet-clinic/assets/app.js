@@ -830,6 +830,38 @@ window.ensureLoggedIn = function(){
   if (typeof window.ensureAccessDeviceSession === "function") {
     window.ensureAccessDeviceSession();
   }
+  // Deployed modules feel slow when Render is cold — ping health in the background.
+  if (typeof window.warmBayportApi === "function") window.warmBayportApi();
+};
+
+/** Prefetch the next module HTML from the CDN so sidebar clicks feel instant on .org. */
+window.prefetchBayportModule = function (href) {
+  try {
+    const path = String(href || "").split("?")[0];
+    if (!path || !path.endsWith(".html")) return;
+    if (document.querySelector(`link[data-bp-prefetch="${path}"]`)) return;
+    const link = document.createElement("link");
+    link.rel = "prefetch";
+    link.as = "document";
+    link.href = path;
+    link.dataset.bpPrefetch = path;
+    document.head.appendChild(link);
+  } catch (_) {}
+};
+
+window.warmBayportApi = function () {
+  if (window.__bayportApiWarmed) return;
+  try {
+    if (!window.isCloudApiHost || !window.isCloudApiHost()) return;
+  } catch (_) {
+    return;
+  }
+  window.__bayportApiWarmed = true;
+  try {
+    if (window.Api && Api.health && typeof Api.health.check === "function") {
+      Api.health.check().catch(() => {});
+    }
+  } catch (_) {}
 };
 
 /** Register this browser in admin Access & Devices (including pre-feature JWTs). */
@@ -926,15 +958,34 @@ window.renderSidebar = function (container, role, activeFile) {
         "w-full text-left px-3 py-2 text-sm rounded-lg text-[#374151] hover:bg-[#EFF6FF] flex items-center gap-2.5 overflow-hidden";
       const iconHtml = SIDEBAR_ICONS[key] || "";
       btn.innerHTML = `${iconHtml}<span class="min-w-0 flex-1 truncate">${SIDEBAR_LABEL[key] || LABEL[key]}</span>`;
-      btn.onclick = () => {
+      const href =
+        key === "prescriptions" ? "consultations.html?tab=rx" : `${key}.html`;
+      const go = (e) => {
+        if (e) {
+          if (e.type === "pointerdown" && e.button !== 0) return;
+          e.preventDefault();
+        }
+        if (`${key}.html` === activeFile && key !== "prescriptions") return;
         const parentDet = btn.closest("details.sidebar-group");
         if (parentDet) parentDet.open = true;
-        if (key === "prescriptions") {
-          location.href = "consultations.html?tab=rx";
-          return;
-        }
-        location.href = `${key}.html`;
+        // Instant highlight so the click feels immediate while the next HTML page loads.
+        container.querySelectorAll("button[data-sidebar-active='1']").forEach((b) => {
+          b.dataset.sidebarActive = "0";
+          b.className =
+            "w-full text-left px-3 py-2 text-sm rounded-lg text-[#374151] hover:bg-[#EFF6FF] flex items-center gap-2.5 overflow-hidden";
+        });
+        btn.dataset.sidebarActive = "1";
+        btn.className =
+          "w-full text-left px-3 py-2 text-sm rounded-lg bg-[var(--bp-primary,#0F5CC0)] text-white font-medium flex items-center gap-2.5 overflow-hidden";
+        location.assign(href);
       };
+      btn.addEventListener("pointerdown", go);
+      btn.addEventListener("mouseenter", () => {
+        if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(href);
+      });
+      btn.addEventListener("focus", () => {
+        if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(href);
+      });
       if (`${key}.html` === activeFile) {
         btn.dataset.sidebarActive = "1";
         btn.className =

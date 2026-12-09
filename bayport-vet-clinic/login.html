@@ -8,7 +8,7 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png"/>
   <title>Sign In - Bayport Veterinary Clinic</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/auth-pages.css?v=20261208f">
+  <link rel="stylesheet" href="assets/auth-pages.css?v=20261209b">
   <style>
     /* Flex field: icon + text share one border; icon cannot cover the text */
     .auth-login-page .auth-input-wrap {
@@ -121,8 +121,10 @@
             <label for="otpCode" id="otpCodeLabel">Verification code</label>
             <input id="otpCode" type="text" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="one-time-code"/>
             <p id="otpHint" class="auth-otp-hint">Enter the 6-digit code sent to your email.</p>
-            <button type="button" id="resendOtpBtn" class="auth-forgot" style="display:none;margin-top:8px;background:none;border:0;padding:0;cursor:pointer;">Resend code</button>
-            <button type="button" id="viewQrBtn" class="auth-forgot" style="display:none;margin-top:8px;background:none;border:0;padding:0;cursor:pointer;">View QR code for Google Authenticator</button>
+            <div class="auth-otp-actions">
+              <button type="button" id="resendOtpBtn" class="auth-otp-resend" hidden>Resend code</button>
+              <button type="button" id="viewQrBtn" class="auth-otp-resend" hidden>View QR code for Google Authenticator</button>
+            </div>
             <div class="auth-tos-row">
               <input type="checkbox" id="tosCheckbox"/>
               <label for="tosCheckbox">I accept the <a href="#" id="tosLink">Terms and Conditions</a></label>
@@ -315,7 +317,7 @@
       pendingTotpUri = uri;
       paintLoginQr(uri);
       document.getElementById("qrModal").classList.add("is-open");
-      document.getElementById("viewQrBtn").style.display = "inline";
+      document.getElementById("viewQrBtn").hidden = false;
     }
 
     function closeQrModal() {
@@ -508,9 +510,9 @@
         document.getElementById("otpCodeLabel").textContent = "Verification code";
         otpCodeInput.maxLength = 6;
         otpCodeInput.placeholder = "000000";
-        document.getElementById("viewQrBtn").style.display = "none";
+        document.getElementById("viewQrBtn").hidden = true;
         const resendBtn = document.getElementById("resendOtpBtn");
-        if (resendBtn) resendBtn.style.display = "inline";
+        if (resendBtn) resendBtn.hidden = false;
         const hint = otpDeliveryHint(res.emailSent, res.smsSent, res.mfaMessage);
         showError(hint, "info");
         document.getElementById("otpHint").textContent = "Check your email inbox, then enter the 6-digit code. Codes expire after a few minutes.";

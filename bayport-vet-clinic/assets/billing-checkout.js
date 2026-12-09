@@ -262,18 +262,140 @@
     inventory = (await Api.inventory.list().catch(() => [])) || [];
   }
 
+  function setCustomerValue(value, silent) {
+    const sel = document.getElementById("payPetSel");
+    if (!sel) return;
+    const next = value == null ? "" : String(value);
+    const changed = sel.value !== next;
+    sel.value = next;
+    syncCustomerSearchUi();
+    if (!silent && changed) {
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (!changed) {
+      updateWalkInHint();
+      updateSubmitState(false);
+    }
+  }
+
+  function customerSearchNeedle() {
+    return (document.getElementById("payPetSearch")?.value || "").trim().toLowerCase();
+  }
+
+  function filteredPetsForSearch() {
+    const q = customerSearchNeedle();
+    if (!q) return pets.slice(0, 40);
+    return pets
+      .filter((p) => {
+        const name = String(p.name || "").toLowerCase();
+        const owner = String(p.owner || p.ownerName || "").toLowerCase();
+        const code = String(p.petCode || p.code || "").toLowerCase();
+        const id = String(p.id || "");
+        return name.includes(q) || owner.includes(q) || code.includes(q) || id === q;
+      })
+      .slice(0, 40);
+  }
+
+  function syncCustomerSearchUi() {
+    const search = document.getElementById("payPetSearch");
+    const chip = document.getElementById("payPetSelected");
+    const results = document.getElementById("payPetResults");
+    const sel = document.getElementById("payPetSel");
+    if (!search || !chip || !sel) return;
+    const val = sel.value;
+    if (!val) {
+      chip.classList.add("hidden");
+      chip.innerHTML = "";
+      search.classList.remove("hidden");
+      return;
+    }
+    if (val === WALK_IN_PET_VALUE) {
+      chip.innerHTML =
+        `<span class="min-w-0 flex-1 truncate"><span class="font-medium text-slate-900">Walk-in customer</span>` +
+        `<span class="block text-xs text-slate-500">Shop purchases only</span></span>` +
+        `<button type="button" id="payPetClear" class="text-xs font-medium text-[#0F5CC0] shrink-0">Change</button>`;
+    } else {
+      const pet = pets.find((p) => String(p.id) === String(val));
+      const label = pet
+        ? `${pet.name || "Pet"} · ${pet.owner || pet.ownerName || "Owner"}`
+        : `Pet #${val}`;
+      const code = pet?.petCode || pet?.code || "";
+      chip.innerHTML =
+        `<span class="min-w-0 flex-1 truncate"><span class="font-medium text-slate-900">${esc(label)}</span>` +
+        (code ? `<span class="block text-xs text-slate-500">${esc(code)}</span>` : "") +
+        `</span><button type="button" id="payPetClear" class="text-xs font-medium text-[#0F5CC0] shrink-0">Change</button>`;
+    }
+    chip.classList.remove("hidden");
+    search.classList.add("hidden");
+    search.value = "";
+    if (results) {
+      results.classList.add("hidden");
+      results.innerHTML = "";
+    }
+    const clearBtn = document.getElementById("payPetClear");
+    if (clearBtn) {
+      clearBtn.onclick = () => {
+        setCustomerValue("", true);
+        search.classList.remove("hidden");
+        search.focus();
+        renderCustomerResults();
+        onCustomerChange();
+      };
+    }
+  }
+
+  function renderCustomerResults() {
+    const results = document.getElementById("payPetResults");
+    const search = document.getElementById("payPetSearch");
+    const sel = document.getElementById("payPetSel");
+    if (!results || !search || !sel) return;
+    if (sel.value) {
+      results.classList.add("hidden");
+      results.innerHTML = "";
+      return;
+    }
+    if (search.classList.contains("hidden")) return;
+
+    const q = customerSearchNeedle();
+    const list = filteredPetsForSearch();
+    let html =
+      `<button type="button" class="pay-pet-option w-full text-left px-3 py-2 text-sm hover:bg-[#EFF6FF] border-b border-slate-100" data-pet="${WALK_IN_PET_VALUE}">` +
+      `<span class="font-medium text-slate-900">Walk-in customer</span>` +
+      `<span class="block text-xs text-slate-500">Shop purchases only</span></button>`;
+
+    if (!pets.length) {
+      html += `<p class="px-3 py-3 text-xs text-slate-400">Loading customers…</p>`;
+    } else if (!list.length) {
+      html += `<p class="px-3 py-3 text-xs text-slate-400">${q ? "No pet or owner matches." : "No customers found."}</p>`;
+    } else {
+      html += list
+        .map((p) => {
+          const code = p.petCode || p.code || "";
+          return (
+            `<button type="button" class="pay-pet-option w-full text-left px-3 py-2 text-sm hover:bg-[#EFF6FF] border-b border-slate-100 last:border-0" data-pet="${esc(p.id)}">` +
+            `<span class="font-medium text-slate-900">${esc(p.name || "Pet")}</span>` +
+            `<span class="text-slate-500"> · ${esc(p.owner || p.ownerName || "Owner")}</span>` +
+            (code ? `<span class="block text-xs text-slate-400">${esc(code)}</span>` : "") +
+            `</button>`
+          );
+        })
+        .join("");
+    }
+    results.innerHTML = html;
+    results.classList.remove("hidden");
+    results.querySelectorAll(".pay-pet-option").forEach((btn) => {
+      btn.onclick = () => {
+        setCustomerValue(btn.getAttribute("data-pet"));
+      };
+    });
+  }
+
   async function loadPets() {
     pets = (await Api.pets.list().catch(() => [])) || [];
     const sel = document.getElementById("payPetSel");
-    if (!sel) return;
-    const cur = sel.value;
-    sel.innerHTML =
-      '<option value="">— Select customer —</option>' +
-      `<option value="${WALK_IN_PET_VALUE}">Walk-in customer (shop only)</option>` +
-      pets
-        .map((p) => `<option value="${p.id}">${esc(p.name || "Pet")} · ${esc(p.owner || "")}</option>`)
-        .join("");
-    if (cur) sel.value = cur;
+    const cur = sel?.value || "";
+    syncCustomerSearchUi();
+    if (cur) setCustomerValue(cur, true);
+    else renderCustomerResults();
     updateWalkInHint();
     updateSubmitState(false);
   }
@@ -283,6 +405,7 @@
       deps.toast("Removed clinic services and invoices — walk-in is for shop purchases only.", false);
       renderCart();
     }
+    syncCustomerSearchUi();
     updateWalkInHint();
     renderPendingForPet();
     renderItemPicker();
@@ -406,7 +529,7 @@
       });
     }
     if (bill.petId && document.getElementById("payPetSel")) {
-      document.getElementById("payPetSel").value = String(bill.petId);
+      setCustomerValue(String(bill.petId), true);
     }
     renderCart();
   }
@@ -727,14 +850,24 @@
     document.getElementById("payRefNo").value = "";
     document.getElementById("payMethod").value = "Cash";
     document.getElementById("payItemSearch").value = "";
-    await Promise.all([loadInventory(), loadPets()]);
-    if (opts.petId) document.getElementById("payPetSel").value = String(opts.petId);
-    else if (opts.walkIn) document.getElementById("payPetSel").value = WALK_IN_PET_VALUE;
-    if (opts.billingRow) addBillingLine(opts.billingRow);
-    await renderPendingForPet();
-    updateWalkInHint();
+    setCustomerValue("", true);
+    syncCustomerSearchUi();
+    renderCustomerResults();
     renderItemPicker();
     renderCart();
+    // Show the modal shell first; inventory/pets can lag on deployed Render.
+    Promise.all([loadInventory(), loadPets()]).then(() => {
+      if (opts.petId) setCustomerValue(String(opts.petId));
+      else if (opts.walkIn) setCustomerValue(WALK_IN_PET_VALUE);
+      if (opts.billingRow) addBillingLine(opts.billingRow);
+      return renderPendingForPet();
+    }).then(() => {
+      updateWalkInHint();
+      renderItemPicker();
+      renderCart();
+    }).catch(() => {
+      deps.toast("Could not load customers or inventory. Try again.", true);
+    });
   }
 
   function wireReceiptPreviewModal() {
@@ -797,9 +930,13 @@
     <div class="flex-1 overflow-y-auto p-4 sm:p-5">
       <div class="grid lg:grid-cols-2 gap-5 lg:gap-6">
         <div class="space-y-3 min-w-0">
-          <label class="block text-xs font-medium text-slate-600">Customer <span class="text-red-500">*</span>
-            <select id="payPetSel" class="mt-1 w-full border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-[#0F5CC0]/20 focus:border-[#0F5CC0]"></select>
-          </label>
+          <div class="block text-xs font-medium text-slate-600">
+            <span>Customer <span class="text-red-500">*</span></span>
+            <input type="hidden" id="payPetSel" value=""/>
+            <div id="payPetSelected" class="hidden mt-1 w-full border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm bg-white flex items-center gap-2"></div>
+            <input id="payPetSearch" type="search" autocomplete="off" class="mt-1 w-full border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-[#0F5CC0]/20 focus:border-[#0F5CC0]" placeholder="Search pet or owner…"/>
+            <div id="payPetResults" class="hidden mt-1 max-h-48 overflow-y-auto rounded-lg border border-[#E5E7EB] bg-white shadow-sm"></div>
+          </div>
           <p id="payWalkInHint" class="hidden text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 leading-relaxed">Shop purchases only — no consultation, clinic services, or pending invoices.</p>
           <div id="payPendingBills" class="hidden"></div>
           <label class="block text-xs font-medium text-slate-600">Search inventory
@@ -888,6 +1025,11 @@
     document.getElementById("payTender").addEventListener("input", updatePaymentFields);
     document.getElementById("payRefNo").addEventListener("input", () => updateSubmitState(false));
     document.getElementById("payPetSel").addEventListener("change", onCustomerChange);
+    const petSearch = document.getElementById("payPetSearch");
+    if (petSearch) {
+      petSearch.addEventListener("input", renderCustomerResults);
+      petSearch.addEventListener("focus", renderCustomerResults);
+    }
     document.getElementById("paySubmitBtn").onclick = submitCheckout;
     document.getElementById("paySavePendingBtn").onclick = submitSavePending;
 
