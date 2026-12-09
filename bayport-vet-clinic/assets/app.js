@@ -121,11 +121,15 @@ window.bayportFitPreviewFrame = function bayportFitPreviewFrame(frame) {
 
 (function injectBayportDesign() {
   try {
+    // Match app canvas during multipage swaps so the browser interstitial is not stark white.
+    document.documentElement.style.backgroundColor = "#f4f6fa";
+  } catch (_) {}
+  try {
     if (document.getElementById("bayport-design-css")) return;
     const link = document.createElement("link");
     link.id = "bayport-design-css";
     link.rel = "stylesheet";
-    link.href = "assets/bayport-design.css?v=20261209e";
+    link.href = "assets/bayport-design.css?v=20261209f";
     (document.head || document.documentElement).appendChild(link);
   } catch (_) {}
   try {
@@ -844,18 +848,53 @@ window.bpModuleLoadingHtml = function (message) {
   return `<div class="bp-module-loading" role="status">${safe}</div>`;
 };
 
-/** Prefetch the next module HTML from the CDN so sidebar clicks feel instant on .org. */
+/** Warm module HTML into the HTTP cache (helps non-Chrome and first hover). */
 window.prefetchBayportModule = function (href) {
   try {
     const path = String(href || "").split("?")[0];
     if (!path || !path.endsWith(".html")) return;
-    if (document.querySelector(`link[data-bp-prefetch="${path}"]`)) return;
-    const link = document.createElement("link");
-    link.rel = "prefetch";
-    link.as = "document";
-    link.href = path;
-    link.dataset.bpPrefetch = path;
-    document.head.appendChild(link);
+    window.__bpPrefetched = window.__bpPrefetched || new Set();
+    if (window.__bpPrefetched.has(path)) return;
+    window.__bpPrefetched.add(path);
+    const abs = new URL(path, location.href).href;
+    fetch(abs, { credentials: "same-origin", priority: "low" }).catch(() => {});
+    if (!document.querySelector(`link[data-bp-prefetch="${path}"]`)) {
+      const link = document.createElement("link");
+      link.rel = "prefetch";
+      link.as = "document";
+      link.href = path;
+      link.dataset.bpPrefetch = path;
+      document.head.appendChild(link);
+    }
+  } catch (_) {}
+};
+
+/**
+ * Prerender the next module so a sidebar click swaps to an already-painted page
+ * (Chrome/Edge Speculation Rules). Falls back to cache prefetch elsewhere.
+ */
+window.prerenderBayportModule = function (href) {
+  try {
+    const path = String(href || "").split("?")[0];
+    if (!path || !path.endsWith(".html")) return;
+    window.__bpPrerendered = window.__bpPrerendered || new Set();
+    if (window.__bpPrerendered.has(path)) return;
+    window.__bpPrerendered.add(path);
+    const abs = new URL(path, location.href).href;
+    const supports =
+      typeof HTMLScriptElement !== "undefined" &&
+      typeof HTMLScriptElement.supports === "function" &&
+      HTMLScriptElement.supports("speculationrules");
+    if (supports) {
+      const s = document.createElement("script");
+      s.type = "speculationrules";
+      s.textContent = JSON.stringify({
+        prerender: [{ urls: [abs], eagerness: "immediate" }],
+      });
+      document.head.appendChild(s);
+      return;
+    }
+    if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(path);
   } catch (_) {}
 };
 
@@ -939,6 +978,7 @@ window.renderSidebar = function (container, role, activeFile) {
 
   const allowed = new Set(CONFIG[role] || []);
   const groups = SIDEBAR_GROUPS[role] || SIDEBAR_GROUPS.front_office;
+  const warmHrefs = [];
 
   /** Single group with no section label → flat list without <details>. */
   const flatSingleGroup = groups.length === 1 && !String(groups[0].label || "").trim();
@@ -970,31 +1010,26 @@ window.renderSidebar = function (container, role, activeFile) {
       btn.innerHTML = `${iconHtml}<span class="min-w-0 flex-1 truncate">${SIDEBAR_LABEL[key] || LABEL[key]}</span>`;
       const href =
         key === "prescriptions" ? "consultations.html?tab=rx" : `${key}.html`;
+      warmHrefs.push(href);
       const go = (e) => {
         if (e) {
           if (e.type === "pointerdown" && e.button !== 0) return;
           e.preventDefault();
+          e.stopPropagation();
         }
         if (`${key}.html` === activeFile && key !== "prescriptions") return;
-        const parentDet = btn.closest("details.sidebar-group");
-        if (parentDet) parentDet.open = true;
-        // Instant highlight so the click feels immediate while the next HTML page loads.
-        container.querySelectorAll("button[data-sidebar-active='1']").forEach((b) => {
-          b.dataset.sidebarActive = "0";
-          b.className =
-            "w-full text-left px-3 py-2 text-sm rounded-lg text-[#374151] hover:bg-[#EFF6FF] flex items-center gap-2.5 overflow-hidden";
-        });
-        btn.dataset.sidebarActive = "1";
-        btn.className =
-          "w-full text-left px-3 py-2 text-sm rounded-lg bg-[var(--bp-primary,#0F5CC0)] text-white font-medium flex items-center gap-2.5 overflow-hidden";
-        location.assign(href);
+        // Navigate immediately — no sidebar DOM updates (those force a paint of the old
+        // module and feel like delay + flicker). Destination page paints the correct highlight.
+        location.href = href;
       };
       btn.addEventListener("pointerdown", go);
       btn.addEventListener("mouseenter", () => {
-        if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(href);
+        if (typeof window.prerenderBayportModule === "function") window.prerenderBayportModule(href);
+        else if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(href);
       });
       btn.addEventListener("focus", () => {
-        if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(href);
+        if (typeof window.prerenderBayportModule === "function") window.prerenderBayportModule(href);
+        else if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(href);
       });
       if (`${key}.html` === activeFile) {
         btn.dataset.sidebarActive = "1";
@@ -1045,6 +1080,15 @@ window.renderSidebar = function (container, role, activeFile) {
   });
 
   if (typeof window.initBayportSidebar === "function") window.initBayportSidebar();
+
+  // Warm common module HTML after first paint so the next click is already cached.
+  const warm = () => {
+    warmHrefs.forEach((h) => {
+      if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(h);
+    });
+  };
+  if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 1500 });
+  else setTimeout(warm, 400);
 };
 
 function bayportBackupNote(text) {
