@@ -129,7 +129,7 @@ window.bayportFitPreviewFrame = function bayportFitPreviewFrame(frame) {
     const link = document.createElement("link");
     link.id = "bayport-design-css";
     link.rel = "stylesheet";
-    link.href = "assets/bayport-design.css?v=20261209f";
+    link.href = "assets/bayport-design.css?v=20261209g";
     (document.head || document.documentElement).appendChild(link);
   } catch (_) {}
   try {
@@ -848,7 +848,7 @@ window.bpModuleLoadingHtml = function (message) {
   return `<div class="bp-module-loading" role="status">${safe}</div>`;
 };
 
-/** Warm module HTML into the HTTP cache (helps non-Chrome and first hover). */
+/** Warm module HTML into the HTTP cache. */
 window.prefetchBayportModule = function (href) {
   try {
     const path = String(href || "").split("?")[0];
@@ -869,33 +869,83 @@ window.prefetchBayportModule = function (href) {
   } catch (_) {}
 };
 
-/**
- * Prerender the next module so a sidebar click swaps to an already-painted page
- * (Chrome/Edge Speculation Rules). Falls back to cache prefetch elsewhere.
- */
 window.prerenderBayportModule = function (href) {
+  if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(href);
+};
+
+window.bpModuleRouteLoadingHtml = function (label) {
+  const title = String(label || "Loading").trim() || "Loading";
+  const safe =
+    typeof window.bpEscHtml === "function"
+      ? window.bpEscHtml(title)
+      : title.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return (
+    `<div class="bp-route-loading" role="status" aria-live="polite">` +
+    `<div class="bp-route-loading-card">` +
+    `<div class="bp-route-loading-spinner" aria-hidden="true"></div>` +
+    `<div class="bp-route-loading-title">${safe}</div>` +
+    `<div class="bp-route-loading-sub">Loading module…</div>` +
+    `<div class="bp-route-loading-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>` +
+    `</div></div>`
+  );
+};
+
+window.showBayportRouteLoading = function (label) {
+  const main = document.querySelector("main");
+  if (!main) return false;
+  main.innerHTML =
+    typeof window.bpModuleRouteLoadingHtml === "function"
+      ? window.bpModuleRouteLoadingHtml(label)
+      : `<div class="bp-module-loading">Loading…</div>`;
+  main.setAttribute("aria-busy", "true");
+  // Drop transient overlays from the previous module so they cannot flash as "real" UI.
+  [...document.body.children].forEach((el) => {
+    if (el.tagName === "HEADER" && el.id === "bpAppHeader") return;
+    if (el.querySelector && el.querySelector("#sidebarNav")) return;
+    if (el.tagName === "SCRIPT") return;
+    el.remove();
+  });
+  return true;
+};
+
+/**
+ * Module handoff: keep header/sidebar, replace main with route loading immediately
+ * so the previous module never flashes, then navigate after that paint.
+ * Page scripts still load via a normal document navigation (safe for onclick / let / const).
+ */
+window.bayportNavigate = function (href, opts) {
+  opts = opts || {};
+  const label = opts.label || "Loading";
+  let url;
   try {
-    const path = String(href || "").split("?")[0];
-    if (!path || !path.endsWith(".html")) return;
-    window.__bpPrerendered = window.__bpPrerendered || new Set();
-    if (window.__bpPrerendered.has(path)) return;
-    window.__bpPrerendered.add(path);
-    const abs = new URL(path, location.href).href;
-    const supports =
-      typeof HTMLScriptElement !== "undefined" &&
-      typeof HTMLScriptElement.supports === "function" &&
-      HTMLScriptElement.supports("speculationrules");
-    if (supports) {
-      const s = document.createElement("script");
-      s.type = "speculationrules";
-      s.textContent = JSON.stringify({
-        prerender: [{ urls: [abs], eagerness: "immediate" }],
-      });
-      document.head.appendChild(s);
-      return;
-    }
-    if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(path);
-  } catch (_) {}
+    url = new URL(href, location.href);
+  } catch (_) {
+    location.href = href;
+    return;
+  }
+
+  const next = url.pathname + url.search + url.hash;
+  if (!opts.force && next === location.pathname + location.search + location.hash) return;
+
+  window.__bpNavGen = (window.__bpNavGen || 0) + 1;
+  const gen = window.__bpNavGen;
+
+  // Immediate visual commit: clear old module UI now; caller already set destination highlight.
+  window.showBayportRouteLoading(label);
+
+  if (typeof window.prefetchBayportModule === "function") {
+    window.prefetchBayportModule(url.pathname + url.search);
+  }
+
+  const go = () => {
+    if (gen !== window.__bpNavGen) return;
+    location.href = href;
+  };
+
+  // Two animation frames: guarantee the loading shell is painted before unload.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(go);
+  });
 };
 
 window.warmBayportApi = function () {
@@ -1018,18 +1068,30 @@ window.renderSidebar = function (container, role, activeFile) {
           e.stopPropagation();
         }
         if (`${key}.html` === activeFile && key !== "prescriptions") return;
-        // Navigate immediately — no sidebar DOM updates (those force a paint of the old
-        // module and feel like delay + flicker). Destination page paints the correct highlight.
-        location.href = href;
+        // Paint destination highlight + route loading in main immediately (shell stays).
+        container.querySelectorAll("button[data-sidebar-active='1']").forEach((b) => {
+          b.dataset.sidebarActive = "0";
+          b.className =
+            "w-full text-left px-3 py-2 text-sm rounded-lg text-[#374151] hover:bg-[#EFF6FF] flex items-center gap-2.5 overflow-hidden";
+        });
+        btn.dataset.sidebarActive = "1";
+        btn.className =
+          "w-full text-left px-3 py-2 text-sm rounded-lg bg-[var(--bp-primary,#0F5CC0)] text-white font-medium flex items-center gap-2.5 overflow-hidden";
+        const parentDet = btn.closest("details.sidebar-group");
+        if (parentDet) parentDet.open = true;
+        const label = SIDEBAR_LABEL[key] || LABEL[key] || "Loading";
+        if (typeof window.bayportNavigate === "function") {
+          window.bayportNavigate(href, { label });
+        } else {
+          location.href = href;
+        }
       };
       btn.addEventListener("pointerdown", go);
       btn.addEventListener("mouseenter", () => {
-        if (typeof window.prerenderBayportModule === "function") window.prerenderBayportModule(href);
-        else if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(href);
+        if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(href);
       });
       btn.addEventListener("focus", () => {
-        if (typeof window.prerenderBayportModule === "function") window.prerenderBayportModule(href);
-        else if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(href);
+        if (typeof window.prefetchBayportModule === "function") window.prefetchBayportModule(href);
       });
       if (`${key}.html` === activeFile) {
         btn.dataset.sidebarActive = "1";
@@ -1434,7 +1496,11 @@ window.renderQuickActions = function (el, role) {
     b.className = style;
     b.innerHTML = `<span class="shrink-0 ${primary ? "text-white" : "text-[var(--soft-teal)]"}">${ic}</span><div class="min-w-0"><div class="font-semibold leading-snug">${title}</div>${sub}</div>`;
     b.onclick = () => {
-      location.href = href;
+      if (typeof window.bayportNavigate === "function") {
+        window.bayportNavigate(href, { label: title });
+      } else {
+        location.href = href;
+      }
     };
     return b;
   };
