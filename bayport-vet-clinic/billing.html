@@ -9,7 +9,7 @@
   <title>Billing - Bayport</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261209b">
   <style>
     :root { --soft-teal: #0F5CC0; --bill-green: #059669; --bill-amber: #d97706; --bill-red: #dc2626; --bp-primary: #0F5CC0; }
     body { font-family: Inter, system-ui, sans-serif; }
@@ -61,7 +61,9 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="kpiRow"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="kpiRow">
+            <div class="col-span-full bp-module-loading" role="status">Loading billing…</div>
+          </div>
 
           <div class="bp-table-panel overflow-hidden">
             <div class="p-4 lg:p-5 border-b border-slate-100 space-y-3">
@@ -108,7 +110,11 @@
                     <th class="text-right w-14">Actions</th>
                   </tr>
                 </thead>
-                <tbody id="billingRows" class="divide-y divide-slate-100 bg-white"></tbody>
+                <tbody id="billingRows" class="divide-y divide-slate-100 bg-white">
+                  <tr data-bp-module-loading>
+                    <td colspan="6"><div class="bp-module-loading" role="status">Loading billing…</div></td>
+                  </tr>
+                </tbody>
               </table>
             </div>
 
@@ -173,7 +179,7 @@
   <script src="assets/deploy-env.js"></script>
   <script>window.USE_API = true;</script>
   <script src="assets/api.js"></script>
-  <script src="assets/app.js?v=20261105c"></script>
+  <script src="assets/app.js?v=20261209b"></script>
   <script src="assets/app-header.js?v=20261105c"></script>
   <script>
     guard("billing");
@@ -951,6 +957,10 @@
         }
       } catch (e) {
         toast((e.message || "Unable to load billing").slice(0, 160), true);
+        const kpi = document.getElementById("kpiRow");
+        const body = document.getElementById("billingRows");
+        if (kpi) kpi.innerHTML = `<div class="col-span-full bp-module-loading" role="status" style="animation:none">Unable to load billing.</div>`;
+        if (body) body.innerHTML = `<tr><td colspan="6"><div class="bp-module-loading" role="status" style="animation:none">Unable to load billing.</div></td></tr>`;
       }
     }
 

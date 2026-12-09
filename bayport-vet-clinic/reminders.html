@@ -9,7 +9,7 @@
   <title>Reminders - Bayport</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/bayport-design.css?v=20261207d">
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261209b">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
   <style>
     :root { --soft-teal: #0F5CC0; --bp-primary: #0F5CC0; }
@@ -897,7 +897,7 @@
             <span class="reminders-card-head-title"><span class="reminders-card-head-accent" aria-hidden="true"></span>Per Pet Reminders</span>
             <span class="reminders-card-head-count" id="petReminderCount"></span>
           </div>
-          <div class="reminders-card-body" id="petRemindersSection"></div>
+          <div class="reminders-card-body" id="petRemindersSection"><div class="bp-module-loading" role="status">Loading reminders…</div></div>
         </section>
 
         <section class="reminders-card">
@@ -905,7 +905,7 @@
             <span class="reminders-card-head-title"><span class="reminders-card-head-accent reminders-card-head-accent--general" aria-hidden="true"></span>General Reminders</span>
             <span class="reminders-card-head-count" id="generalReminderCount"></span>
           </div>
-          <div class="reminders-card-body" id="generalRemindersSection"></div>
+          <div class="reminders-card-body" id="generalRemindersSection"><div class="bp-module-loading" role="status">Loading reminders…</div></div>
         </section>
       </div>
     </div>
@@ -918,7 +918,7 @@
 <script>window.USE_API=true;</script>
 <script src="assets/api.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
-<script src="assets/app.js?v=20261105c"></script>
+<script src="assets/app.js?v=20261209b"></script>
 <script src="assets/app-header.js?v=20261105c"></script>
 <script src="assets/reminder-templates.js"></script>
 
@@ -1631,6 +1631,9 @@
     }catch(err){
       console.error(err);
       petSection.innerHTML = `<div class="reminders-empty"><p class="text-sm text-red-600">Failed to load reminders from the server. Please try again.</p></div>`;
+      if (generalSection) {
+        generalSection.innerHTML = `<div class="reminders-empty"><p class="text-sm text-red-600">Failed to load reminders from the server. Please try again.</p></div>`;
+      }
     }
   }
 

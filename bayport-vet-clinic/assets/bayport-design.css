@@ -903,6 +903,28 @@ details.sidebar-group:not([open]) > :not(summary) {
   padding-right: 0 !important;
 }
 
+/* ——— Module loading (shown while cloud API catches up) ——— */
+.bp-module-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 10rem;
+  padding: 2.5rem 1.25rem;
+  text-align: center;
+  color: var(--bp-text-secondary, #64748b);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+@keyframes bp-module-loading-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.bp-module-loading {
+  animation: bp-module-loading-pulse 1.2s ease-in-out infinite;
+}
+
 /* ——— Empty states ——— */
 .bp-empty-state {
   display: flex;
