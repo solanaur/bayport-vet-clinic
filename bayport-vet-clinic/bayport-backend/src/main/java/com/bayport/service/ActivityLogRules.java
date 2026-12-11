@@ -72,6 +72,27 @@ public final class ActivityLogRules {
         if (a.startsWith("BACKUP") || "BACKUP".equals(e)) {
             return BACKUPS;
         }
+        // Downloads / exports — classify by what was taken, not a generic System bucket.
+        if (a.contains("DOWNLOAD") || a.equals("EXPORT") || a.startsWith("UPLOAD_")) {
+            if (isPetEntity(e) || e.equals("MEDICALHISTORY") || e.equals("MEDICALRECORD")) {
+                return PETS;
+            }
+            if (isAppointmentEntity(e)) {
+                return APPOINTMENTS;
+            }
+            if (isPrescriptionEntity(e)) {
+                return PRESCRIPTIONS;
+            }
+            if (isBillingEntity(e)) {
+                return BILLING;
+            }
+            if (isInventoryEntity(e)) {
+                return INVENTORY;
+            }
+            if ("REPORT".equals(e) || "RECORD".equals(e)) {
+                return SYSTEM;
+            }
+        }
         if (a.startsWith("PET_")) {
             return PETS;
         }
@@ -155,6 +176,26 @@ public final class ActivityLogRules {
         String op = norm(operation);
         if (op.contains("UNAUTHORIZED") || op.contains("DENIED") || op.contains("FORBIDDEN")) {
             return SECURITY;
+        }
+        if (op.contains("DOWNLOAD") || op.equals("EXPORT") || op.equals("PRINT")) {
+            if (isPetEntity(e) || e.equals("MEDICALHISTORY") || e.equals("MEDICALRECORD")) {
+                return PETS;
+            }
+            if (isAppointmentEntity(e)) {
+                return APPOINTMENTS;
+            }
+            if (isPrescriptionEntity(e)) {
+                return PRESCRIPTIONS;
+            }
+            if (isBillingEntity(e)) {
+                return BILLING;
+            }
+            if (isInventoryEntity(e)) {
+                return INVENTORY;
+            }
+            if ("REPORT".equals(e) || "RECORD".equals(e) || "BACKUP".equals(e)) {
+                return "BACKUP".equals(e) ? BACKUPS : SYSTEM;
+            }
         }
         if (isPetEntity(e)) {
             return PETS;
@@ -241,7 +282,6 @@ public final class ActivityLogRules {
 
     private static boolean isSystemAction(String a) {
         return a.equals("IMPORT")
-                || a.equals("EXPORT")
                 || a.startsWith("SYSTEM_")
                 || a.equals("SMS_ANNOUNCEMENT")
                 || a.equals("SMS_PAUSED")
@@ -249,7 +289,8 @@ public final class ActivityLogRules {
     }
 
     private static boolean isPetEntity(String e) {
-        return e.equals("PET") || e.equals("OWNER");
+        return e.equals("PET") || e.equals("OWNER")
+                || e.equals("MEDICALHISTORY") || e.equals("MEDICALRECORD");
     }
 
     private static boolean isAppointmentEntity(String e) {

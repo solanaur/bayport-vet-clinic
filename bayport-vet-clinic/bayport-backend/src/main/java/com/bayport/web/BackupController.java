@@ -3,6 +3,7 @@ package com.bayport.web;
 import com.bayport.entity.BackupRun;
 import com.bayport.service.AuditLogService;
 import com.bayport.service.ClinicBackupService;
+import com.bayport.service.DataAccessLogService;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -26,10 +27,14 @@ public class BackupController {
 
     private final ClinicBackupService clinicBackupService;
     private final AuditLogService auditLogService;
+    private final DataAccessLogService dataAccessLogService;
 
-    public BackupController(ClinicBackupService clinicBackupService, AuditLogService auditLogService) {
+    public BackupController(ClinicBackupService clinicBackupService,
+                            AuditLogService auditLogService,
+                            DataAccessLogService dataAccessLogService) {
         this.clinicBackupService = clinicBackupService;
         this.auditLogService = auditLogService;
+        this.dataAccessLogService = dataAccessLogService;
     }
 
     @GetMapping("/backup-status")
@@ -95,7 +100,9 @@ public class BackupController {
     @GetMapping("/admin/backups/{id}/download")
     public ResponseEntity<Resource> download(@PathVariable String id) {
         var zip = clinicBackupService.zipFor(id);
-        auditLogService.log("BACKUP_DOWNLOAD", "Backup", id, "Backup downloaded");
+        String details = "Downloaded backup archive " + id + ".zip";
+        auditLogService.log("BACKUP_DOWNLOAD", "Backup", id, details);
+        dataAccessLogService.logOperation("Backup", id, "DOWNLOAD", details);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + id + ".zip\"")
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
