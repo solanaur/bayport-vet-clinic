@@ -650,3 +650,66 @@ a.adm-timeline-item--link:hover .adm-timeline-title {
   color: #b91c1c;
   font-size: 0.8125rem;
 }
+
+/* ——— Mobile dashboard ——— */
+@media (max-width: 767px) {
+  .adm-dash-container {
+    --adm-dash-gap: 0.75rem;
+  }
+
+  .adm-banner {
+    padding: 1rem;
+  }
+
+  .adm-banner-art {
+    display: none;
+  }
+
+  .adm-banner-greeting {
+    font-size: 1.25rem;
+    line-height: 1.25;
+  }
+
+  .adm-kpi-grid {
+    gap: 0.75rem;
+  }
+
+  .adm-kpi {
+    padding: 0.85rem 0.9rem;
+    min-height: 0;
+  }
+
+  .adm-kpi-value {
+    font-size: 1.35rem;
+  }
+
+  .adm-kpi-label {
+    font-size: 0.75rem;
+  }
+
+  .adm-kpi-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .adm-kpi-head {
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .adm-kpi-head > div:first-child {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .adm-kpi-trend {
+    font-size: 0.7rem;
+    padding-top: 0.5rem;
+  }
+
+  .adm-card-head,
+  .adm-card-body {
+    padding-left: 0.9rem;
+    padding-right: 0.9rem;
+  }
+}

@@ -33,9 +33,10 @@ public class ConsultationController {
         this.recordAccessService = recordAccessService;
     }
 
+    /** Front desk books appointments only — create/update is vet or admin. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','FRONT_OFFICE','RECEPTIONIST','PHARMACIST','VET','VETERINARIAN','STAFF')")
+    @PreAuthorize("hasAnyRole('ADMIN','VET','VETERINARIAN')")
     public ConsultationSaveResponse create(@RequestBody ConsultationCreateRequest request) {
         if (request == null || request.getPetId() == null) {
             throw new IllegalArgumentException("petId is required");
@@ -45,7 +46,7 @@ public class ConsultationController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','FRONT_OFFICE','RECEPTIONIST','PHARMACIST','VET','VETERINARIAN','STAFF')")
+    @PreAuthorize("hasAnyRole('ADMIN','VET','VETERINARIAN')")
     public Consultation get(@PathVariable("id") long id) {
         Consultation consultation = consultationService.getConsultation(id);
         recordAccessService.requirePetAccess(consultation.getPetId());
@@ -53,7 +54,7 @@ public class ConsultationController {
     }
 
     @PutMapping("/{id}/follow-up")
-    @PreAuthorize("hasAnyRole('ADMIN','FRONT_OFFICE','RECEPTIONIST','PHARMACIST','VET','VETERINARIAN','STAFF')")
+    @PreAuthorize("hasAnyRole('ADMIN','VET','VETERINARIAN')")
     public Consultation updateFollowUp(@PathVariable("id") long id,
                                        @RequestBody ConsultationFollowUpRequest request) {
         Consultation existing = consultationService.getConsultation(id);
@@ -62,7 +63,7 @@ public class ConsultationController {
     }
 
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN','FRONT_OFFICE','RECEPTIONIST','PHARMACIST','VET','VETERINARIAN','STAFF')")
+    @PreAuthorize("hasAnyRole('ADMIN','VET','VETERINARIAN')")
     public ResponseEntity<byte[]> downloadCaseSummaryPdf(@PathVariable("id") long id) {
         Consultation consultation = consultationService.getConsultation(id);
         recordAccessService.requirePetAccess(consultation.getPetId());

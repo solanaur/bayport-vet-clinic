@@ -129,7 +129,7 @@ window.bayportFitPreviewFrame = function bayportFitPreviewFrame(frame) {
     const link = document.createElement("link");
     link.id = "bayport-design-css";
     link.rel = "stylesheet";
-    link.href = "assets/bayport-design.css?v=20261209g";
+    link.href = "assets/bayport-design.css?v=20261212o";
     (document.head || document.documentElement).appendChild(link);
   } catch (_) {}
   try {
@@ -1237,6 +1237,7 @@ window.bayportCreateAndDownloadBackup = async function bayportCreateAndDownloadB
 };
 
 const SIDEBAR_COLLAPSED_KEY = "bayport_sidebar_collapsed";
+const MOBILE_NAV_MQ = "(max-width: 767px)";
 
 /** Collapsible app sidebar — shared across all modules; state persists in localStorage. */
 window.initBayportSidebar = function initBayportSidebar() {
@@ -1350,8 +1351,39 @@ window.initBayportSidebar = function initBayportSidebar() {
     }
   }
 
+  let backdrop = document.getElementById("bpMobileNavBackdrop");
+  if (!backdrop) {
+    backdrop = document.createElement("button");
+    backdrop.type = "button";
+    backdrop.id = "bpMobileNavBackdrop";
+    backdrop.className = "bp-mobile-nav-backdrop";
+    backdrop.setAttribute("aria-label", "Close menu");
+    document.body.appendChild(backdrop);
+  }
+
+  const mobileMq = window.matchMedia(MOBILE_NAV_MQ);
+  const isMobile = () => mobileMq.matches || window.innerWidth <= 767;
+
+  function setMobileOpen(open) {
+    document.documentElement.classList.toggle("bp-mobile-nav-open", open);
+    aside.classList.toggle("bp-sidebar--mobile-open", open);
+    document.body.style.overflow = open && isMobile() ? "hidden" : "";
+    showBtn.hidden = false;
+    showBtn.classList.add("bp-sidebar-show--visible");
+    showBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    hideBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    document.documentElement.classList.remove("bp-sidebar-collapsed-pending");
+  }
+
   function setCollapsed(collapsed, persist) {
+    if (isMobile()) {
+      setMobileOpen(!collapsed);
+      return;
+    }
     if (persist !== false) localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
+    document.documentElement.classList.remove("bp-mobile-nav-open");
+    aside.classList.remove("bp-sidebar--mobile-open");
+    document.body.style.overflow = "";
     aside.classList.toggle("bp-sidebar--collapsed", collapsed);
     document.documentElement.classList.toggle("bp-sidebar-collapsed", collapsed);
     showBtn.classList.toggle("bp-sidebar-show--visible", collapsed);
@@ -1362,9 +1394,37 @@ window.initBayportSidebar = function initBayportSidebar() {
   }
 
   hideBtn.onclick = () => setCollapsed(true);
-  showBtn.onclick = () => setCollapsed(false);
+  showBtn.onclick = () => {
+    if (isMobile()) {
+      setMobileOpen(!document.documentElement.classList.contains("bp-mobile-nav-open"));
+      return;
+    }
+    setCollapsed(false);
+  };
+  backdrop.onclick = () => setCollapsed(true);
 
-  setCollapsed(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1", false);
+  nav.addEventListener("click", (event) => {
+    if (!isMobile()) return;
+    if (event.target.closest("button, a")) setMobileOpen(false);
+  });
+
+  const syncViewport = () => {
+    if (isMobile()) {
+      aside.classList.remove("bp-sidebar--collapsed");
+      document.documentElement.classList.remove("bp-sidebar-collapsed");
+      setMobileOpen(false);
+      return;
+    }
+    setCollapsed(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1", false);
+  };
+
+  if (typeof mobileMq.addEventListener === "function") {
+    mobileMq.addEventListener("change", syncViewport);
+  } else if (typeof mobileMq.addListener === "function") {
+    mobileMq.addListener(syncViewport);
+  }
+
+  syncViewport();
 };
 
 window.ROLE_COPY = ROLE_COPY;

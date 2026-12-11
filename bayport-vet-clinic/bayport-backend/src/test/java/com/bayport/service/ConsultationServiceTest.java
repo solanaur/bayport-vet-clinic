@@ -51,6 +51,8 @@ class ConsultationServiceTest {
     private PdfService pdfService;
     @Mock
     private FollowUpReminderService followUpReminderService;
+    @Mock
+    private AuditLogService auditLogService;
     @InjectMocks
     private ConsultationService consultationService;
 

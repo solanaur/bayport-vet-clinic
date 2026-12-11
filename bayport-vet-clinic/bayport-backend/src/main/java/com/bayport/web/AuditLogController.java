@@ -239,42 +239,20 @@ public class AuditLogController {
         return row;
     }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteAuditLog(@PathVariable Long id) {
+    /**
+     * Activity logs are immutable. Even administrators may view them but cannot delete
+     * them — otherwise someone could cover up misuse (SR-06 / F-05).
+     */
+    @DeleteMapping({"/{id}", "/operations/{id}", "/data-access/{id}"})
+    public ResponseEntity<?> rejectLogDeletion() {
         if (!isAdmin()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Access Denied"));
         }
-        if (auditLogRepository.existsById(id)) {
-            auditLogRepository.deleteById(id);
-            return ResponseEntity.ok(Map.of("success", true, "message", "Audit log deleted"));
-        }
-        return ResponseEntity.notFound().build();
-    }
-
-    @DeleteMapping("/operations/{id}")
-    public ResponseEntity<?> deleteOperationLog(@PathVariable Long id) {
-        if (!isAdmin()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "Access Denied"));
-        }
-        if (operationLogRepository.existsById(id)) {
-            operationLogRepository.deleteById(id);
-            return ResponseEntity.ok(Map.of("success", true, "message", "Operation log deleted"));
-        }
-        return ResponseEntity.notFound().build();
-    }
-
-    @DeleteMapping("/data-access/{id}")
-    public ResponseEntity<?> deleteDataAccessLog(@PathVariable Long id) {
-        if (!isAdmin()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "Access Denied"));
-        }
-        if (dataAccessLogRepository.existsById(id)) {
-            dataAccessLogRepository.deleteById(id);
-            return ResponseEntity.ok(Map.of("success", true, "message", "Data access log deleted"));
-        }
-        return ResponseEntity.notFound().build();
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "error", "Activity logs cannot be deleted",
+                        "message", "Logs are read-only for accountability. Administrators may view them only."
+                ));
     }
 }

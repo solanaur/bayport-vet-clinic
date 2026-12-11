@@ -1242,3 +1242,192 @@ input.bp-search-input:not([type="checkbox"]):not([type="radio"]):not([type="date
   margin-bottom: 4px;
   display: block;
 }
+
+/* ——— Mobile shell (phones / narrow tablets) ——— */
+.bp-mobile-nav-backdrop {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --bp-title-size: 18px;
+    --bp-section-size: 15px;
+  }
+
+  /* Keep page from sideways scrolling; tables scroll inside panels. */
+  html:has(#sidebarNav),
+  body:has(#sidebarNav) {
+    overflow-x: hidden;
+  }
+
+  body:has(#sidebarNav) > div:has(#sidebarNav) {
+    flex-direction: row !important;
+  }
+
+  body:has(#sidebarNav) > div:has(#sidebarNav) > main {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+
+  body:has(#sidebarNav) main,
+  body:has(#sidebarNav) main > .overflow-y-auto {
+    padding: 0.85rem !important;
+  }
+
+  /* Drawer: sidebar slides over content instead of squeezing it. */
+  body:has(#sidebarNav) > div:has(#sidebarNav) > aside.bp-sidebar,
+  body:has(#sidebarNav) > div:has(#sidebarNav) > aside:has(#sidebarNav),
+  aside.bp-sidebar,
+  aside:has(#sidebarNav) {
+    position: fixed !important;
+    top: 0 !important;
+    left: -110% !important;
+    bottom: 0 !important;
+    z-index: 4000 !important;
+    width: min(280px, 86vw) !important;
+    min-width: min(280px, 86vw) !important;
+    max-width: min(280px, 86vw) !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    padding: 1rem 0.75rem !important;
+    border-right: 1px solid var(--bp-border) !important;
+    background: var(--bp-sidebar) !important;
+    transform: none !important;
+    opacity: 1 !important;
+    pointer-events: none;
+    visibility: visible !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+  }
+
+  aside.bp-sidebar.bp-sidebar--collapsed,
+  aside.bp-sidebar.bp-sidebar--collapsed:has(#sidebarNav),
+  html.bp-sidebar-collapsed aside:has(#sidebarNav),
+  html.bp-sidebar-collapsed aside.bp-sidebar {
+    width: min(280px, 86vw) !important;
+    min-width: min(280px, 86vw) !important;
+    max-width: min(280px, 86vw) !important;
+    padding: 1rem 0.75rem !important;
+    margin: 0 !important;
+    border-right: 1px solid var(--bp-border) !important;
+    opacity: 1 !important;
+    overflow: hidden !important;
+  }
+
+  aside.bp-sidebar.bp-sidebar--collapsed > *,
+  html.bp-sidebar-collapsed aside.bp-sidebar > * {
+    visibility: visible !important;
+  }
+
+  html.bp-mobile-nav-open body:has(#sidebarNav) > div:has(#sidebarNav) > aside.bp-sidebar,
+  html.bp-mobile-nav-open body:has(#sidebarNav) > div:has(#sidebarNav) > aside:has(#sidebarNav),
+  html.bp-mobile-nav-open aside.bp-sidebar,
+  html.bp-mobile-nav-open aside:has(#sidebarNav),
+  aside.bp-sidebar.bp-sidebar--mobile-open {
+    left: 0 !important;
+    pointer-events: auto !important;
+    box-shadow: 8px 0 28px rgba(16, 24, 40, 0.22) !important;
+  }
+
+  .bp-mobile-nav-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 3990;
+    background: rgba(16, 24, 40, 0.45);
+    border: 0;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  html.bp-mobile-nav-open .bp-mobile-nav-backdrop {
+    display: block;
+  }
+
+  /* Menu control always available on phones. */
+  #bpSidebarShow,
+  .bp-header-show-menu {
+    display: inline-flex !important;
+  }
+
+  .bp-header-show-menu span {
+    display: none;
+  }
+
+  .bp-header-show-menu {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  [data-bp-app-header-root],
+  .bp-app-header {
+    padding: 0.6rem 0.75rem !important;
+    gap: 0.5rem !important;
+    min-height: 52px;
+  }
+
+  [data-bp-app-header-root] h1 {
+    font-size: 13px !important;
+  }
+
+  [data-bp-app-header-root] .bp-header-tagline {
+    display: none !important;
+  }
+
+  [data-bp-app-header-root] img.w-9 {
+    width: 2rem !important;
+    height: 2rem !important;
+  }
+
+  .bp-page-title {
+    padding-left: 10px;
+  }
+
+  .bp-toolbar {
+    gap: 8px;
+  }
+
+  .bp-toolbar > * {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .bp-table-panel,
+  .bp-card:has(table),
+  main .overflow-x-auto {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  main table {
+    min-width: 560px;
+  }
+
+  #bpNotifDropdown,
+  #bpUserMenuDropdown {
+    max-width: calc(100vw - 1.25rem) !important;
+    right: 0 !important;
+    left: auto !important;
+  }
+
+  #bpNotifDropdown {
+    width: min(20rem, calc(100vw - 1.25rem)) !important;
+  }
+
+  #bpAutoBackupNote,
+  .fixed.bottom-5.right-5 {
+    left: 0.75rem !important;
+    right: 0.75rem !important;
+    bottom: 0.75rem !important;
+    max-width: none !important;
+    width: auto !important;
+  }
+
+  .bp-dialog {
+    width: min(440px, calc(100vw - 1.5rem));
+  }
+}
