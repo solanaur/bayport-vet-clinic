@@ -43,6 +43,7 @@ public class ConsultationService {
     private final BillingService billingService;
     private final PdfService pdfService;
     private final FollowUpReminderService followUpReminderService;
+    private final AuditLogService auditLogService;
 
     public ConsultationService(ConsultationRepository consultationRepository,
                                ProcedureRepository procedureRepository,
@@ -52,7 +53,8 @@ public class ConsultationService {
                                BayportService bayportService,
                                BillingService billingService,
                                PdfService pdfService,
-                               FollowUpReminderService followUpReminderService) {
+                               FollowUpReminderService followUpReminderService,
+                               AuditLogService auditLogService) {
         this.consultationRepository = consultationRepository;
         this.procedureRepository = procedureRepository;
         this.petRepository = petRepository;
@@ -62,6 +64,7 @@ public class ConsultationService {
         this.billingService = billingService;
         this.pdfService = pdfService;
         this.followUpReminderService = followUpReminderService;
+        this.auditLogService = auditLogService;
     }
 
     public ConsultationSaveResponse saveConsultation(ConsultationCreateRequest request) {
@@ -112,6 +115,13 @@ public class ConsultationService {
 
         Reminder followUpReminder = followUpReminderService.syncForConsultation(saved);
 
+        auditLogService.log(
+                "CONSULTATION_CREATED",
+                "Consultation",
+                String.valueOf(saved.getId()),
+                "Consultation saved for pet " + pet.getId()
+                        + (saved.getVet() != null ? " by " + saved.getVet() : ""));
+
         ConsultationSaveResponse response = new ConsultationSaveResponse();
         response.setConsultation(saved);
         response.setProcedures(procedures);
@@ -130,6 +140,11 @@ public class ConsultationService {
         applyFollowUpFields(consultation, rawDate, advance);
         Consultation saved = consultationRepository.save(consultation);
         followUpReminderService.syncForConsultation(saved);
+        auditLogService.log(
+                "CONSULTATION_FOLLOW_UP_UPDATED",
+                "Consultation",
+                String.valueOf(saved.getId()),
+                "Follow-up schedule updated");
         return saved;
     }
 

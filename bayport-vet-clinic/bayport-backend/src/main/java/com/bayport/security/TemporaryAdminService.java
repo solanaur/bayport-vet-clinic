@@ -7,6 +7,7 @@ import com.bayport.repository.MfaRecoveryCodeRepository;
 import com.bayport.repository.RoleRepository;
 import com.bayport.repository.UserRepository;
 import com.bayport.repository.UserSessionRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Keeps a temporary admin / admin123 sign-in available until a real administrator
- * has been saved. The real account is a normal database row and is never deleted here.
+ * Optional first-install bootstrap only. Default is off: no admin123 account is created,
+ * and any leftover factory accounts are removed once a real administrator exists.
  */
 @Service
 public class TemporaryAdminService {
@@ -31,6 +32,7 @@ public class TemporaryAdminService {
     private final MfaCodeRepository mfaCodeRepository;
     private final MfaRecoveryCodeRepository recoveryCodeRepository;
     private final UserSessionRepository userSessionRepository;
+    private final boolean temporaryAdminEnabled;
 
     public TemporaryAdminService(
             UserRepository userRepository,
@@ -38,13 +40,15 @@ public class TemporaryAdminService {
             PasswordEncoder passwordEncoder,
             MfaCodeRepository mfaCodeRepository,
             MfaRecoveryCodeRepository recoveryCodeRepository,
-            UserSessionRepository userSessionRepository) {
+            UserSessionRepository userSessionRepository,
+            @Value("${bayport.security.temporary-admin.enabled:false}") boolean temporaryAdminEnabled) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.mfaCodeRepository = mfaCodeRepository;
         this.recoveryCodeRepository = recoveryCodeRepository;
         this.userSessionRepository = userSessionRepository;
+        this.temporaryAdminEnabled = temporaryAdminEnabled;
     }
 
     @Transactional
@@ -53,7 +57,11 @@ public class TemporaryAdminService {
             retireFactoryAccounts();
             return;
         }
-        ensureTemporaryAdmin();
+        if (temporaryAdminEnabled) {
+            ensureTemporaryAdmin();
+            return;
+        }
+        // Clinic uses real staff passwords only — do not seed admin123.
     }
 
     @Transactional
@@ -79,7 +87,9 @@ public class TemporaryAdminService {
     }
 
     public boolean bypassLoginAllowed(String username, String password) {
-        return TemporaryAdminRules.isTemporaryLogin(username, password) && !hasDurableAdmin();
+        return temporaryAdminEnabled
+                && TemporaryAdminRules.isTemporaryLogin(username, password)
+                && !hasDurableAdmin();
     }
 
     public boolean hasDurableAdmin() {
