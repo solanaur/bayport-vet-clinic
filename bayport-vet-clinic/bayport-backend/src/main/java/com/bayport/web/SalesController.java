@@ -4,6 +4,8 @@ import com.bayport.dto.PosCheckoutRequest;
 import com.bayport.dto.PosCheckoutResponse;
 import com.bayport.dto.PosReceiptDto;
 import com.bayport.entity.Sale;
+import com.bayport.service.AuditLogService;
+import com.bayport.service.DataAccessLogService;
 import com.bayport.service.PosService;
 import com.bayport.service.SalesService;
 import jakarta.validation.Valid;
@@ -29,10 +31,17 @@ public class SalesController {
 
     private final SalesService salesService;
     private final PosService posService;
+    private final AuditLogService auditLogService;
+    private final DataAccessLogService dataAccessLogService;
 
-    public SalesController(SalesService salesService, PosService posService) {
+    public SalesController(SalesService salesService,
+                           PosService posService,
+                           AuditLogService auditLogService,
+                           DataAccessLogService dataAccessLogService) {
         this.salesService = salesService;
         this.posService = posService;
+        this.auditLogService = auditLogService;
+        this.dataAccessLogService = dataAccessLogService;
     }
 
     /**
@@ -58,7 +67,11 @@ public class SalesController {
     @PreAuthorize("hasAnyRole('FRONT_OFFICE','RECEPTIONIST','PHARMACIST','ADMIN','VET','STAFF')")
     public ResponseEntity<PosReceiptDto> receipt(@PathVariable long saleId) {
         try {
-            return ResponseEntity.ok(posService.receiptBySaleId(saleId));
+            PosReceiptDto receipt = posService.receiptBySaleId(saleId);
+            String details = "Opened sale receipt for sale " + saleId;
+            auditLogService.log("DOWNLOAD_RECEIPT", "Sale", String.valueOf(saleId), details);
+            dataAccessLogService.logOperation("Sale", String.valueOf(saleId), "DOWNLOAD", details);
+            return ResponseEntity.ok(receipt);
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         }

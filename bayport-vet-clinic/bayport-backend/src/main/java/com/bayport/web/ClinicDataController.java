@@ -3,6 +3,7 @@ package com.bayport.web;
 import com.bayport.service.AuditLogService;
 import com.bayport.service.ClinicBackupService;
 import com.bayport.service.ClinicDataService;
+import com.bayport.service.DataAccessLogService;
 import com.bayport.service.SystemHealthService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -22,15 +23,18 @@ public class ClinicDataController {
     private final ClinicDataService clinicDataService;
     private final ClinicBackupService clinicBackupService;
     private final AuditLogService auditLogService;
+    private final DataAccessLogService dataAccessLogService;
     private final SystemHealthService systemHealthService;
 
     public ClinicDataController(ClinicDataService clinicDataService,
                                 ClinicBackupService clinicBackupService,
                                 AuditLogService auditLogService,
+                                DataAccessLogService dataAccessLogService,
                                 SystemHealthService systemHealthService) {
         this.clinicDataService = clinicDataService;
         this.clinicBackupService = clinicBackupService;
         this.auditLogService = auditLogService;
+        this.dataAccessLogService = dataAccessLogService;
         this.systemHealthService = systemHealthService;
     }
 
@@ -51,7 +55,9 @@ public class ClinicDataController {
     @GetMapping(value = "/records/export/{kind}/csv", produces = "text/csv")
     @PreAuthorize("hasAnyRole('ADMIN','VET','VETERINARIAN','FRONT_OFFICE','RECEPTIONIST','PHARMACIST')")
     public ResponseEntity<String> exportCsv(@PathVariable String kind) {
-        auditLogService.log("EXPORT", "Record", kind, "CSV export");
+        String details = "Downloaded CSV export: " + kind;
+        auditLogService.log("EXPORT", "Record", kind, details);
+        dataAccessLogService.logOperation("Record", kind, "EXPORT", details);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + kind + ".csv\"")
                 .body(clinicDataService.exportCsv(kind));
@@ -60,7 +66,9 @@ public class ClinicDataController {
     @GetMapping(value = "/records/export/{kind}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN','VET','VETERINARIAN','FRONT_OFFICE','RECEPTIONIST','PHARMACIST')")
     public ResponseEntity<byte[]> exportPdf(@PathVariable String kind) {
-        auditLogService.log("EXPORT", "Record", kind, "PDF export");
+        String details = "Downloaded PDF export: " + kind;
+        auditLogService.log("EXPORT", "Record", kind, details);
+        dataAccessLogService.logOperation("Record", kind, "EXPORT", details);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + kind + ".pdf\"")
                 .body(clinicDataService.exportPdf(kind));

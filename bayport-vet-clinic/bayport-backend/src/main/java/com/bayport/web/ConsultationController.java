@@ -5,7 +5,9 @@ import com.bayport.dto.ConsultationFollowUpRequest;
 import com.bayport.dto.ConsultationSaveResponse;
 import com.bayport.entity.Consultation;
 import com.bayport.security.RecordAccessService;
+import com.bayport.service.AuditLogService;
 import com.bayport.service.ConsultationService;
+import com.bayport.service.DataAccessLogService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -26,11 +28,17 @@ public class ConsultationController {
 
     private final ConsultationService consultationService;
     private final RecordAccessService recordAccessService;
+    private final AuditLogService auditLogService;
+    private final DataAccessLogService dataAccessLogService;
 
     public ConsultationController(ConsultationService consultationService,
-                                  RecordAccessService recordAccessService) {
+                                  RecordAccessService recordAccessService,
+                                  AuditLogService auditLogService,
+                                  DataAccessLogService dataAccessLogService) {
         this.consultationService = consultationService;
         this.recordAccessService = recordAccessService;
+        this.auditLogService = auditLogService;
+        this.dataAccessLogService = dataAccessLogService;
     }
 
     /** Front desk books appointments only — create/update is vet or admin. */
@@ -71,6 +79,10 @@ public class ConsultationController {
         String datePart = consultation.getConsultDate() != null
                 ? consultation.getConsultDate().toString()
                 : "consult";
+        String details = "Downloaded case summary PDF for consultation " + id
+                + " (pet " + consultation.getPetId() + ", " + datePart + ")";
+        auditLogService.log("DOWNLOAD_CASE_SUMMARY", "Consultation", String.valueOf(id), details);
+        dataAccessLogService.logOperation("Consultation", String.valueOf(id), "DOWNLOAD", details);
         String filename = "Case_Summary_" + id + "_" + datePart + ".pdf";
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)

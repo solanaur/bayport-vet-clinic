@@ -2,6 +2,8 @@ package com.bayport.web;
 
 import com.bayport.entity.InventoryItem;
 import com.bayport.repository.InventoryItemRepository;
+import com.bayport.service.AuditLogService;
+import com.bayport.service.DataAccessLogService;
 import com.bayport.service.InventoryCatalogService;
 import com.bayport.service.InventoryService;
 import com.bayport.service.PdfService;
@@ -26,15 +28,21 @@ public class InventoryController {
     private final InventoryCatalogService inventoryCatalogService;
     private final InventoryItemRepository inventoryItemRepository;
     private final PdfService pdfService;
+    private final AuditLogService auditLogService;
+    private final DataAccessLogService dataAccessLogService;
 
     public InventoryController(InventoryService inventoryService,
                                InventoryCatalogService inventoryCatalogService,
                                InventoryItemRepository inventoryItemRepository,
-                               PdfService pdfService) {
+                               PdfService pdfService,
+                               AuditLogService auditLogService,
+                               DataAccessLogService dataAccessLogService) {
         this.inventoryService = inventoryService;
         this.inventoryCatalogService = inventoryCatalogService;
         this.inventoryItemRepository = inventoryItemRepository;
         this.pdfService = pdfService;
+        this.auditLogService = auditLogService;
+        this.dataAccessLogService = dataAccessLogService;
     }
 
     @GetMapping
@@ -108,6 +116,12 @@ public class InventoryController {
         String today = java.time.LocalDate.now().toString();
         String label = tab.equals("services") ? "Services" : "Products";
         String filename = String.format("Bayport_Inventory_%s_%s.pdf", label, today);
+        String details = "Downloaded inventory " + label.toLowerCase(Locale.ROOT)
+                + " PDF (" + items.size() + " items"
+                + (search != null && !search.isBlank() ? ", search=\"" + search.trim() + "\"" : "")
+                + ")";
+        auditLogService.log("DOWNLOAD_INVENTORY", "Inventory", tab, details);
+        dataAccessLogService.logOperation("Inventory", tab, "DOWNLOAD", details);
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + filename)

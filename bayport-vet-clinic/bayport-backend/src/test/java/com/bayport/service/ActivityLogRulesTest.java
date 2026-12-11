@@ -38,6 +38,16 @@ class ActivityLogRulesTest {
                 ActivityLogRules.categorizeAudit("IMPORT", "Record"));
         assertEquals(ActivityLogRules.SYSTEM,
                 ActivityLogRules.categorizeAudit("CREATE", "UnknownThing"));
+        assertEquals(ActivityLogRules.PETS,
+                ActivityLogRules.categorizeAudit("DOWNLOAD_MEDICAL_HISTORY", "MedicalHistory"));
+        assertEquals(ActivityLogRules.SYSTEM,
+                ActivityLogRules.categorizeAudit("DOWNLOAD_REPORT", "Report"));
+        assertEquals(ActivityLogRules.PRESCRIPTIONS,
+                ActivityLogRules.categorizeAudit("DOWNLOAD_PRESCRIPTION", "Prescription"));
+        assertEquals(ActivityLogRules.APPOINTMENTS,
+                ActivityLogRules.categorizeAudit("DOWNLOAD_CASE_SUMMARY", "Consultation"));
+        assertEquals(ActivityLogRules.INVENTORY,
+                ActivityLogRules.categorizeAudit("DOWNLOAD_INVENTORY", "Inventory"));
     }
 
     @Test
@@ -52,5 +62,9 @@ class ActivityLogRulesTest {
                 ActivityLogRules.categorizeDataAccess("Pet", "READ"));
         assertEquals(ActivityLogRules.SYSTEM,
                 ActivityLogRules.categorizeDataAccess("Report", "EXPORT"));
+        assertEquals(ActivityLogRules.PETS,
+                ActivityLogRules.categorizeDataAccess("MedicalHistory", "DOWNLOAD"));
+        assertEquals(ActivityLogRules.BILLING,
+                ActivityLogRules.categorizeDataAccess("Sale", "DOWNLOAD"));
     }
 }

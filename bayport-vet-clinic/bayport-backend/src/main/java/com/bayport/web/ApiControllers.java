@@ -13,6 +13,7 @@ import com.bayport.storage.FileStorageService;
 import com.bayport.security.RecordAccessService;
 import com.bayport.security.SecurityUtils;
 import com.bayport.service.AuditLogService;
+import com.bayport.service.DataAccessLogService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -45,6 +46,7 @@ public class ApiControllers {
     private final InventoryService inventoryService;
     private final RecordAccessService recordAccessService;
     private final AuditLogService auditLogService;
+    private final DataAccessLogService dataAccessLogService;
 
     public ApiControllers(
             BayportService bayportService,
@@ -56,7 +58,8 @@ public class ApiControllers {
             InventoryService inventoryService,
             FileStorageService fileStorageService,
             RecordAccessService recordAccessService,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            DataAccessLogService dataAccessLogService
     ) {
         this.bayportService = bayportService;
         this.reportService = reportService;
@@ -68,6 +71,12 @@ public class ApiControllers {
         this.fileStorageService = fileStorageService;
         this.recordAccessService = recordAccessService;
         this.auditLogService = auditLogService;
+        this.dataAccessLogService = dataAccessLogService;
+    }
+
+    private void logDownload(String action, String entityName, String entityId, String details) {
+        auditLogService.log(action, entityName, entityId, details);
+        dataAccessLogService.logOperation(entityName, entityId, "DOWNLOAD", details);
     }
 
     private ResponseEntity<Map<String, Object>> adminReportsDenied(Authentication auth) {
@@ -137,6 +146,8 @@ public class ApiControllers {
         return bayportService.getPetById(id)
                 .map(pet -> {
                     byte[] pdf = pdfService.buildPetProfilePdf(pet);
+                    logDownload("DOWNLOAD_PET_PROFILE", "Pet", String.valueOf(id),
+                            "Downloaded pet profile PDF for " + pet.getName());
                     return ResponseEntity.ok()
                             .header(HttpHeaders.CONTENT_DISPOSITION,
                                     "attachment; filename=Pet_Profile_" + pet.getName().replaceAll("[^a-zA-Z0-9]", "_") + "_" + id + ".pdf")
@@ -152,6 +163,8 @@ public class ApiControllers {
             return ResponseEntity.noContent().build();
         }
         byte[] pdf = pdfService.buildAllPetsPdf(pets);
+        logDownload("DOWNLOAD_ALL_PETS", "Pet", "all",
+                "Downloaded all-pets PDF (" + pets.size() + " pets)");
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=All_Pets_Report_" + LocalDate.now() + ".pdf")
@@ -226,6 +239,10 @@ public class ApiControllers {
         String photoUrl = fileStorageService.store(file);
         pet.setPhoto(photoUrl);
         bayportService.updatePet(id, pet);
+        String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "photo";
+        String details = "Uploaded pet photo \"" + fileName + "\" for pet " + id;
+        auditLogService.log("UPLOAD_PET_PHOTO", "Pet", String.valueOf(id), details);
+        dataAccessLogService.logOperation("Pet", String.valueOf(id), "UPLOAD", details);
         return ResponseEntity.ok(Map.of("url", pet.getPhoto()));
     }
 
@@ -240,6 +257,10 @@ public class ApiControllers {
         String photoUrl = fileStorageService.store(file);
         item.setPhoto(photoUrl);
         inventoryService.update(id, item);
+        String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "photo";
+        String details = "Uploaded inventory photo \"" + fileName + "\" for item " + id;
+        auditLogService.log("UPLOAD_INVENTORY_PHOTO", "Inventory", String.valueOf(id), details);
+        dataAccessLogService.logOperation("Inventory", String.valueOf(id), "UPLOAD", details);
         return ResponseEntity.ok(Map.of("url", photoUrl));
     }
 
@@ -557,6 +578,10 @@ public class ApiControllers {
                     List<Prescription> prescriptions = enrichPrescriptionsForPdf(resolvePrescriptionGroup(firstPrescription, groupKey));
                     byte[] pdf = pdfService.buildPrescriptionPdf(prescriptions);
                     bayportService.markPrescriptionGroupPrinted(id, groupKey);
+                    String petLabel = firstPrescription.getPet() != null ? firstPrescription.getPet() : "pet";
+                    logDownload("DOWNLOAD_PRESCRIPTION", "Prescription", String.valueOf(id),
+                            "Downloaded prescription PDF for " + petLabel
+                                    + (firstPrescription.getDate() != null ? " (" + firstPrescription.getDate() + ")" : ""));
                     return ResponseEntity.ok()
                             .header(HttpHeaders.CONTENT_DISPOSITION,
                                     "attachment; filename=Prescription_" + firstPrescription.getPet() + "_" + firstPrescription.getDate() + ".pdf")
@@ -639,6 +664,9 @@ public class ApiControllers {
 
             String filename = String.format("Bayport_Summary_%s_%s.pdf",
                     range[0].toString(), range[1].toString());
+
+            logDownload("DOWNLOAD_REPORT", "Report", period,
+                    "Downloaded financial summary PDF (" + period + ") from " + range[0] + " to " + range[1]);
 
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + filename)
