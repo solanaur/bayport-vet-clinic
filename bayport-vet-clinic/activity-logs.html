@@ -8,8 +8,38 @@
   <title>Activity Logs - Bayport</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/bayport-design.css?v=20261212o">
-  <style>:root{--soft-teal:#0F5CC0;--bp-primary:#0F5CC0}</style>
+  <link rel="stylesheet" href="assets/bayport-design.css?v=20261212p">
+  <style>
+    :root{--soft-teal:#0F5CC0;--bp-primary:#0F5CC0}
+    .alog-card{
+      display:grid;grid-template-columns:4px 1fr auto;gap:0;
+      border:1px solid #e5e7eb;border-radius:0.875rem;background:#fff;
+      overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,0.04);
+    }
+    .alog-card:hover{border-color:#cbd5e1;background:#fafbfc}
+    .alog-accent{background:#94a3b8}
+    .alog-accent--auth{background:#0F5CC0}
+    .alog-accent--users{background:#7c3aed}
+    .alog-accent--security{background:#dc2626}
+    .alog-accent--pets{background:#059669}
+    .alog-accent--appts{background:#d97706}
+    .alog-accent--billing{background:#0d9488}
+    .alog-accent--inventory{background:#64748b}
+    .alog-accent--backups{background:#2563eb}
+    .alog-accent--rx{background:#db2777}
+    .alog-accent--system{background:#475569}
+    .alog-body{padding:0.9rem 1rem;min-width:0}
+    .alog-meta{padding:0.9rem 1rem;border-left:1px solid #f1f5f9;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:0.35rem;min-width:9.5rem}
+    .alog-badge{display:inline-flex;align-items:center;border-radius:999px;padding:0.15rem 0.55rem;font-size:11px;font-weight:600;letter-spacing:0.02em;text-transform:uppercase}
+    .alog-kv{display:grid;grid-template-columns:3.25rem 1fr;gap:0.35rem 0.65rem;margin-top:0.55rem;font-size:13px;line-height:1.35}
+    .alog-k{color:#94a3b8;font-weight:500}
+    .alog-v{color:#334155;min-width:0;word-break:break-word}
+    .alog-v strong{color:#0f172a;font-weight:600}
+    @media (max-width:640px){
+      .alog-card{grid-template-columns:4px 1fr}
+      .alog-meta{border-left:0;border-top:1px solid #f1f5f9;align-items:flex-start;grid-column:2}
+    }
+  </style>
 </head>
 <body class="min-h-screen flex flex-col" style="background-color: var(--bp-bg);">
   <header id="bpAppHeader"></header>
@@ -55,7 +85,7 @@
 
   <script src="assets/deploy-env.js"></script>
   <script src="assets/api.js"></script>
-  <script src="assets/app.js?v=20261212p"></script>
+  <script src="assets/app.js?v=20261212q"></script>
   <script src="assets/app-header.js?v=20261105c"></script>
   <script>
     guard('activity-logs');
@@ -138,27 +168,113 @@
       });
     }
 
+    function accentClass(category) {
+      switch (String(category || '').toUpperCase()) {
+        case 'AUTHENTICATION': return 'alog-accent--auth';
+        case 'USERS_ROLES': return 'alog-accent--users';
+        case 'SECURITY': return 'alog-accent--security';
+        case 'PETS': return 'alog-accent--pets';
+        case 'APPOINTMENTS': return 'alog-accent--appts';
+        case 'PRESCRIPTIONS': return 'alog-accent--rx';
+        case 'BILLING': return 'alog-accent--billing';
+        case 'INVENTORY': return 'alog-accent--inventory';
+        case 'BACKUPS': return 'alog-accent--backups';
+        default: return 'alog-accent--system';
+      }
+    }
+
+    function badgeStyle(category) {
+      switch (String(category || '').toUpperCase()) {
+        case 'AUTHENTICATION': return 'background:#eff6ff;color:#1d4ed8';
+        case 'USERS_ROLES': return 'background:#f5f3ff;color:#6d28d9';
+        case 'SECURITY': return 'background:#fef2f2;color:#b91c1c';
+        case 'PETS': return 'background:#ecfdf5;color:#047857';
+        case 'APPOINTMENTS': return 'background:#fffbeb;color:#b45309';
+        case 'PRESCRIPTIONS': return 'background:#fdf2f8;color:#be185d';
+        case 'BILLING': return 'background:#f0fdfa;color:#0f766e';
+        case 'INVENTORY': return 'background:#f8fafc;color:#475569';
+        case 'BACKUPS': return 'background:#eff6ff;color:#1d4ed8';
+        default: return 'background:#f1f5f9;color:#475569';
+      }
+    }
+
+    function actionHeadline(log) {
+      const action = String(log.action || '').toUpperCase();
+      const map = {
+        USER_ACTIVATED: 'Account activated',
+        USER_DEACTIVATED: 'Account deactivated',
+        LOGIN_SUCCESS: 'Signed in',
+        LOGIN_FAILED: 'Sign-in failed',
+        LOGIN_LOCKED: 'Account locked',
+        LOGIN_DEACTIVATED: 'Sign-in blocked (deactivated)',
+        LOGOUT: 'Signed out',
+        ROLE_CHANGED: 'Role changed',
+        PASSWORD_CHANGED: 'Password changed',
+        PASSWORD_RESET: 'Password reset',
+        MFA_REQUIRED: 'Verification code sent',
+        OTP_VERIFIED: 'Verification succeeded',
+        OTP_FAILED: 'Verification failed',
+      };
+      if (map[action]) return map[action];
+      const msg = String(log.message || '').trim();
+      if (msg && msg.length <= 72) return msg;
+      return ActivityHeadlineFromAction(log.action) || 'Activity recorded';
+    }
+
+    function ActivityHeadlineFromAction(action) {
+      if (!action) return '';
+      const spaced = String(action).replace(/_/g, ' ').toLowerCase();
+      return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : '';
+    }
+
+    function targetLabel(log) {
+      const entity = String(log.entityName || '').trim();
+      const entityId = String(log.entityId || '').trim();
+      if (!entity && !entityId) return '';
+      if (/^user$/i.test(entity)) {
+        return entityId ? `Account ${entityId}` : 'Staff account';
+      }
+      if (entity && entityId) return `${entity} · ${entityId}`;
+      return entity || entityId;
+    }
+
     function renderLogItem(log) {
       const timestamp = log.timestamp;
       const username = log.username || 'System';
       const message = log.message || log.action || '';
-      const entity = log.entityName || '';
-      const entityId = log.entityId || '';
+      const category = log.category || 'SYSTEM';
+      const categoryLabel = log.categoryLabel || labelForCategory(category);
       const id = log.id;
       const source = log.source || 'audit';
+      const what = actionHeadline(log);
+      const target = targetLabel(log);
+      const detail = String(message || '').trim();
+      const showDetail = detail && detail.toLowerCase() !== String(what).toLowerCase();
 
       return `
-        <div class="bp-card px-4 py-3 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 hover:bg-slate-50" data-log-id="${esc(id)}" data-log-source="${esc(source)}">
-          <div class="flex-1 min-w-0">
-            <div class="text-sm font-medium text-slate-800 break-words leading-snug">${esc(message)}</div>
-            ${entity ? `<div class="text-[13px] text-[#667085] mt-0.5 break-words">Entity: ${esc(entity)}${entityId ? ` (ID: ${esc(entityId)})` : ''}</div>` : ''}
-            <div class="text-[13px] text-[#9CA3AF] mt-0.5">User: ${esc(username)}</div>
+        <article class="alog-card" data-log-id="${esc(id)}" data-log-source="${esc(source)}">
+          <div class="alog-accent ${accentClass(category)}" aria-hidden="true"></div>
+          <div class="alog-body">
+            <div class="text-[15px] font-semibold text-slate-900 leading-snug">${esc(what)}</div>
+            <div class="alog-kv">
+              <div class="alog-k">Who</div>
+              <div class="alog-v"><strong>${esc(username)}</strong></div>
+              <div class="alog-k">What</div>
+              <div class="alog-v">${esc(showDetail ? detail : what)}</div>
+              ${target ? `<div class="alog-k">On</div><div class="alog-v">${esc(target)}</div>` : ''}
+            </div>
           </div>
-          <div class="sm:ml-4 flex-shrink-0 sm:w-40 sm:text-right">
-            <div class="text-[13px] text-[#667085] whitespace-nowrap tabular-nums">${formatTimestamp(timestamp)}</div>
+          <div class="alog-meta">
+            <span class="alog-badge" style="${badgeStyle(category)}">${esc(categoryLabel)}</span>
+            <div class="text-[12px] text-slate-500 whitespace-nowrap tabular-nums">${formatTimestamp(timestamp)}</div>
           </div>
-        </div>
+        </article>
       `;
+    }
+
+    function labelForCategory(key) {
+      const opt = CATEGORY_OPTIONS.find((o) => o.key === key);
+      return opt ? opt.label : key;
     }
 
     function renderTabContent() {

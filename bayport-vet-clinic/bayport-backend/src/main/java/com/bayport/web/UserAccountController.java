@@ -437,8 +437,16 @@ public class UserAccountController {
         patch.setRole(existing.getRole());
         patch.setActive(active);
         User updated = bayportService.updateUser(id, patch);
-        auditLogService.log(active ? "USER_ACTIVATED" : "USER_DEACTIVATED", "User", String.valueOf(id),
-                active ? "Account activated" : "Account deactivated", request);
+        String targetUser = existing.getUsername() != null ? existing.getUsername().trim() : ("#" + id);
+        String targetName = existing.getFullName() != null && !existing.getFullName().isBlank()
+                ? existing.getFullName().trim()
+                : (existing.getName() != null ? existing.getName().trim() : targetUser);
+        String actor = auth != null && auth.getName() != null ? auth.getName() : "admin";
+        String details = active
+                ? actor + " activated account \"" + targetUser + "\" (" + targetName + "). Sign-in is allowed again."
+                : actor + " deactivated account \"" + targetUser + "\" (" + targetName + "). Sign-in is blocked until reactivated.";
+        auditLogService.log(active ? "USER_ACTIVATED" : "USER_DEACTIVATED", "User",
+                targetUser + " (#" + id + ")", details, request);
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "active", updated.isActive(),

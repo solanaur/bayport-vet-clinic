@@ -246,6 +246,7 @@ public final class ActivityLogRules {
                 || a.equals("TEMP_ADMIN_LOGIN")
                 || a.equals("LOGIN_RATE_LIMITED")
                 || a.equals("LOGIN_LOCKED")
+                || a.equals("LOGIN_DEACTIVATED")
                 || a.equals("PASSWORD_CHANGE_REQUIRED");
     }
 
