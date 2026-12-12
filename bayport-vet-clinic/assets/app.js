@@ -894,7 +894,14 @@ window.bpModuleRouteLoadingHtml = function (label) {
   );
 };
 
+/** True after sidebar handoff starts — in-flight page scripts must stop touching the DOM. */
+window.bpIsLeavingPage = function () {
+  return !!window.__bpNavigatingAway;
+};
+
 window.showBayportRouteLoading = function (label) {
+  // Mark leave before wiping DOM so async refreshes (queue poll, etc.) bail out.
+  window.__bpNavigatingAway = true;
   const main = document.querySelector("main");
   if (!main) return false;
   main.innerHTML =
@@ -902,12 +909,13 @@ window.showBayportRouteLoading = function (label) {
       ? window.bpModuleRouteLoadingHtml(label)
       : `<div class="bp-module-loading">Loading…</div>`;
   main.setAttribute("aria-busy", "true");
-  // Drop transient overlays from the previous module so they cannot flash as "real" UI.
-  [...document.body.children].forEach((el) => {
-    if (el.tagName === "HEADER" && el.id === "bpAppHeader") return;
-    if (el.querySelector && el.querySelector("#sidebarNav")) return;
-    if (el.tagName === "SCRIPT") return;
-    el.remove();
+  // Hide transient overlays (do not remove — page timers may still reference them).
+  ["modalRoot", "actionMenuRoot", "toastRoot", "drawerRoot"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.hidden = true;
+      el.innerHTML = "";
+    }
   });
   return true;
 };
@@ -924,6 +932,7 @@ window.bayportNavigate = function (href, opts) {
   try {
     url = new URL(href, location.href);
   } catch (_) {
+    window.__bpNavigatingAway = true;
     location.href = href;
     return;
   }
@@ -933,6 +942,7 @@ window.bayportNavigate = function (href, opts) {
 
   window.__bpNavGen = (window.__bpNavGen || 0) + 1;
   const gen = window.__bpNavGen;
+  window.__bpNavigatingAway = true;
 
   // Immediate visual commit: clear old module UI now; caller already set destination highlight.
   window.showBayportRouteLoading(label);

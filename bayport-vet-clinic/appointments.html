@@ -184,7 +184,7 @@
   <script src="assets/deploy-env.js"></script>
   <script>window.USE_API = true;</script>
   <script src="assets/api.js"></script>
-  <script src="assets/app.js?v=20261212o"></script>
+  <script src="assets/app.js?v=20261212p"></script>
   <script src="assets/app-header.js?v=20261105c"></script>
   <script>
     guard("appointments");
@@ -301,7 +301,12 @@
 
     function closeActionMenu() {
       openMenuId = null;
-      document.getElementById("actionMenuRoot").innerHTML = "";
+      const root = document.getElementById("actionMenuRoot");
+      if (root) root.innerHTML = "";
+    }
+
+    function leavingPage() {
+      return typeof window.bpIsLeavingPage === "function" && window.bpIsLeavingPage();
     }
 
     document.addEventListener("click", (e) => {
@@ -349,6 +354,7 @@
     }
 
     async function loadQueueData() {
+      if (leavingPage()) return;
       const currentUsername = localStorage.getItem("username");
       let appts = [];
       if (window.USE_API) {
@@ -357,6 +363,7 @@
       } else {
         appts = (await repoListAppts()) || [];
       }
+      if (leavingPage()) return;
       todayIso = localDateISO();
       const scoped = filterApptsByDateScope(appts);
       let list = scoped;
@@ -375,6 +382,7 @@
           return { ...a, petName, pet };
         }),
       );
+      if (leavingPage()) return;
       renderFilterTabs();
       renderTable();
       renderServing();
@@ -399,6 +407,9 @@
     }
 
     function renderFilterTabs() {
+      if (leavingPage()) return;
+      const tabsEl = document.getElementById("filterTabs");
+      if (!tabsEl) return;
       const c = countsByCategory(enriched);
       const tabs = [
         { id: "queue", label: "Queue", count: c.queue },
@@ -407,13 +418,13 @@
         { id: "completed", label: "Completed", count: c.completed },
         { id: "cancelled", label: "Cancelled", count: c.cancelled },
       ];
-      document.getElementById("filterTabs").innerHTML = tabs
+      tabsEl.innerHTML = tabs
         .map(
           (t) =>
             `<button type="button" data-filter="${t.id}" class="tab-pill ${activeFilter === t.id ? "tab-pill-active" : ""}">${esc(t.label)} (${t.count})</button>`,
         )
         .join("");
-      document.getElementById("filterTabs").querySelectorAll("[data-filter]").forEach((btn) => {
+      tabsEl.querySelectorAll("[data-filter]").forEach((btn) => {
         btn.addEventListener("click", () => {
           activeFilter = btn.getAttribute("data-filter");
           renderFilterTabs();
@@ -441,8 +452,10 @@
     }
 
     function renderTable() {
+      if (leavingPage()) return;
       const sorted = sortQueueRows(filteredRows());
       const body = document.getElementById("queueBody");
+      if (!body) return;
       const inConsult = firstInConsultation(sortQueueRows(enriched));
 
       if (sorted.length === 0) {
@@ -508,7 +521,8 @@
               : activeFilter === "completed"
                 ? "completed"
                 : "cancelled";
-      document.getElementById("queueFooterLeft").textContent = `Showing ${shown} of ${baseCount} appointment${baseCount === 1 ? "" : "s"} (${filterLabel})`;
+      const foot = document.getElementById("queueFooterLeft");
+      if (foot) foot.textContent = `Showing ${shown} of ${baseCount} appointment${baseCount === 1 ? "" : "s"} (${filterLabel})`;
     }
 
     function isAssignedVet(a) {
@@ -642,12 +656,14 @@
     }
 
     function renderServing() {
+      if (leavingPage()) return;
       const sorted = sortQueueRows(enriched);
       const cur = firstInConsultation(sorted);
       const empty = document.getElementById("servingEmpty");
       const card = document.getElementById("servingCard");
       const pill = document.getElementById("servingStatusPill");
       const btn = document.getElementById("servingConsultBtn");
+      if (!empty || !card || !pill || !btn) return;
 
       if (elapsedTimer) {
         clearInterval(elapsedTimer);
@@ -667,19 +683,34 @@
       card.classList.remove("hidden");
       pill.classList.remove("hidden");
 
-      document.getElementById("servingPhoto").innerHTML = petPhotoInner(cur.pet);
-      document.getElementById("servingPetName").textContent = cur.petName || "Pet";
-      document.getElementById("servingPetMeta").textContent = petSubtitle(cur.pet) || "—";
+      const photo = document.getElementById("servingPhoto");
+      if (photo) photo.innerHTML = petPhotoInner(cur.pet);
+      const petNameEl = document.getElementById("servingPetName");
+      if (petNameEl) petNameEl.textContent = cur.petName || "Pet";
+      const petMetaEl = document.getElementById("servingPetMeta");
+      if (petMetaEl) petMetaEl.textContent = petSubtitle(cur.pet) || "—";
       const own = document.getElementById("servingOwner");
-      own.textContent = cur.owner || "—";
-      own.href = `pet-profile.html?id=${encodeURIComponent(cur.petId)}`;
+      if (own) {
+        own.textContent = cur.owner || "—";
+        own.href = `pet-profile.html?id=${encodeURIComponent(cur.petId)}`;
+      }
 
-      document.getElementById("servingCheckin").textContent = formatTime12(cur.time);
-      document.getElementById("servingVet").textContent = cur.vet || "—";
+      const checkin = document.getElementById("servingCheckin");
+      if (checkin) checkin.textContent = formatTime12(cur.time);
+      const vetEl = document.getElementById("servingVet");
+      if (vetEl) vetEl.textContent = cur.vet || "—";
 
       const tick = () => {
+        if (leavingPage()) {
+          if (elapsedTimer) {
+            clearInterval(elapsedTimer);
+            elapsedTimer = null;
+          }
+          return;
+        }
         const start = consultationStartInstant(cur);
-        document.getElementById("servingElapsed").textContent = formatElapsed(Date.now() - start);
+        const elapsed = document.getElementById("servingElapsed");
+        if (elapsed) elapsed.textContent = formatElapsed(Date.now() - start);
       };
       tick();
       elapsedTimer = setInterval(tick, 1000);
@@ -698,11 +729,16 @@
     }
 
     function renderSummary() {
+      if (leavingPage()) return;
       const c = countsByCategory(enriched);
-      document.getElementById("sumTotal").textContent = String(c.total);
-      document.getElementById("sumWait").textContent = String(c.waiting);
-      document.getElementById("sumIn").textContent = String(c.inConsultation);
-      document.getElementById("sumDone").textContent = String(c.completed);
+      const setTxt = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = v;
+      };
+      setTxt("sumTotal", String(c.total));
+      setTxt("sumWait", String(c.waiting));
+      setTxt("sumIn", String(c.inConsultation));
+      setTxt("sumDone", String(c.completed));
     }
 
     const modalRoot = document.getElementById("modalRoot");
@@ -943,7 +979,9 @@
 
     document.getElementById("qaRefresh").addEventListener("click", () => loadQueueData());
 
-    setInterval(() => loadQueueData(), 45000);
+    setInterval(() => {
+      if (!leavingPage()) loadQueueData();
+    }, 45000);
 
     (function flushQueueToast() {
       const msg = sessionStorage.getItem("queueToast");
