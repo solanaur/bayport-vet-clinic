@@ -454,7 +454,13 @@ window.ApiHttp = async function apiHttp(
         location.href = "login.html";
       }
     }
-    throw new Error(cleanMessage);
+    const err = new Error(cleanMessage);
+    if (parsed && typeof parsed === "object") {
+      const retry = Number(parsed.retryAfterSeconds);
+      if (Number.isFinite(retry) && retry >= 0) err.retryAfterSeconds = retry;
+      if (parsed.locked) err.locked = true;
+    }
+    throw err;
   }
 
   const text = await res.text();

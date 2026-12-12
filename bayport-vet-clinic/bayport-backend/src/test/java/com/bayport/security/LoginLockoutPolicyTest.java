@@ -16,19 +16,30 @@ class LoginLockoutPolicyTest {
     }
 
     @Test
-    void delayGrowsUntilThePairIsLocked() {
-        LoginLockoutPolicy.Decision first = LoginLockoutPolicy.onFailure(0, 0, 1_000, 5, 900);
+    void thirdFailureLocksForFifteenMinutes() {
+        LoginLockoutPolicy.Decision first = LoginLockoutPolicy.onFailure(0, 0, 1_000, 3, 900);
         assertEquals(1, first.failureCount());
         assertEquals(0, first.lockedUntilEpoch());
-        assertEquals(1_001, first.nextAllowedEpoch());
-        assertTrue(LoginLockoutPolicy.blocked(first.lockedUntilEpoch(), first.nextAllowedEpoch(), 1_000));
-        assertFalse(LoginLockoutPolicy.blocked(first.lockedUntilEpoch(), first.nextAllowedEpoch(), 1_001));
+        assertFalse(LoginLockoutPolicy.blocked(first.lockedUntilEpoch(), first.nextAllowedEpoch(), 1_000));
 
-        LoginLockoutPolicy.Decision second = LoginLockoutPolicy.onFailure(first.failureCount(), 0, 1_010, 5, 900);
-        assertEquals(1_012, second.nextAllowedEpoch());
+        LoginLockoutPolicy.Decision second = LoginLockoutPolicy.onFailure(1, 0, 1_010, 3, 900);
+        assertEquals(2, second.failureCount());
+        assertEquals(0, second.lockedUntilEpoch());
+        assertFalse(LoginLockoutPolicy.blocked(second.lockedUntilEpoch(), second.nextAllowedEpoch(), 1_010));
 
-        LoginLockoutPolicy.Decision locked = LoginLockoutPolicy.onFailure(4, 0, 2_000, 5, 900);
+        LoginLockoutPolicy.Decision locked = LoginLockoutPolicy.onFailure(2, 0, 2_000, 3, 900);
+        assertEquals(3, locked.failureCount());
         assertEquals(2_900, locked.lockedUntilEpoch());
+        assertTrue(LoginLockoutPolicy.blocked(locked.lockedUntilEpoch(), locked.nextAllowedEpoch(), 2_000));
+        assertTrue(LoginLockoutPolicy.blocked(locked.lockedUntilEpoch(), locked.nextAllowedEpoch(), 2_899));
+        assertFalse(LoginLockoutPolicy.blocked(locked.lockedUntilEpoch(), locked.nextAllowedEpoch(), 2_900));
         assertEquals(900, LoginLockoutPolicy.secondsRemaining(locked.lockedUntilEpoch(), locked.nextAllowedEpoch(), 2_000));
+    }
+
+    @Test
+    void furtherFailuresDuringLockDoNotShortenTheWindow() {
+        LoginLockoutPolicy.Decision stillLocked = LoginLockoutPolicy.onFailure(3, 2_900, 2_100, 3, 900);
+        assertEquals(2_900, stillLocked.lockedUntilEpoch());
+        assertTrue(LoginLockoutPolicy.blocked(stillLocked.lockedUntilEpoch(), stillLocked.nextAllowedEpoch(), 2_100));
     }
 }

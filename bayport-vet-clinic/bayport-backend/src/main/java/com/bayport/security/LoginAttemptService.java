@@ -62,8 +62,15 @@ public class LoginAttemptService {
         repository.save(row);
     }
 
+    /**
+     * Clears failure counters only when the account is not hard-locked.
+     * A correct password during the 15-minute lock does not unlock early.
+     */
     @Transactional
     public void recordSuccess(String username, String ip) {
+        if (isBlocked(username, ip)) {
+            return;
+        }
         repository.deleteByLockKey(LoginLockoutPolicy.key(username, ip));
     }
 

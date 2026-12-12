@@ -102,18 +102,33 @@ public class AuthController {
                     .body(Map.of("error", "Too many login attempts. Please try again later."));
         }
 
+        // Hard lock: after 3 failed attempts, block for 15 minutes even with the correct password.
         if (loginAttemptService.isBlocked(username, ip)) {
             long wait = loginAttemptService.secondsRemaining(username, ip);
-            auditLogService.log("LOGIN_LOCKED", "User", username, "Account temporarily locked for this address", httpRequest);
+            auditLogService.log("LOGIN_LOCKED", "User", username,
+                    "Login blocked — lockout active (correct password does not bypass)", httpRequest);
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(Map.of("error", "Too many failed attempts. Try again in " + wait + " seconds."));
+                    .body(lockoutBody(wait));
         }
 
         try {
             User user = userRepository.findByUsername(username).orElse(null);
+            if (user != null && !user.isActive()) {
+                auditLogService.log("LOGIN_DEACTIVATED", "User", username,
+                        "Login blocked — account deactivated", httpRequest);
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("error",
+                                "Account deactivated. Contact your administrator to restore access."));
+            }
             if (user == null || !passwordAccepted(username, request.getPassword())) {
                 loginAttemptService.recordFailure(username, ip);
                 auditLogService.log("LOGIN_FAILED", "User", username, "Login failed: invalid credentials", httpRequest);
+                // If this failure triggered the hard lock, say so immediately.
+                if (loginAttemptService.isBlocked(username, ip)) {
+                    long wait = loginAttemptService.secondsRemaining(username, ip);
+                    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                            .body(lockoutBody(wait));
+                }
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .body(Map.of("error", "Invalid username or password"));
             }
@@ -121,6 +136,7 @@ public class AuthController {
             user = userRepository.findByUsername(username)
                     .orElseThrow(() -> new RuntimeException("User not found"));
 
+            // Only clears counters when not locked (lockout ignores correct password).
             loginAttemptService.recordSuccess(username, ip);
 
             if (devBypassAccountService.allows(user.getUsername(), request.getPassword())) {
@@ -265,6 +281,13 @@ public class AuthController {
                 auditLogService.log("OTP_FAILED", "User", username, "Invalid or expired MFA code", httpRequest);
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .body(Map.of("error", "Invalid or expired code"));
+            }
+            if (!user.isActive()) {
+                auditLogService.log("LOGIN_DEACTIVATED", "User", username,
+                        "MFA blocked — account deactivated", httpRequest);
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("error",
+                                "Account deactivated. Contact your administrator to restore access."));
             }
 
             boolean ok = mfaService.verifyCode(user, request.getCode());
@@ -576,6 +599,17 @@ public class AuthController {
             }
         }
         return currentUser();
+    }
+
+    /** Lockout JSON for the login page countdown (retryAfterSeconds ticks down in the UI). */
+    private Map<String, Object> lockoutBody(long waitSeconds) {
+        long wait = Math.max(0L, waitSeconds);
+        long minutes = Math.max(1L, (wait + 59) / 60);
+        Map<String, Object> body = new HashMap<>();
+        body.put("error", "Account locked after 3 failed attempts. Try again after " + minutes + " minute(s).");
+        body.put("retryAfterSeconds", wait);
+        body.put("locked", true);
+        return body;
     }
 
     private Map<String, Object> sessionPayload(User user, HttpServletRequest httpRequest) {

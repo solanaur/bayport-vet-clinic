@@ -281,7 +281,11 @@ window.tryLogin = async function(username, password, role, otp) {
     } else if (raw.includes("401") && raw.length < 80) {
       msg = "Invalid username or password.";
     }
-    return { ok: false, msg };
+    const out = { ok: false, msg };
+    const retry = Number(err?.retryAfterSeconds);
+    if (Number.isFinite(retry) && retry >= 0) out.retryAfterSeconds = retry;
+    if (err?.locked) out.locked = true;
+    return out;
   }
 };
 
