@@ -331,6 +331,50 @@
       if (e.target.id === "qrModal") closeQrModal();
     });
 
+    let lockCountdownTimer = null;
+    let lockCountdownEndsAt = 0;
+
+    function stopLockCountdown() {
+      if (lockCountdownTimer) {
+        clearInterval(lockCountdownTimer);
+        lockCountdownTimer = null;
+      }
+      lockCountdownEndsAt = 0;
+    }
+
+    function formatLockCountdownMessage(secondsLeft) {
+      const secs = Math.max(0, Math.floor(secondsLeft));
+      if (secs <= 0) {
+        return "Account lock has ended. You can try signing in again.";
+      }
+      if (secs < 60) {
+        return "Account locked after 3 failed attempts. Try again after " + secs + " second(s).";
+      }
+      const minutes = Math.ceil(secs / 60);
+      return "Account locked after 3 failed attempts. Try again after " + minutes + " minute(s).";
+    }
+
+    function startLockCountdown(retryAfterSeconds) {
+      stopLockCountdown();
+      const total = Math.max(0, Math.floor(Number(retryAfterSeconds) || 0));
+      if (total <= 0) {
+        showError(formatLockCountdownMessage(0), "error");
+        return;
+      }
+      lockCountdownEndsAt = Date.now() + total * 1000;
+      const tick = () => {
+        const left = Math.ceil((lockCountdownEndsAt - Date.now()) / 1000);
+        if (left <= 0) {
+          stopLockCountdown();
+          showError(formatLockCountdownMessage(0), "info");
+          return;
+        }
+        showError(formatLockCountdownMessage(left), "error");
+      };
+      tick();
+      lockCountdownTimer = setInterval(tick, 1000);
+    }
+
     function showError(msg, type) {
       errorBox.textContent = msg;
       errorBox.classList.add("is-visible");
@@ -339,6 +383,7 @@
     }
 
     function hideError() {
+      stopLockCountdown();
       errorBox.classList.remove("is-visible", "is-error", "is-info");
       errorBox.textContent = "";
     }
@@ -520,6 +565,22 @@
         otpCodeInput.focus();
       } else if (res.msg === "TOS_REQUIRED") {
         showError("Please accept the Terms and Conditions to continue.", "error");
+      } else if (Number.isFinite(Number(res.retryAfterSeconds)) && Number(res.retryAfterSeconds) >= 0) {
+        startLockCountdown(res.retryAfterSeconds);
+        if (!mfaToken && !mfaSetupToken) {
+          otpSection.classList.remove("is-visible");
+          document.getElementById("username").disabled = false;
+          document.getElementById("password").disabled = false;
+        }
+      } else if (/locked after 3 failed|try again after \d+ minute/i.test(String(res.msg || ""))) {
+        // Fallback if an older API build omitted retryAfterSeconds.
+        const m = String(res.msg).match(/(\d+)\s*minute/i);
+        startLockCountdown(m ? Number(m[1]) * 60 : 15 * 60);
+        if (!mfaToken && !mfaSetupToken) {
+          otpSection.classList.remove("is-visible");
+          document.getElementById("username").disabled = false;
+          document.getElementById("password").disabled = false;
+        }
       } else {
         showError(res.msg, "error");
         if (!mfaToken && !mfaSetupToken) {

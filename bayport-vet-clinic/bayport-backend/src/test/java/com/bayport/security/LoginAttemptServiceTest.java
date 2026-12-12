@@ -12,7 +12,7 @@ class LoginAttemptServiceTest {
 
     @Test
     void policyClearsAfterTheLockWindow() {
-        LoginLockoutPolicy.Decision locked = LoginLockoutPolicy.onFailure(4, 0, 100, 5, 60);
+        LoginLockoutPolicy.Decision locked = LoginLockoutPolicy.onFailure(2, 0, 100, 3, 60);
         assertTrue(LoginLockoutPolicy.blocked(locked.lockedUntilEpoch(), locked.nextAllowedEpoch(), 100));
         assertFalse(LoginLockoutPolicy.blocked(locked.lockedUntilEpoch(), locked.nextAllowedEpoch(), 160));
     }
