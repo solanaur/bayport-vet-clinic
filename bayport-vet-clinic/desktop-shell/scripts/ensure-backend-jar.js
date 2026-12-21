@@ -41,13 +41,13 @@ function newestMtime() {
 }
 
 function jarIsRunnable() {
+  // MANIFEST.MF is usually deflated, so match the plain-text zip entry name of the Boot launcher instead.
   try {
-    const buf = Buffer.alloc(65536);
-    const fd = fs.openSync(jarPath, 'r');
-    const bytes = fs.readSync(fd, buf, 0, buf.length, 0);
-    fs.closeSync(fd);
-    const head = buf.slice(0, bytes).toString('latin1');
-    return head.includes('Main-Class:') && head.includes('JarLauncher');
+    const buf = fs.readFileSync(jarPath);
+    return (
+      buf.includes('META-INF/MANIFEST.MF', 0, 'latin1') &&
+      buf.includes('org/springframework/boot/loader/launch/JarLauncher.class', 0, 'latin1')
+    );
   } catch {
     return false;
   }

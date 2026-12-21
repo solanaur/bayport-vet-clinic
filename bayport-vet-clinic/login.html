@@ -132,10 +132,6 @@
           </div>
 
           <div class="auth-row-options">
-            <label class="auth-remember">
-              <input type="checkbox" id="rememberMe"/>
-              Remember me
-            </label>
             <a href="#" class="auth-forgot" id="forgotPasswordLink">Forgot password?</a>
           </div>
 
@@ -291,7 +287,6 @@
     const otpCodeInput = document.getElementById("otpCode");
     const loginBtn = document.getElementById("loginBtn");
     const loginForm = document.getElementById("loginForm");
-    const rememberMe = document.getElementById("rememberMe");
     let mfaToken = null;
     let mfaSetupToken = null;
     let pendingTotpUri = "";
@@ -393,7 +388,6 @@
       document.getElementById("password").value = "";
       otpCodeInput.value = "";
       document.getElementById("tosCheckbox").checked = false;
-      rememberMe.checked = false;
       document.getElementById("username").disabled = false;
       document.getElementById("password").disabled = false;
       otpSection.classList.remove("is-visible");
@@ -407,17 +401,10 @@
     const loginNotice = sessionStorage.getItem("bayport_login_notice");
     if (loginNotice) sessionStorage.removeItem("bayport_login_notice");
 
+    localStorage.removeItem(REMEMBER_KEY);
     if (sessionStorage.getItem(LOGIN_RESET_KEY)) {
       sessionStorage.removeItem(LOGIN_RESET_KEY);
       resetLoginForm();
-    } else {
-      (function loadRememberedUsername() {
-        const saved = localStorage.getItem(REMEMBER_KEY);
-        if (saved) {
-          document.getElementById("username").value = saved;
-          rememberMe.checked = true;
-        }
-      })();
     }
     if (loginNotice) showError(loginNotice, "info");
 
@@ -517,11 +504,6 @@
             localStorage.setItem("token", res.payload.token);
             localStorage.setItem("jwt", res.payload.token);
           }
-        }
-        if (rememberMe.checked) {
-          localStorage.setItem(REMEMBER_KEY, u);
-        } else {
-          localStorage.removeItem(REMEMBER_KEY);
         }
         if (typeof window.trustCurrentDevice === "function" && !window.isDeviceLockEnabled()) {
           window.trustCurrentDevice("Auto-trusted on login");

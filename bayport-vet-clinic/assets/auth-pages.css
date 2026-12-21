@@ -553,22 +553,8 @@ body.auth-landing-page {
   flex-wrap: wrap;
 }
 
-.auth-remember {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.8125rem;
-  color: var(--bp-text-secondary);
-  cursor: pointer;
-}
-
-.auth-remember input {
-  width: 15px;
-  height: 15px;
-  accent-color: var(--bp-blue);
-}
-
 .auth-forgot {
+  margin-left: auto;
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--bp-blue);

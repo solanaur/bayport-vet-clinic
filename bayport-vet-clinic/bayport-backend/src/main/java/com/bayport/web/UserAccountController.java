@@ -397,17 +397,30 @@ public class UserAccountController {
 
     @PostMapping("/users/{id}/deactivate")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<?> deactivateUser(@PathVariable long id, HttpServletRequest request) {
-        return setUserActive(id, false, request);
+    public ResponseEntity<?> deactivateUser(
+            @PathVariable long id,
+            @RequestBody(required = false) Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        return setUserActive(id, false, body, request);
     }
 
     @PostMapping("/users/{id}/activate")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<?> activateUser(@PathVariable long id, HttpServletRequest request) {
-        return setUserActive(id, true, request);
+    public ResponseEntity<?> activateUser(
+            @PathVariable long id,
+            @RequestBody(required = false) Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        return setUserActive(id, true, body, request);
     }
 
-    private ResponseEntity<?> setUserActive(long id, boolean active, HttpServletRequest request) {
+    private ResponseEntity<?> setUserActive(
+            long id,
+            boolean active,
+            Map<String, Object> body,
+            HttpServletRequest request
+    ) {
         Optional<User> existingOpt = bayportService.getUserById(id);
         if (existingOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -429,6 +442,11 @@ public class UserAccountController {
                     "message", active ? "Account is already active." : "Account is already inactive."
             ));
         }
+        String rawReason = body != null && body.get("reason") != null ? String.valueOf(body.get("reason")).trim() : "";
+        if (rawReason.length() > 500) {
+            rawReason = rawReason.substring(0, 500);
+        }
+        String actor = auth != null && auth.getName() != null ? auth.getName() : "admin";
         // Build a patch so BayportService.updateUser sees the prior active flag correctly.
         User patch = new User();
         patch.setName(existing.getName());
@@ -437,21 +455,29 @@ public class UserAccountController {
         patch.setRole(existing.getRole());
         patch.setActive(active);
         User updated = bayportService.updateUser(id, patch);
+        updated.setStatusReason(rawReason.isEmpty() ? null : rawReason);
+        updated.setStatusChangedAt(java.time.LocalDateTime.now());
+        updated.setStatusChangedBy(actor);
+        updated = userRepository.save(updated);
+
         String targetUser = existing.getUsername() != null ? existing.getUsername().trim() : ("#" + id);
         String targetName = existing.getFullName() != null && !existing.getFullName().isBlank()
                 ? existing.getFullName().trim()
                 : (existing.getName() != null ? existing.getName().trim() : targetUser);
-        String actor = auth != null && auth.getName() != null ? auth.getName() : "admin";
+        String reasonSuffix = rawReason.isEmpty() ? "" : (" Reason: " + rawReason);
         String details = active
-                ? actor + " activated account \"" + targetUser + "\" (" + targetName + "). Sign-in is allowed again."
-                : actor + " deactivated account \"" + targetUser + "\" (" + targetName + "). Sign-in is blocked until reactivated.";
+                ? actor + " activated account \"" + targetUser + "\" (" + targetName + "). Sign-in is allowed again." + reasonSuffix
+                : actor + " deactivated account \"" + targetUser + "\" (" + targetName + "). Sign-in is blocked until reactivated." + reasonSuffix;
         auditLogService.log(active ? "USER_ACTIVATED" : "USER_DEACTIVATED", "User",
                 targetUser + " (#" + id + ")", details, request);
-        return ResponseEntity.ok(Map.of(
-                "success", true,
-                "active", updated.isActive(),
-                "message", active ? "Account activated." : "Account deactivated."
-        ));
+        Map<String, Object> resp = new HashMap<>();
+        resp.put("success", true);
+        resp.put("active", updated.isActive());
+        resp.put("statusReason", updated.getStatusReason());
+        resp.put("statusChangedAt", updated.getStatusChangedAt());
+        resp.put("statusChangedBy", updated.getStatusChangedBy());
+        resp.put("message", active ? "Account activated." : "Account deactivated.");
+        return ResponseEntity.ok(resp);
     }
 
     private boolean isLastActiveAdmin(User target) {
