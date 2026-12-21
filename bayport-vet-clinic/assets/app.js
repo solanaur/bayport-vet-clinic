@@ -511,9 +511,7 @@ const _SIDEBAR_FRONT_OFFICE = [
 const SIDEBAR_GROUPS = {
   admin: [
     { label: "Overview", open: true, keys: ["dashboard"] },
-    { label: "Patient care", open: true, keys: ["pet-records", "consultations", "reminders"] },
-    { label: "Clinic Management", open: true, keys: ["billing", "inventory"] },
-    { label: "Clinic settings", open: true, keys: ["settings"] }
+    { label: "System settings", open: true, keys: ["settings"] }
   ],
   vet: [
     { label: "Core workflow", open: true, keys: ["dashboard", "pet-records", "appointments", "consultations", "reminders"] }
@@ -1081,7 +1079,6 @@ window.renderSidebar = function (container, role, activeFile) {
           e.preventDefault();
           e.stopPropagation();
         }
-        if (`${key}.html` === activeFile && key !== "prescriptions") return;
         // Paint destination highlight + route loading in main immediately (shell stays).
         container.querySelectorAll("button[data-sidebar-active='1']").forEach((b) => {
           b.dataset.sidebarActive = "0";
@@ -1095,7 +1092,7 @@ window.renderSidebar = function (container, role, activeFile) {
         if (parentDet) parentDet.open = true;
         const label = SIDEBAR_LABEL[key] || LABEL[key] || "Loading";
         if (typeof window.bayportNavigate === "function") {
-          window.bayportNavigate(href, { label });
+          window.bayportNavigate(href, { label, force: true });
         } else {
           location.href = href;
         }

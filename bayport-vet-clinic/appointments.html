@@ -785,8 +785,8 @@
         })
         .join("");
       modalRoot.innerHTML = `
-        <div class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onclick="if(event.target===this) window._closeApptModal()">
-          <div class="bg-white rounded-xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto" id="walkInModalPanel" onclick="event.stopPropagation()">
+        <div class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:1rem;z-index:50;background:rgba(0,0,0,0.5);" onclick="if(event.target===this) window._closeApptModal()">
+          <div class="bg-white rounded-xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto" style="width:100%;max-width:32rem;max-height:90vh;overflow-y:auto;margin:auto;" id="walkInModalPanel" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between mb-4">
               <h3 class="text-lg font-semibold text-gray-900">Add Walk-in</h3>
               <button type="button" class="p-2 rounded-lg hover:bg-gray-100 text-gray-500" onclick="window._closeApptModal()">
